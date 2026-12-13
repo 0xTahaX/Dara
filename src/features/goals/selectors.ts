@@ -1,137 +1,131 @@
-import { addMonths } from "date-fns-jalali";
-import { getJalaliMonthKey } from "@/lib/format/dates";
-import type { Money } from "@/features/shared/types";
-import type { Goal, GoalContribution } from "./types";
+import {
+  getJalaliMonthLength,
+  getTodayIsoDate,
+  jalaliToIsoDate,
+} from "@/lib/format/jalali-date";
+import type { Money as LegacyMoney } from "@/features/shared/types";
+import { basisPointsToNumberForDisplay, unwrapOrThrow } from "@/lib/money";
+import type { Goal as LegacyGoal } from "./types";
+import * as domain from "./domain";
+import {
+  toDomainMoney,
+  toLegacyMoney,
+} from "@/features/shared/domain-money-adapter";
 
-function addInteger(left: number, right: number) {
-  const result = left + right;
-  if (!Number.isSafeInteger(result)) {
-    throw new RangeError("Goal total exceeds the safe integer range.");
-  }
-  return result;
-}
-
-function uniqueContributions(contributions: readonly GoalContribution[]) {
-  return [...new Map(contributions.map((item) => [item.id, item])).values()];
-}
-
-function sumContributions(contributions: readonly GoalContribution[]) {
-  let amount = 0;
-  let currency: Money["currency"] = "IRT";
-  for (const contribution of uniqueContributions(contributions)) {
-    if (
-      !Number.isSafeInteger(contribution.amount.amount) ||
-      contribution.amount.amount < 0
-    ) {
-      throw new RangeError(
-        "Goal contributions must be non-negative integer amounts.",
-      );
-    }
-    if (contribution.amount.currency !== currency) {
-      throw new Error("Cannot combine goal contributions across currencies.");
-    }
-    currency = contribution.amount.currency;
-    amount = addInteger(amount, contribution.amount.amount);
-  }
-  return { amount, currency };
-}
-
-// Sums each contribution ID once for a goal.
-export function getGoalCurrentAmount(goal: Goal): Money {
-  return sumContributions(goal.contributions);
-}
-
-// Returns a non-negative outstanding amount.
-export function getGoalRemaining(goal: Goal): Money {
-  const current = getGoalCurrentAmount(goal);
+function toDomainGoal(goal: LegacyGoal): domain.Goal {
+  const contributionIds = new Set<string>();
+  const contributions = goal.contributions.flatMap((item) => {
+    if (contributionIds.has(item.id)) return [];
+    contributionIds.add(item.id);
+    return [
+      {
+        id: item.id,
+        date: item.date.slice(0, 10),
+        amount: toDomainMoney(item.amount),
+      },
+    ];
+  });
   return {
-    amount: Math.max(0, goal.targetAmount.amount - current.amount),
-    currency: goal.targetAmount.currency,
+    id: goal.id,
+    title: goal.title,
+    target: toDomainMoney(goal.targetAmount),
+    startDate: goal.startDate.slice(0, 10),
+    dueDate: goal.dueDate.slice(0, 10),
+    status: goal.status,
+    contributions,
   };
 }
 
-// Caps exact progress to the 0–100 range; presentation rounds it for display.
-export function getGoalProgressPercent(goal: Goal): number {
-  if (
-    !Number.isSafeInteger(goal.targetAmount.amount) ||
-    goal.targetAmount.amount <= 0
-  ) {
-    return 0;
-  }
-  const current = getGoalCurrentAmount(goal).amount;
-  const progress = Math.max(0, Math.min(current, goal.targetAmount.amount));
-  return (progress / goal.targetAmount.amount) * 100;
+export function getGoalCurrentAmount(goal: LegacyGoal): LegacyMoney {
+  return toLegacyMoney(
+    unwrapOrThrow(domain.getGoalCurrentAmount(toDomainGoal(goal))),
+  );
 }
 
-// Aggregates targets and caps percentage progress at full completion.
-export function getOverallGoalProgress(goals: readonly Goal[]) {
-  let saved = 0;
-  let target = 0;
-  let currency: Money["currency"] = "IRT";
-  for (const goal of goals) {
-    const current = getGoalCurrentAmount(goal);
-    if (
-      goal.targetAmount.currency !== current.currency ||
-      goal.targetAmount.currency !== currency
-    ) {
-      throw new Error("Cannot combine goal totals across currencies.");
-    }
-    saved = addInteger(saved, current.amount);
-    target = addInteger(target, goal.targetAmount.amount);
-    currency = goal.targetAmount.currency;
+export function getGoalRemaining(goal: LegacyGoal): LegacyMoney {
+  return toLegacyMoney(
+    unwrapOrThrow(domain.getGoalRemaining(toDomainGoal(goal))),
+  );
+}
+
+export function getGoalProgressBasisPoints(goal: LegacyGoal): bigint {
+  return unwrapOrThrow(domain.getGoalProgressBp(toDomainGoal(goal)));
+}
+
+// Uses bigint-domain progress and converts only at the number-returning display boundary.
+export function getGoalProgressPercent(goal: LegacyGoal): number {
+  if (goal.targetAmount.amount <= 0) return 0;
+  return unwrapOrThrow(
+    basisPointsToNumberForDisplay(getGoalProgressBasisPoints(goal)),
+  );
+}
+
+export function getOverallGoalProgress(goals: readonly LegacyGoal[]) {
+  const results = unwrapOrThrow(
+    domain.getOverallGoalProgress(goals.map(toDomainGoal)),
+  );
+  const result = results.find((item) => item.currency === "IRT");
+  if (results.some((item) => item.currency !== "IRT")) {
+    throw new TypeError(
+      "Legacy goal summary supports IRT only; use the per-currency domain summary.",
+    );
   }
-  const capped = Math.min(saved, target);
+  if (!result) {
+    return {
+      saved: { amount: 0, currency: "IRT" as const },
+      target: { amount: 0, currency: "IRT" as const },
+      percentage: 0,
+      percentageBp: 0n,
+    };
+  }
+  const percentage = unwrapOrThrow(
+    basisPointsToNumberForDisplay(result.percentageBp),
+  );
   return {
-    saved: { amount: saved, currency },
-    target: { amount: target, currency },
-    percentage: target === 0 ? 0 : (capped / target) * 100,
+    saved: toLegacyMoney(result.saved),
+    target: toLegacyMoney(result.target),
+    percentage,
+    percentageBp: result.percentageBp,
   };
 }
 
-// Totals unique contributions in a Jalali month across all goals.
 export function getTotalSavedThisMonth(
-  goals: readonly Goal[],
-  monthKey: string,
-): Money {
-  const all = goals.flatMap((goal) => goal.contributions);
-  const monthly = uniqueContributions(all).filter(
-    (item) => getJalaliMonthKey(item.date) === monthKey,
+  goals: readonly LegacyGoal[],
+  todayOrMonth: string,
+): LegacyMoney {
+  const today = /^\d{4}-(0[1-9]|1[0-2])$/.test(todayOrMonth)
+    ? jalaliToIsoDate({
+        year: Number(todayOrMonth.slice(0, 4)),
+        month: Number(todayOrMonth.slice(5, 7)),
+        day: getJalaliMonthLength(
+          Number(todayOrMonth.slice(0, 4)),
+          Number(todayOrMonth.slice(5, 7)),
+        ),
+      })
+    : todayOrMonth.slice(0, 10);
+  const values = unwrapOrThrow(
+    domain.getTotalSavedThisMonth(goals.map(toDomainGoal), today),
   );
-  return sumContributions(monthly);
+  const irt = values.find((item) => item.currency === "IRT");
+  if (values.some((item) => item.currency !== "IRT"))
+    throw new TypeError("Legacy goal monthly summary supports IRT only.");
+  return irt ? toLegacyMoney(irt) : { amount: 0, currency: "IRT" };
 }
 
-function jalaliMonthIndex(monthKey: string) {
-  const match = /^(\d{4})-(\d{2})$/.exec(monthKey);
-  if (!match) throw new RangeError("Jalali month key is invalid.");
-  return Number(match[1]) * 12 + Number(match[2]);
-}
-
-// Estimates completion using the average monthly contribution; display only.
+// Estimates from the preceding full Jalali months, using an explicit date and window.
 export function getEstimatedCompletionDate(
-  goal: Goal,
+  goal: LegacyGoal,
   asOf: Date | string,
+  months = 6,
 ): Date | undefined {
-  const remaining = getGoalRemaining(goal).amount;
-  if (remaining === 0) return undefined;
-
-  const contributions = uniqueContributions(goal.contributions);
-  const saved = sumContributions(contributions).amount;
-  if (saved === 0) return undefined;
-
-  const elapsedMonths = Math.max(
-    1,
-    jalaliMonthIndex(getJalaliMonthKey(asOf)) -
-      jalaliMonthIndex(getJalaliMonthKey(goal.startDate)) +
-      1,
+  const today =
+    asOf instanceof Date ? getTodayIsoDate(asOf) : asOf.slice(0, 10);
+  const estimate = unwrapOrThrow(
+    domain.estimateGoalCompletion(toDomainGoal(goal), months, today),
   );
-  const monthlyAverage = Math.floor(saved / elapsedMonths);
-  if (monthlyAverage <= 0) return undefined;
+  return estimate ? new Date(`${estimate}T12:00:00.000Z`) : undefined;
+}
 
-  const monthsNeeded = Number(
-    (BigInt(remaining) + BigInt(monthlyAverage) - 1n) / BigInt(monthlyAverage),
-  );
-  const baseDate = asOf instanceof Date ? asOf : new Date(asOf);
-  if (Number.isNaN(baseDate.getTime()))
-    throw new RangeError("Estimate date is invalid.");
-  return addMonths(baseDate, monthsNeeded);
+export function getGoalCompleted(goal: LegacyGoal): boolean {
+  return unwrapOrThrow(domain.isGoalCompleted(toDomainGoal(goal)));
 }

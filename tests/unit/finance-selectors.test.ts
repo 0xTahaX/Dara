@@ -113,7 +113,7 @@ describe("integer-money selectors", () => {
     ).toEqual({ income: money(0), expense: money(0), net: money(0) });
   });
 
-  it("groups expenses without rounding percentages in the selector", () => {
+  it("allocates expense percentages in exact basis points totaling 100 percent", () => {
     const categories = [category("food", "خوراک"), category("home", "خانه")];
     const result = getExpenseBreakdownByCategory(
       [
@@ -131,9 +131,25 @@ describe("integer-money selectors", () => {
 
     expect(result.total).toEqual(money(3));
     expect(result.items).toEqual([
-      { category: categories[1], amount: money(2), percentage: (2 / 3) * 100 },
-      { category: categories[0], amount: money(1), percentage: (1 / 3) * 100 },
+      {
+        category: categories[1],
+        amount: money(2),
+        percentage: 66.67,
+        percentageBasisPoints: 6667n,
+      },
+      {
+        category: categories[0],
+        amount: money(1),
+        percentage: 33.33,
+        percentageBasisPoints: 3333n,
+      },
     ]);
+    expect(
+      result.items.reduce(
+        (total, item) => total + item.percentageBasisPoints,
+        0n,
+      ),
+    ).toBe(10_000n);
     expect(
       getExpenseBreakdownByCategory([], categories, {
         startDate: "1405-07-01",

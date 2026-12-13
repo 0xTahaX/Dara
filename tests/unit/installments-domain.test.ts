@@ -275,6 +275,22 @@ describe("installment domain", () => {
     expect(
       getInstallmentStatus(partial, installment, "2024-09-22"),
     ).toMatchObject({ ok: true, value: { status: "overdue", partial: true } });
+    const legacyOverpaid = {
+      ...plan,
+      payments: [
+        {
+          id: "legacy-overpaid",
+          installmentId: installment.id,
+          accountId: "cash-a",
+          date: installment.dueDate,
+          amount: m(installment.amount.amount + 1n),
+          transactionId: "legacy-overpaid-transaction",
+        },
+      ],
+    };
+    expect(
+      getInstallmentStatus(legacyOverpaid, installment, installment.dueDate),
+    ).toMatchObject({ ok: true, value: { status: "paid", remaining: m(0n) } });
     expect(getPlanStatus(partial, "2024-09-22")).toEqual({
       ok: true,
       value: "overdue",

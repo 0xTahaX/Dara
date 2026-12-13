@@ -31,10 +31,10 @@ export type PortfolioSummary = {
   openPositionsValue: Money;
   realizedProfitLoss: Money;
   realizedCostBasis: Money;
-  returnBasisPoints: number | null;
+  returnBasisPoints: bigint | null;
   winningTrades: number;
   closedTrades: number;
-  winRateBasisPoints: number | null;
+  winRateBasisPoints: bigint | null;
   positions: PortfolioPosition[];
   chart: Array<{ date: string; value: number }>;
   recentTrades: Trade[];

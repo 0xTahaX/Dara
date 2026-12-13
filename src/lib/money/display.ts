@@ -18,7 +18,7 @@ export function toNumberForDisplay(value: Money): Result<number> {
   return ok(number);
 }
 
-// Converts a basis-point integer to a display-only percentage number.
+// Converts basis points to a number only for legacy, number-returning UI contracts.
 export function basisPointsToNumberForDisplay(value: bigint): Result<number> {
   if (
     value > BigInt(Number.MAX_SAFE_INTEGER) ||
@@ -29,7 +29,14 @@ export function basisPointsToNumberForDisplay(value: bigint): Result<number> {
   return ok(Number(value) / 100);
 }
 
-// Preserves number-returning legacy selector precision at the UI boundary only.
+// Renders basis points as a fixed, exact two-decimal percentage for labels/legends.
+export function formatBasisPointsForDisplay(value: bigint): string {
+  const sign = value < 0n ? "-" : "";
+  const magnitude = value < 0n ? -value : value;
+  return `${sign}${magnitude / 100n}.${String(magnitude % 100n).padStart(2, "0")}`;
+}
+
+// Preserves number-returning legacy selector precision at the presentation boundary.
 export function legacyPercentageNumberForDisplay(
   part: bigint,
   total: bigint,

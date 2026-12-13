@@ -1,166 +1,211 @@
-import { addDays } from "date-fns-jalali";
-import { getJalaliDateKey } from "@/lib/format/dates";
-import type { Money } from "@/features/shared/types";
+import { basisPointsToNumberForDisplay, sum, unwrapOrThrow } from "@/lib/money";
+import type { Money as LegacyMoney } from "@/features/shared/types";
+import type { Money } from "@/lib/money";
+import type { LedgerAccount } from "@/lib/ledger";
+import {
+  toDomainMoney,
+  toLegacyMoney,
+} from "@/features/shared/domain-money-adapter";
+import * as domain from "./domain";
 import type {
   Installment,
   InstallmentPayment,
   InstallmentPlan,
-  InstallmentPlanStatus,
   QuickPayCandidate,
 } from "./types";
 
-function addInteger(left: number, right: number) {
-  const result = left + right;
-  if (!Number.isSafeInteger(result)) {
-    throw new RangeError("Installment total exceeds the safe integer range.");
-  }
-  return result;
+function dateOnly(value: Date | string): string {
+  return value instanceof Date
+    ? value.toISOString().slice(0, 10)
+    : value.slice(0, 10);
 }
 
-function uniquePayments(payments: readonly InstallmentPayment[]) {
-  return [
-    ...new Map(payments.map((payment) => [payment.id, payment])).values(),
-  ];
+function toDomainPlan(
+  plan: InstallmentPlan,
+  installments: readonly Installment[],
+  payments: readonly InstallmentPayment[],
+): domain.InstallmentPlan {
+  const schedule = installments
+    .filter((item) => item.planId === plan.id)
+    .map((item) => ({
+      id: item.id,
+      planId: item.planId,
+      dueDate: item.dueDate.slice(0, 10),
+      amount: toDomainMoney(item.amount),
+    }));
+  const unique = new Map<string, InstallmentPayment>();
+  for (const payment of payments)
+    if (
+      payment.planId === plan.id &&
+      payment.kind === "installment" &&
+      payment.installmentId &&
+      !unique.has(payment.id)
+    )
+      unique.set(payment.id, payment);
+  return {
+    id: plan.id,
+    title: plan.title,
+    store: plan.store,
+    total: toDomainMoney(plan.totalAmount),
+    prepayment: toDomainMoney(plan.prepayment),
+    prepaymentTransactionId: plan.prepaymentTransactionId,
+    firstDueDate: schedule[0]?.dueDate ?? plan.startDate.slice(0, 10),
+    intervalMonths: 1,
+    installments: schedule,
+    payments: [...unique.values()].map((payment) => ({
+      id: payment.id,
+      installmentId: payment.installmentId!,
+      accountId: "legacy-fixture",
+      date: payment.date.slice(0, 10),
+      amount: toDomainMoney(payment.amount),
+      transactionId: payment.transactionId,
+    })),
+    ...(plan.status === "cancelled"
+      ? { cancelledAt: plan.startDate.slice(0, 10) }
+      : {}),
+  };
 }
 
-function validateMoney(value: Money) {
-  if (!Number.isSafeInteger(value.amount) || value.amount < 0) {
-    throw new RangeError("Installment amounts must be non-negative integers.");
-  }
+function planForInstallment(
+  installment: Installment,
+  payments: readonly InstallmentPayment[],
+): domain.InstallmentPlan {
+  const item = {
+    id: installment.id,
+    planId: installment.planId,
+    dueDate: installment.dueDate.slice(0, 10),
+    amount: toDomainMoney(installment.amount),
+  };
+  const unique = new Map<string, InstallmentPayment>();
+  for (const payment of payments)
+    if (
+      payment.installmentId === installment.id &&
+      payment.kind === "installment" &&
+      !unique.has(payment.id)
+    )
+      unique.set(payment.id, payment);
+  return {
+    id: installment.planId,
+    title: "",
+    store: "",
+    total: toDomainMoney(installment.amount),
+    prepayment: { amount: 0n, currency: installment.amount.currency },
+    prepaymentTransactionId: null,
+    firstDueDate: item.dueDate,
+    intervalMonths: 1,
+    installments: [item],
+    payments: [...unique.values()].map((payment) => ({
+      id: payment.id,
+      installmentId: installment.id,
+      accountId: "legacy-fixture",
+      date: payment.date.slice(0, 10),
+      amount: toDomainMoney(payment.amount),
+      transactionId: payment.transactionId,
+    })),
+  };
 }
 
-// Sums only distinct installment payments; prepayments are kept separately on plans.
+function domainStatus(
+  plan: InstallmentPlan,
+  installments: readonly Installment[],
+  payments: readonly InstallmentPayment[],
+  today: Date | string,
+) {
+  return unwrapOrThrow(
+    domain.getPlanStatus(
+      toDomainPlan(plan, installments, payments),
+      dateOnly(today),
+    ),
+  );
+}
+
 export function getInstallmentPaidAmount(
   installment: Installment,
   payments: readonly InstallmentPayment[],
-): Money {
-  let amount = 0;
-  for (const payment of uniquePayments(payments)) {
-    if (
-      payment.kind !== "installment" ||
-      payment.installmentId !== installment.id
-    ) {
-      continue;
-    }
-    validateMoney(payment.amount);
-    if (payment.amount.currency !== installment.amount.currency) {
-      throw new Error("Cannot combine installment amounts across currencies.");
-    }
-    amount = addInteger(amount, payment.amount.amount);
-  }
-  if (amount > installment.amount.amount) {
-    throw new RangeError(
-      "Installment payments cannot exceed the scheduled amount.",
-    );
-  }
-  return { amount, currency: installment.amount.currency };
+): LegacyMoney {
+  const plan = planForInstallment(installment, payments);
+  const item = plan.installments[0]!;
+  const status = unwrapOrThrow(
+    domain.getInstallmentStatus(plan, item, item.dueDate),
+  );
+  return toLegacyMoney(status.paid);
 }
 
-// Counts the plan prepayment once, then adds its distinct actual installment payments.
 export function getPlanPaidTotal(
   plan: InstallmentPlan,
   installments: readonly Installment[],
   payments: readonly InstallmentPayment[],
-): Money {
-  validateMoney(plan.totalAmount);
-  validateMoney(plan.prepayment);
-  if (plan.totalAmount.currency !== plan.prepayment.currency) {
-    throw new Error("Plan totals cannot mix currencies.");
-  }
-
-  let amount = plan.prepaymentTransactionId ? plan.prepayment.amount : 0;
-  for (const installment of installments.filter(
-    (item) => item.planId === plan.id,
-  )) {
-    amount = addInteger(
-      amount,
-      getInstallmentPaidAmount(installment, payments).amount,
-    );
-  }
-  if (amount > plan.totalAmount.amount) {
-    throw new RangeError("Paid plan total cannot exceed the plan amount.");
-  }
-  return { amount, currency: plan.totalAmount.currency };
+): LegacyMoney {
+  return toLegacyMoney(
+    unwrapOrThrow(
+      domain.getPaidTotal(toDomainPlan(plan, installments, payments)),
+    ),
+  );
 }
 
-// Keeps plan balances non-negative even when a goal is overfunded in old mock data.
 export function getPlanRemaining(
   plan: InstallmentPlan,
   installments: readonly Installment[],
   payments: readonly InstallmentPayment[],
-): Money {
-  const paid = getPlanPaidTotal(plan, installments, payments);
-  return {
-    amount: Math.max(0, plan.totalAmount.amount - paid.amount),
-    currency: plan.totalAmount.currency,
-  };
+): LegacyMoney {
+  return toLegacyMoney(
+    unwrapOrThrow(
+      domain.getRemainingTotal(toDomainPlan(plan, installments, payments)),
+    ),
+  );
 }
 
 export function getInstallmentRemaining(
   installment: Installment,
   payments: readonly InstallmentPayment[],
-): Money {
-  const paid = getInstallmentPaidAmount(installment, payments);
-  return {
-    amount: Math.max(0, installment.amount.amount - paid.amount),
-    currency: installment.amount.currency,
-  };
+): LegacyMoney {
+  const plan = planForInstallment(installment, payments);
+  return toLegacyMoney(
+    unwrapOrThrow(
+      domain.getInstallmentStatus(
+        plan,
+        plan.installments[0]!,
+        plan.installments[0]!.dueDate,
+      ),
+    ).remaining,
+  );
 }
 
-// Derives status from real payment records and the Jalali due-date boundary.
+export function getInstallmentStatusInfo(
+  installment: Installment,
+  payments: readonly InstallmentPayment[],
+  asOf: Date | string,
+): domain.InstallmentStatusInfo {
+  const plan = planForInstallment(installment, payments);
+  return unwrapOrThrow(
+    domain.getInstallmentStatus(plan, plan.installments[0]!, dateOnly(asOf)),
+  );
+}
+
 export function getInstallmentStatus(
   installment: Installment,
   payments: readonly InstallmentPayment[],
   asOf: Date | string,
-) {
-  const paid = getInstallmentPaidAmount(installment, payments).amount;
-  if (paid >= installment.amount.amount) return "paid" as const;
-  if (paid > 0) return "partial" as const;
-  const due = getJalaliDateKey(installment.dueDate);
-  const today = getJalaliDateKey(asOf);
-  if (due < today) return "overdue" as const;
-  if (due === today) return "due" as const;
-  return "pending" as const;
-}
-
-// Returns active, waiting, completed, or cancelled from payments and schedule.
-export function getPlanStatus(
-  plan: InstallmentPlan,
-  installments: readonly Installment[],
-  payments: readonly InstallmentPayment[],
-  asOf: Date | string,
-): InstallmentPlanStatus | "waiting" {
-  if (plan.status === "cancelled") return "cancelled";
-  if (getPlanRemaining(plan, installments, payments).amount === 0) {
-    return "completed";
-  }
-  const remainingItems = installments.filter(
-    (item) =>
-      item.planId === plan.id &&
-      getInstallmentRemaining(item, payments).amount > 0,
-  );
-  return remainingItems.every((item) => {
-    const status = getInstallmentStatus(item, payments, asOf);
-    return status === "pending" || status === "due";
-  })
-    ? "waiting"
-    : "active";
+): domain.InstallmentStatus {
+  return getInstallmentStatusInfo(installment, payments, asOf).status;
 }
 
 export type InstallmentDue = {
   plan: InstallmentPlan;
   installment: Installment;
-  remaining: Money;
+  remaining: LegacyMoney;
+  partial?: boolean;
 };
 
-function parseDate(value: Date | string) {
-  const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime()))
-    throw new RangeError("Installment date is invalid.");
-  return date;
+export function getPlanStatus(
+  plan: InstallmentPlan,
+  installments: readonly Installment[],
+  payments: readonly InstallmentPayment[],
+  asOf: Date | string,
+): domain.InstallmentPlanStatus {
+  return domainStatus(plan, installments, payments, asOf);
 }
 
-// Lists unpaid items due today through the next 30 days.
 export function getUpcomingInstallments(
   plans: readonly InstallmentPlan[],
   installments: readonly Installment[],
@@ -168,147 +213,163 @@ export function getUpcomingInstallments(
   asOf: Date | string,
   days = 30,
 ): InstallmentDue[] {
-  const start = getJalaliDateKey(asOf);
-  const end = getJalaliDateKey(addDays(parseDate(asOf), days));
-  const planById = new Map(plans.map((plan) => [plan.id, plan]));
-  return installments
-    .filter((item) => {
-      const plan = planById.get(item.planId);
-      const due = getJalaliDateKey(item.dueDate);
-      return (
-        plan &&
-        plan.status !== "cancelled" &&
-        due >= start &&
-        due <= end &&
-        getInstallmentRemaining(item, payments).amount > 0
-      );
-    })
-    .map((installment) => ({
-      plan: planById.get(installment.planId)!,
-      installment,
-      remaining: getInstallmentRemaining(installment, payments),
-    }))
-    .sort((left, right) =>
-      getJalaliDateKey(left.installment.dueDate).localeCompare(
-        getJalaliDateKey(right.installment.dueDate),
-      ),
-    );
+  const result = unwrapOrThrow(
+    domain.getUpcomingInstallments(
+      plans.map((plan) => toDomainPlan(plan, installments, payments)),
+      dateOnly(asOf),
+      days,
+    ),
+  );
+  return result.map(({ plan, installment, remaining }) => ({
+    plan: plans.find((item) => item.id === plan.id)!,
+    installment: installments.find((item) => item.id === installment.id)!,
+    remaining: toLegacyMoney(remaining),
+  }));
 }
 
-// Lists due-but-unpaid installments without treating them as cash expenses.
 export function getOverdueInstallments(
   plans: readonly InstallmentPlan[],
   installments: readonly Installment[],
   payments: readonly InstallmentPayment[],
   asOf: Date | string,
 ): InstallmentDue[] {
-  const planById = new Map(plans.map((plan) => [plan.id, plan]));
-  return installments
-    .filter((item) => {
-      const plan = planById.get(item.planId);
-      return (
-        plan &&
-        plan.status !== "cancelled" &&
-        getInstallmentStatus(item, payments, asOf) === "overdue"
-      );
-    })
-    .map((installment) => ({
-      plan: planById.get(installment.planId)!,
-      installment,
-      remaining: getInstallmentRemaining(installment, payments),
-    }));
+  const result = unwrapOrThrow(
+    domain.getOverdueInstallments(
+      plans.map((plan) => toDomainPlan(plan, installments, payments)),
+      dateOnly(asOf),
+    ),
+  );
+  return result.map(({ plan, installment, remaining, partial }) => ({
+    plan: plans.find((item) => item.id === plan.id)!,
+    installment: installments.find((item) => item.id === installment.id)!,
+    remaining: toLegacyMoney(remaining),
+    partial,
+  }));
 }
 
-// Validates a quick-payment request before it can be shown as accepted.
 export function validateInstallmentPayment(
   installment: Installment,
   payments: readonly InstallmentPayment[],
   candidate: QuickPayCandidate,
 ): string | undefined {
   if (!candidate.paymentId.trim()) return "شناسهٔ پرداخت معتبر نیست.";
-  if (payments.some((payment) => payment.id === candidate.paymentId)) {
-    return "این پرداخت قبلاً ثبت شده است.";
+  const item = installment;
+  const plan = planForInstallment(item, payments);
+  const account: LedgerAccount = {
+    id: "legacy-preview",
+    currency: item.amount.currency,
+    openingBalance: { amount: 0n, currency: item.amount.currency },
+  };
+  const result = domain.applyPayment({
+    plan,
+    installmentId: item.id,
+    amount: toDomainMoney(candidate.amount),
+    paymentId: candidate.paymentId,
+    accountId: account.id,
+    account,
+    date: item.dueDate.slice(0, 10),
+  });
+  if (result.ok) return undefined;
+  switch (result.error.code) {
+    case "DUPLICATE_PAYMENT":
+      return "این پرداخت قبلاً ثبت شده است.";
+    case "ZERO_AMOUNT":
+    case "INVALID_AMOUNT":
+      return "مبلغ پرداخت باید عدد صحیح و بزرگ‌تر از صفر باشد.";
+    case "OVERPAYMENT":
+      return "مبلغ پرداخت از ماندهٔ قسط بیشتر است.";
+    case "CURRENCY_MISMATCH":
+      return "واحد پول پرداخت با قسط سازگار نیست.";
+    default:
+      return "اطلاعات پرداخت معتبر نیست.";
   }
-  if (
-    !Number.isSafeInteger(candidate.amount.amount) ||
-    candidate.amount.amount <= 0
-  ) {
-    return "مبلغ پرداخت باید عدد صحیح و بزرگ‌تر از صفر باشد.";
-  }
-  if (candidate.amount.currency !== installment.amount.currency) {
-    return "واحد پول پرداخت با قسط سازگار نیست.";
-  }
-  if (
-    candidate.amount.amount >
-    getInstallmentRemaining(installment, payments).amount
-  ) {
-    return "مبلغ پرداخت از ماندهٔ قسط بیشتر است.";
-  }
-  return undefined;
 }
 
 export type InstallmentOverview = {
   totalPlans: number;
-  activeInstallmentsAmount: Money;
-  upcomingAmount: Money;
-  paidAmount: Money;
-  totalAmount: Money;
+  activeInstallmentsAmount: LegacyMoney;
+  upcomingAmount: LegacyMoney;
+  paidAmount: LegacyMoney;
+  totalAmount: LegacyMoney;
   paidPercent: number;
-  counts: {
-    active: number;
-    waiting: number;
-    completed: number;
-    cancelled: number;
-  };
+  paidPercentageBp: bigint;
+  counts: Record<domain.InstallmentPlanStatus, number>;
+  statusDistribution: readonly {
+    status: domain.InstallmentPlanStatus;
+    count: bigint;
+    percentageBp: bigint;
+  }[];
 };
 
-// Aggregates exact money totals first; the UI rounds the returned percentage.
+function sumLegacy(
+  values: readonly Money[],
+  currency: LegacyMoney["currency"],
+): bigint {
+  return unwrapOrThrow(sum(values, currency)).amount;
+}
+
+// Aggregates all values by the same canonical status and returns exact plan-share BPs.
 export function getInstallmentOverview(
   plans: readonly InstallmentPlan[],
   installments: readonly Installment[],
   payments: readonly InstallmentPayment[],
   asOf: Date | string,
 ): InstallmentOverview {
-  let activeAmount = 0;
-  let paidAmount = 0;
-  let totalAmount = 0;
-  const counts = { active: 0, waiting: 0, completed: 0, cancelled: 0 };
-  for (const plan of plans) {
-    const status = getPlanStatus(plan, installments, payments, asOf);
-    counts[status] += 1;
-    totalAmount = addInteger(totalAmount, plan.totalAmount.amount);
-    paidAmount = addInteger(
-      paidAmount,
-      getPlanPaidTotal(plan, installments, payments).amount,
-    );
-    if (status === "active" || status === "waiting") {
-      for (const installment of installments.filter(
-        (item) => item.planId === plan.id,
-      )) {
-        activeAmount = addInteger(
-          activeAmount,
-          getInstallmentRemaining(installment, payments).amount,
-        );
-      }
-    }
-  }
-  const upcomingAmount = getUpcomingInstallments(
-    plans,
-    installments,
-    payments,
-    asOf,
-  ).reduce((sum, item) => addInteger(sum, item.remaining.amount), 0);
-  const paidPercent = totalAmount
-    ? (Math.min(paidAmount, totalAmount) / totalAmount) * 100
-    : 0;
-
+  const today = dateOnly(asOf);
+  const domainPlans = plans.map((plan) =>
+    toDomainPlan(plan, installments, payments),
+  );
+  const distribution = unwrapOrThrow(
+    domain.getStatusDistribution(domainPlans, today),
+  );
+  const counts = Object.fromEntries(
+    distribution.map((item) => [item.status, Number(item.count)]),
+  ) as Record<domain.InstallmentPlanStatus, number>;
+  const currency = plans[0]?.totalAmount.currency ?? "IRT";
+  const totalValues = plans.map((plan) => toDomainMoney(plan.totalAmount));
+  const totalAmount = sumLegacy(totalValues, currency);
+  const paidValues = plans.map((plan) =>
+    unwrapOrThrow(
+      domain.getPaidTotal(toDomainPlan(plan, installments, payments)),
+    ),
+  );
+  const paidAmount = sumLegacy(paidValues, currency);
+  const activePlans = plans.filter((plan) => {
+    const status = domainStatus(plan, installments, payments, today);
+    return status !== "completed" && status !== "cancelled";
+  });
+  const outstanding = activePlans.flatMap((plan) => {
+    const model = toDomainPlan(plan, installments, payments);
+    return model.installments.map((item) => {
+      const status = unwrapOrThrow(
+        domain.getInstallmentStatus(model, item, today),
+      );
+      return status.remaining;
+    });
+  });
+  const upcoming = unwrapOrThrow(
+    domain.getUpcomingInstallments(domainPlans, today, 30),
+  );
+  const activeAmount = sumLegacy(outstanding, currency);
+  const upcomingAmount = sumLegacy(
+    upcoming.map((item) => item.remaining),
+    currency,
+  );
+  const paidPercentageBp =
+    totalAmount === 0n
+      ? 0n
+      : paidAmount > totalAmount
+        ? 10_000n
+        : (paidAmount * 10_000n) / totalAmount;
   return {
     totalPlans: plans.length,
-    activeInstallmentsAmount: { amount: activeAmount, currency: "IRT" },
-    upcomingAmount: { amount: upcomingAmount, currency: "IRT" },
-    paidAmount: { amount: paidAmount, currency: "IRT" },
-    totalAmount: { amount: totalAmount, currency: "IRT" },
-    paidPercent,
+    activeInstallmentsAmount: toLegacyMoney({ amount: activeAmount, currency }),
+    upcomingAmount: toLegacyMoney({ amount: upcomingAmount, currency }),
+    paidAmount: toLegacyMoney({ amount: paidAmount, currency }),
+    totalAmount: toLegacyMoney({ amount: totalAmount, currency }),
+    paidPercent: unwrapOrThrow(basisPointsToNumberForDisplay(paidPercentageBp)),
+    paidPercentageBp,
     counts,
+    statusDistribution: distribution,
   };
 }

@@ -135,6 +135,8 @@ export type CreatePlanResult = Readonly<{
 // Creates a schedule and records only the real prepayment as an expense.
 export function createPlan(input: CreatePlanInput): Result<CreatePlanResult> {
   if (!input.id.trim()) return moneyError("INVALID_PLAN_ID", "id");
+  if (!input.title.trim()) return moneyError("INVALID_TITLE", "title");
+  if (!input.store.trim()) return moneyError("INVALID_STORE", "store");
   const built = buildSchedule(input);
   if (!built.ok) return built;
   if (input.prepayment.amount > 0n && !input.prepaymentAccount) {
@@ -188,14 +190,27 @@ function paidByInstallment(
   plan: InstallmentPlan,
   installmentId: string,
 ): Result<Money> {
-  const related = plan.payments.filter(
-    (payment) => payment.installmentId === installmentId,
-  );
-  for (const payment of related) {
+  const ids = new Set<string>();
+  for (const payment of plan.payments) {
+    if (!payment.id.trim())
+      return moneyError("INVALID_PAYMENT_ID", "payment.id");
+    if (ids.has(payment.id))
+      return moneyError("DUPLICATE_PAYMENT", "payment.id");
+    ids.add(payment.id);
     if (payment.amount.currency !== plan.total.currency) {
       return moneyError("CURRENCY_MISMATCH", "payment.amount");
     }
+    if (payment.amount.amount <= 0n)
+      return moneyError("INVALID_AMOUNT", "payment.amount");
+    if (!isIsoDate(payment.date))
+      return moneyError("INVALID_DATE", "payment.date");
+    if (!plan.installments.some((item) => item.id === payment.installmentId)) {
+      return moneyError("INSTALLMENT_NOT_FOUND", "payment.installmentId");
+    }
   }
+  const related = plan.payments.filter(
+    (payment) => payment.installmentId === installmentId,
+  );
   return sum(
     related.map((payment) => payment.amount),
     plan.total.currency,
@@ -212,14 +227,18 @@ export function getInstallmentStatus(
   const paidResult = paidByInstallment(plan, installment.id);
   if (!paidResult.ok) return paidResult;
   const paid = paidResult.value;
-  if (paid.amount > installment.amount.amount)
-    return moneyError("OVERPAYMENT", "payments");
+  if (paid.amount >= installment.amount.amount) {
+    return ok({
+      status: "paid",
+      partial: false,
+      paid,
+      remaining: { amount: 0n, currency: installment.amount.currency },
+    });
+  }
   const remaining = {
     amount: installment.amount.amount - paid.amount,
     currency: installment.amount.currency,
   };
-  if (remaining.amount === 0n)
-    return ok({ status: "paid", partial: false, paid, remaining });
   const partial = paid.amount > 0n;
   if (installment.dueDate < today)
     return ok({ status: "overdue", partial, paid, remaining });
@@ -381,6 +400,21 @@ export function editPlan(
 }
 
 export function getPaidTotal(plan: InstallmentPlan): Result<Money> {
+  const ids = new Set<string>();
+  for (const payment of plan.payments) {
+    if (!payment.id.trim())
+      return moneyError("INVALID_PAYMENT_ID", "payment.id");
+    if (ids.has(payment.id))
+      return moneyError("DUPLICATE_PAYMENT", "payment.id");
+    ids.add(payment.id);
+    if (payment.amount.amount <= 0n)
+      return moneyError("INVALID_AMOUNT", "payment.amount");
+    if (!isIsoDate(payment.date))
+      return moneyError("INVALID_DATE", "payment.date");
+    if (!plan.installments.some((item) => item.id === payment.installmentId)) {
+      return moneyError("INSTALLMENT_NOT_FOUND", "payment.installmentId");
+    }
+  }
   const allPayments = plan.payments.map((payment) => payment.amount);
   const paid = sum(allPayments, plan.total.currency);
   if (!paid.ok) return paid;

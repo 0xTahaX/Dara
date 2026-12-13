@@ -35,17 +35,26 @@ function fail(code: string, field?: string) {
 
 export function createDebt(input: Omit<Debt, "payments">): Result<Debt> {
   if (!input.id.trim()) return fail("INVALID_DEBT_ID", "id");
+  if (!input.counterparty.trim())
+    return fail("INVALID_COUNTERPARTY", "counterparty");
+  if (input.note && input.note.length > 240)
+    return fail("NOTE_TOO_LONG", "note");
   if (input.total.amount <= 0n) return fail("INVALID_AMOUNT", "total");
   if (!isIsoDate(input.dueDate)) return fail("INVALID_DATE", "dueDate");
   return ok({ ...input, payments: [] });
 }
 
 export function getDebtPaidAmount(debt: Debt): Result<Money> {
+  const ids = new Set<string>();
   for (const payment of debt.payments) {
+    if (!payment.id.trim()) return fail("INVALID_PAYMENT_ID", "id");
+    if (ids.has(payment.id)) return fail("DUPLICATE_PAYMENT", "id");
+    ids.add(payment.id);
     if (payment.amount.currency !== debt.total.currency)
       return fail("CURRENCY_MISMATCH", "payment.amount");
-    if (payment.amount.amount < 0n)
+    if (payment.amount.amount <= 0n)
       return fail("INVALID_AMOUNT", "payment.amount");
+    if (!isIsoDate(payment.date)) return fail("INVALID_DATE", "payment.date");
   }
   return sum(
     debt.payments.map((payment) => payment.amount),

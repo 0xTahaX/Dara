@@ -51,7 +51,7 @@ exports[`Phase 5-A characterization: existing financial selector outputs > locks
           "currency": "IRT",
         },
         "categoryId": "housing",
-        "percentage": 61.06870229007634,
+        "percentage": 61.07,
       },
       {
         "amount": {
@@ -59,7 +59,7 @@ exports[`Phase 5-A characterization: existing financial selector outputs > locks
           "currency": "IRT",
         },
         "categoryId": "groceries",
-        "percentage": 21.374045801526716,
+        "percentage": 21.37,
       },
       {
         "amount": {
@@ -67,7 +67,7 @@ exports[`Phase 5-A characterization: existing financial selector outputs > locks
           "currency": "IRT",
         },
         "categoryId": "health",
-        "percentage": 7.633587786259542,
+        "percentage": 7.63,
       },
       {
         "amount": {
@@ -75,7 +75,7 @@ exports[`Phase 5-A characterization: existing financial selector outputs > locks
           "currency": "IRT",
         },
         "categoryId": "transport",
-        "percentage": 5.597964376590331,
+        "percentage": 5.6,
       },
       {
         "amount": {
@@ -83,7 +83,7 @@ exports[`Phase 5-A characterization: existing financial selector outputs > locks
           "currency": "IRT",
         },
         "categoryId": "leisure",
-        "percentage": 4.325699745547073,
+        "percentage": 4.33,
       },
     ],
     "monthlySeries": [
@@ -158,7 +158,7 @@ exports[`Phase 5-A characterization: existing financial selector outputs > locks
           "currency": "IRT",
         },
         "categoryId": "housing",
-        "percentage": 61.06870229007634,
+        "percentage": 61.07,
       },
       {
         "amount": {
@@ -166,7 +166,7 @@ exports[`Phase 5-A characterization: existing financial selector outputs > locks
           "currency": "IRT",
         },
         "categoryId": "groceries",
-        "percentage": 21.374045801526716,
+        "percentage": 21.37,
       },
       {
         "amount": {
@@ -174,7 +174,7 @@ exports[`Phase 5-A characterization: existing financial selector outputs > locks
           "currency": "IRT",
         },
         "categoryId": "health",
-        "percentage": 7.633587786259542,
+        "percentage": 7.63,
       },
       {
         "amount": {
@@ -182,7 +182,7 @@ exports[`Phase 5-A characterization: existing financial selector outputs > locks
           "currency": "IRT",
         },
         "categoryId": "transport",
-        "percentage": 5.597964376590331,
+        "percentage": 5.6,
       },
       {
         "amount": {
@@ -190,7 +190,7 @@ exports[`Phase 5-A characterization: existing financial selector outputs > locks
           "currency": "IRT",
         },
         "categoryId": "leisure",
-        "percentage": 4.325699745547073,
+        "percentage": 4.33,
       },
     ],
     "total": {

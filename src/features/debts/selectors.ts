@@ -1,133 +1,139 @@
-import type { Money } from "@/features/shared/types";
+import { fromInteger, sum, unwrapOrThrow } from "@/lib/money";
+import type { Money as CoreMoney } from "@/lib/money";
+import type { Money as LegacyMoney } from "@/features/shared/types";
+import {
+  toDomainMoney,
+  toLegacyMoney,
+} from "@/features/shared/domain-money-adapter";
+import * as domain from "./domain";
 import type {
-  Debt,
+  Debt as LegacyDebt,
   DebtDirection,
-  DebtOverview,
-  DebtPayment,
-  DebtStatus,
+  DebtPayment as LegacyDebtPayment,
 } from "./types";
 
-const zeroMoney = (): Money => ({ amount: 0, currency: "IRT" });
+function toDomainDebt(debt: LegacyDebt): domain.Debt {
+  return {
+    id: debt.id,
+    direction: debt.direction,
+    counterparty: debt.counterparty,
+    total: toDomainMoney(debt.totalAmount),
+    dueDate: debt.dueDate.slice(0, 10),
+    ...(debt.note ? { note: debt.note } : {}),
+    payments: debt.payments.map((payment) => ({
+      id: payment.id,
+      date: payment.date.slice(0, 10),
+      amount: toDomainMoney(payment.amount),
+    })),
+  };
+}
 
-function checkedAmount(value: Money) {
-  if (
-    value.currency !== "IRT" ||
-    !Number.isSafeInteger(value.amount) ||
-    value.amount < 0
-  ) {
-    throw new RangeError(
-      "Debt values must be non-negative integer IRT amounts.",
+function singleCurrency(
+  values: readonly CoreMoney[],
+  currency: LegacyMoney["currency"],
+): LegacyMoney {
+  const other = values.find((item) => item.currency !== currency);
+  if (other)
+    throw new TypeError(
+      "The current debt UI supports one currency; use the per-currency domain totals.",
     );
-  }
+  const value = values.find((item) => item.currency === currency);
+  return value ? toLegacyMoney(value) : { amount: 0, currency };
 }
 
-function addInteger(left: number, right: number) {
-  const total = left + right;
-  if (!Number.isSafeInteger(total))
-    throw new RangeError("Debt total exceeds the safe integer range.");
-  return total;
+export function getDebtPaidAmount(debt: LegacyDebt): LegacyMoney {
+  return toLegacyMoney(
+    unwrapOrThrow(domain.getDebtPaidAmount(toDomainDebt(debt))),
+  );
 }
 
-export function getDebtPaidAmount(debt: Debt): Money {
-  checkedAmount(debt.totalAmount);
-  let amount = 0;
-  for (const payment of debt.payments) {
-    checkedAmount(payment.amount);
-    amount = addInteger(amount, payment.amount.amount);
-  }
-  if (amount > debt.totalAmount.amount) {
-    throw new RangeError(
-      "Recorded debt payments cannot exceed the debt amount.",
-    );
-  }
-  return { amount, currency: debt.totalAmount.currency };
-}
-
-// Calculates paid/remaining and status against a caller-supplied calendar date.
-export function getDebtSummaryItem(debt: Debt, today: string) {
-  checkedAmount(debt.totalAmount);
-  const paid = getDebtPaidAmount(debt);
-  const remaining = Math.max(0, debt.totalAmount.amount - paid.amount);
-  const status: DebtStatus =
-    remaining === 0 ? "paid" : debt.dueDate < today ? "overdue" : "active";
+export function getDebtSummaryItem(debt: LegacyDebt, today: string) {
+  const model = toDomainDebt(debt);
+  const status = unwrapOrThrow(domain.getDebtStatus(model, today.slice(0, 10)));
+  const paid = unwrapOrThrow(domain.getDebtPaidAmount(model));
+  const remaining = unwrapOrThrow(domain.getDebtRemaining(model));
   return {
     debt,
-    paid,
-    remaining: { amount: remaining, currency: debt.totalAmount.currency },
+    paid: toLegacyMoney(paid),
+    remaining: toLegacyMoney(remaining),
     status,
   };
 }
 
-function addDaysIso(date: string, days: number) {
-  const [year, month, day] = date.split("-").map(Number);
-  if (!year || !month || !day)
-    throw new RangeError("Debt reference date must be YYYY-MM-DD.");
-  const result = new Date(Date.UTC(year, month - 1, day + days));
-  return `${result.getUTCFullYear()}-${String(result.getUTCMonth() + 1).padStart(2, "0")}-${String(result.getUTCDate()).padStart(2, "0")}`;
-}
+export type LegacyDebtOverview = {
+  items: ReturnType<typeof getDebtSummaryItem>[];
+  totalIOwe: LegacyMoney;
+  totalOwedToMe: LegacyMoney;
+  overdueCount: number;
+  dueInNext30Days: number;
+};
 
-// Summarizes each direction, overdue debts, and upcoming due dates.
 export function getDebtOverview(
-  debts: readonly Debt[],
+  debts: readonly LegacyDebt[],
   today: string,
-): DebtOverview {
-  const items = debts.map((debt) => getDebtSummaryItem(debt, today));
-  const totals = new Map<DebtDirection, number>([
-    ["i_owe", 0],
-    ["owed_to_me", 0],
-  ]);
-  for (const item of items) {
-    const direction = item.debt.direction;
-    totals.set(
-      direction,
-      addInteger(totals.get(direction) ?? 0, item.remaining.amount),
-    );
-  }
+): LegacyDebtOverview {
+  const result = unwrapOrThrow(
+    domain.getDebtOverview(debts.map(toDomainDebt), today.slice(0, 10)),
+  );
   return {
-    items,
-    totalIOwe: { amount: totals.get("i_owe") ?? 0, currency: "IRT" },
-    totalOwedToMe: { amount: totals.get("owed_to_me") ?? 0, currency: "IRT" },
-    overdueCount: items.filter((item) => item.status === "overdue").length,
-    dueInNext30Days: items.filter(
-      (item) =>
-        item.remaining.amount > 0 &&
-        item.debt.dueDate >= today &&
-        item.debt.dueDate <= addDaysIso(today, 30),
-    ).length,
+    items: debts.map((debt) => getDebtSummaryItem(debt, today)),
+    totalIOwe: singleCurrency(result.totalIOwe, "IRT"),
+    totalOwedToMe: singleCurrency(result.totalOwedToMe, "IRT"),
+    overdueCount: result.overdueCount,
+    dueInNext30Days: result.dueInNext30Days,
   };
 }
 
-// Returns a Persian field error for invalid or excessive UI-only payments.
+function persianError(code: string): string {
+  switch (code) {
+    case "DEBT_ALREADY_PAID":
+      return "این بدهی به‌طور کامل پرداخت شده است.";
+    case "ZERO_AMOUNT":
+    case "INVALID_AMOUNT":
+      return "مبلغ پرداخت باید بیشتر از صفر باشد.";
+    case "OVERPAYMENT":
+      return "مبلغ پرداخت نمی‌تواند از ماندهٔ بدهی بیشتر باشد.";
+    case "DUPLICATE_PAYMENT":
+      return "این پرداخت قبلاً ثبت شده است.";
+    case "CURRENCY_MISMATCH":
+      return "واحد پول پرداخت با بدهی سازگار نیست.";
+    default:
+      return "اطلاعات پرداخت معتبر نیست.";
+  }
+}
+
 export function validateDebtPayment(
-  debt: Debt,
-  payments: readonly DebtPayment[],
+  debt: LegacyDebt,
+  payments: readonly LegacyDebtPayment[],
   amount: number,
 ): string | undefined {
-  const paid = getDebtPaidAmount({ ...debt, payments: [...payments] });
-  const remaining = Math.max(0, debt.totalAmount.amount - paid.amount);
-  if (remaining === 0) return "این بدهی به‌طور کامل پرداخت شده است.";
-  if (!Number.isSafeInteger(amount) || amount <= 0)
-    return "مبلغ پرداخت باید بیشتر از صفر باشد.";
-  if (amount > remaining)
-    return "مبلغ پرداخت نمی‌تواند از ماندهٔ بدهی بیشتر باشد.";
-  return undefined;
+  const model = {
+    ...toDomainDebt(debt),
+    payments: payments.map((payment) => ({
+      id: payment.id,
+      date: payment.date.slice(0, 10),
+      amount: toDomainMoney(payment.amount),
+    })),
+  };
+  const validation = domain.validatePayment(
+    model,
+    fromInteger(amount, debt.totalAmount.currency),
+  );
+  return validation.ok ? undefined : persianError(validation.error.code);
 }
 
-export function getDebtRemaining(debt: Debt) {
-  const paid = getDebtPaidAmount(debt);
-  return {
-    amount: Math.max(0, debt.totalAmount.amount - paid.amount),
-    currency: debt.totalAmount.currency,
-  };
+export function getDebtRemaining(debt: LegacyDebt): LegacyMoney {
+  return toLegacyMoney(
+    unwrapOrThrow(domain.getDebtRemaining(toDomainDebt(debt))),
+  );
 }
 
 export function sumDebtRemaining(
   items: readonly ReturnType<typeof getDebtSummaryItem>[],
   direction: DebtDirection,
-) {
-  return items
+): number {
+  const values = items
     .filter((item) => item.debt.direction === direction)
-    .reduce((total, item) => addInteger(total, item.remaining.amount), 0);
+    .map((item) => toDomainMoney(item.remaining));
+  return toLegacyMoney(unwrapOrThrow(sum(values, "IRT"))).amount;
 }
-
-export { zeroMoney };

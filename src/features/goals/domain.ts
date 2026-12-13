@@ -4,7 +4,7 @@ import {
   isoToJalaliParts,
   jalaliToIsoDate,
 } from "@/lib/format/jalali-date";
-import { add, err, ok, ratioBp, sub, sum } from "@/lib/money";
+import { err, ok, ratioBp, sub, sum } from "@/lib/money";
 import type { CurrencyCode, Money, Result } from "@/lib/money";
 import { getJalaliRangePreset } from "@/lib/format/jalali-date";
 
@@ -31,11 +31,12 @@ export function createGoal(
   input: Omit<Goal, "status" | "contributions">,
 ): Result<Goal> {
   if (!input.id.trim()) return fail("INVALID_GOAL_ID", "id");
+  if (!input.title.trim()) return fail("INVALID_TITLE", "title");
   if (input.target.amount <= 0n) return fail("INVALID_TARGET", "target");
   if (
     !isIsoDate(input.startDate) ||
     !isIsoDate(input.dueDate) ||
-    input.dueDate < input.startDate
+    input.dueDate <= input.startDate
   )
     return fail("INVALID_DATE_RANGE", "dueDate");
   return ok({ ...input, status: "in_progress", contributions: [] });
@@ -61,11 +62,22 @@ export function addContribution(
 }
 
 export function getGoalCurrentAmount(goal: Goal): Result<Money> {
+  const ids = new Set<string>();
   for (const contribution of goal.contributions) {
+    if (!contribution.id.trim()) return fail("INVALID_CONTRIBUTION_ID", "id");
+    if (ids.has(contribution.id)) return fail("DUPLICATE_CONTRIBUTION", "id");
+    ids.add(contribution.id);
     if (contribution.amount.currency !== goal.target.currency)
       return fail("CURRENCY_MISMATCH", "contribution.amount");
-    if (contribution.amount.amount < 0n)
+    if (contribution.amount.amount <= 0n)
       return fail("INVALID_AMOUNT", "contribution.amount");
+    if (
+      !isIsoDate(contribution.date) ||
+      contribution.date < goal.startDate ||
+      contribution.date > goal.dueDate
+    ) {
+      return fail("INVALID_CONTRIBUTION_DATE", "date");
+    }
   }
   return sum(
     goal.contributions.map((item) => item.amount),
