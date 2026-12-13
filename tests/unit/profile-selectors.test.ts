@@ -7,28 +7,25 @@ import type { Profile } from "@/features/profile/types";
 
 const profile: Profile = {
   fullName: "علی رضایی",
-  email: "ali.sample@example.test",
-  phone: "۰۹۱۲۰۰۰۰۰۰۰۰",
-  role: "کاربر نمونه",
+  email: "ali@example.test",
+  role: "حساب شخصی",
+  locale: "fa-IR",
+  timezone: "Asia/Tehran",
+  baseCurrencyCode: "IRT",
 };
 
 describe("profile selectors", () => {
-  it("derives initials and validates required names and Persian phone input", () => {
+  it("derives initials and validates only the writable display name", () => {
     expect(getProfileInitials(profile)).toBe("عر");
-    expect(
-      validateProfileInput({ fullName: "نام نمونه", phone: "۰۹۱۲۰۰۰۰۰۰۰۰" }),
-    ).toEqual({
+    expect(validateProfileInput({ fullName: "نام نمونه" })).toEqual({
       fullName: "نام نمونه",
-      phone: "۰۹۱۲۰۰۰۰۰۰۰۰",
     });
   });
 
-  it("returns Persian validation errors for missing names and malformed phones", () => {
-    expect(() =>
-      validateProfileInput({ fullName: "  ", phone: "09120000000" }),
-    ).toThrow("نام و نام خانوادگی");
-    expect(() =>
-      validateProfileInput({ fullName: "نام نمونه", phone: "abc" }),
-    ).toThrow("شمارهٔ تلفن");
+  it("returns Persian errors for empty or overlong names", () => {
+    expect(() => validateProfileInput({ fullName: " " })).toThrow("نام");
+    expect(() => validateProfileInput({ fullName: "نام".repeat(80) })).toThrow(
+      "نام",
+    );
   });
 });

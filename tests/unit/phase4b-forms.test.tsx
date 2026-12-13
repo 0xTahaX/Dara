@@ -162,22 +162,23 @@ describe("Phase 4-B forms", () => {
     ).toBeInTheDocument();
   });
 
-  it("validates profile edits but keeps email read-only", async () => {
+  it("keeps account email read-only and submits only the display name", async () => {
     const user = userEvent.setup();
-    const onPreview = vi.fn();
-    render(<ProfileForm profile={sampleProfile} onPreview={onPreview} />);
+    const updateAction = vi.fn().mockResolvedValue({
+      kind: "success",
+      message: "نام پروفایل ذخیره شد.",
+    });
+    render(<ProfileForm profile={sampleProfile} action={updateAction} />);
     expect(screen.getByLabelText("ایمیل")).toHaveAttribute("readonly");
     await user.clear(screen.getByLabelText("نام و نام خانوادگی"));
     await user.type(
       screen.getByLabelText("نام و نام خانوادگی"),
       "نام ویرایش‌شده",
     );
-    await user.clear(screen.getByLabelText("شمارهٔ تلفن"));
-    await user.type(screen.getByLabelText("شمارهٔ تلفن"), "۰۹۱۲۳۴۵۶۷۸۹");
-    await user.click(screen.getByRole("button", { name: "ثبت نمایشی" }));
-    expect(onPreview).toHaveBeenCalledWith({
-      fullName: "نام ویرایش‌شده",
-      phone: "۰۹۱۲۳۴۵۶۷۸۹",
-    });
+    await user.click(screen.getByRole("button", { name: "ذخیرهٔ نام" }));
+    expect(updateAction).toHaveBeenCalledWith(undefined, expect.any(FormData));
+    const submittedData = updateAction.mock.calls[0][1] as FormData;
+    expect(submittedData.get("fullName")).toBe("نام ویرایش‌شده");
+    expect(submittedData.get("email")).toBeNull();
   });
 });

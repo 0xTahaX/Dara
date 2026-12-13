@@ -30,7 +30,10 @@ jobs:
             done
             exit 1
           fi
-      - run: pnpm build
+      - name: Build app (test-only auth bypass enabled; Vercel guard remains active)
+        run: pnpm build
+        env:
+          E2E_AUTH_BYPASS: "true"
 
   e2e:
     runs-on: ubuntu-latest
@@ -48,9 +51,12 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
       - name: Build app for browser tests
         run: pnpm build
+        env:
+          E2E_AUTH_BYPASS: "true"
       - name: Run Playwright browser tests
         env:
           NO_COLOR: "1"
+          E2E_AUTH_BYPASS: "true"
         run: |
           set +e
           pnpm test:e2e > "$RUNNER_TEMP/playwright-e2e.log" 2>&1
@@ -64,11 +70,16 @@ jobs:
             done
             exit "$test_status"
           fi
-      - name: Upload calendar screenshots and Playwright report
+      - name: Run auth protection and missing-configuration browser tests without bypass
+        env:
+          E2E_AUTH_BYPASS: "false"
+          NO_COLOR: "1"
+        run: pnpm test:e2e:auth
+      - name: Upload calendar and auth screenshots and Playwright reports
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: calendar-e2e-${{ github.run_id }}-${{ github.run_attempt }}
+          name: browser-e2e-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             test-results/
             playwright-report/
