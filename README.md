@@ -1,6 +1,6 @@
 # Dara
 
-Dara is a Persian-first, RTL personal finance web app. The repository contains the Phase 0 setup, Phase 1 design system, Phase 2 app shell, Phase 3 mock-only dashboard, transaction history, and accounts views, plus Phase 4-A mock-only reports, savings goals, and installment plans.
+Dara is a Persian-first, RTL personal finance web app. The repository contains the Phase 0 setup, Phase 1 design system, Phase 2 app shell, Phase 3 mock-only dashboard, transaction history, and accounts views, plus Phase 4-A mock-only reports, savings goals, and installment plans and Phase 4-B mock-only assets, portfolio, debts, and profile pages.
 
 ## Stack
 
@@ -43,6 +43,12 @@ Search, notifications, logout, and create/transfer submissions are UI-only. Phas
 
 Accounts, categories, and transactions are read through domain repository interfaces backed by in-memory mock implementations. Selectors calculate IRT integer totals, exclude void entries, and treat transfers separately from income and expenses. Replace the mock repositories with the planned Supabase implementation in Phase 8; Phase 3 forms deliberately do not persist.
 
+### Phase 4-B mock data
+
+`/assets`, `/portfolio`, `/debts`, and `/profile` read through domain repositories backed by invented in-memory examples. Asset cash is reconciled from the existing account and transaction selectors; other asset values, portfolio trades and price history, debt/receivable records, and profile details are illustrative samples, not live market data. Selector calculations use integer IRT values and keep rounding to display/distribution allocation. Creation, payment, and profile forms validate and show «نمایشی: ذخیره نشد» without saving, changing account balances, or mutating the sample ledger. Theme choice uses the existing theme provider; email, language, and currency remain read-only, and security/account deletion controls are disabled until authentication is implemented.
+
+Debt and receivable semantics are provisional pending product-owner approval: one IRT principal, direction, due date, optional note, and dated payments; the remaining amount is principal less payments, with status determined against an explicit `today`. No interest or account balance effects are included. See `PROJECT_STATUS.md` for the current assumptions and limits. This phase adds no backend, database, authentication, market feed, persistence, or dependency.
+
 ### Phase 4-A mock data
 
 `/reports`, `/goals`, and `/installments` read through feature repository interfaces backed only by deterministic in-memory sample data. Domain selectors calculate report periods, goal progress and contribution summaries, installment schedules, and partial/full payment validation. Forms are preview-only: they validate and show a Persian notice such as «نمایشی: ذخیره نشد» but never mutate the sample records, account balances, or transaction ledger. Sample insight copy is explicitly illustrative and is not financial advice. This phase introduces no database, authentication, server mutation, or persistence; empty, loading, and shared route error states are presentation states over the mock repositories.
@@ -66,5 +72,7 @@ Transactions include deterministic sample coverage for the twelve recent Jalali 
 The date fields in the transaction, goal, installment, and quick-pay dialogs share one Jalali picker. The desktop popup is registered as a Radix dismissable/focus branch with pointer input enabled, so it can be used without dismissing the surrounding form. The mobile touch regression also exposed an RTL centering bug in `DialogContent`: logical `start-1/2` positioning was combined with a physical negative X translation, placing the modal outside the viewport. It now centers with physical `left-1/2`, and the phone E2E asserts the modal fits before tapping the picker. Dates remain ISO Gregorian `YYYY-MM-DD` form values and display as Jalali dates; these changes do not alter the app's integer-toman currency model or introduce persistence.
 
 The week grid starts Saturday, day and blank cells are equal 40px squares, the month navigation follows RTL, and all visible calendar/year/range numerals are Persian (Jalali years have no grouping separators). Single-date pickers use a bottom Sheet below 768px; range pickers use one below 1024px. Goal end dates are the only date field constrained relative to another date (at least one day after the goal start); transaction, goal start, installment start, and quick-pay dates allow past dates.
+
+Phase 4-B validation: local `pnpm lint`, `pnpm typecheck`, `pnpm test` (17 files / 97 tests), and `pnpm build` passed. Local Playwright could not launch because the sandbox lacks the Chromium executable. CI run [49122769733](https://github.com/0xTahaX/Dara-/actions/runs/49122769733) passed both verify and E2E; all 14 browser tests passed, including the four 375px route smoke checks. The uploaded artifact is `calendar-e2e-49122769733-1`. Debt assumptions are provisional pending owner approval as detailed in `PROJECT_STATUS.md`.
 
 Validation: `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm test` (12 files / 74 tests), and `corepack pnpm build` passed. CI run [49106837446](https://github.com/0xTahaX/Dara-/actions/runs/49106837446) passed both the independent `verify` and Playwright `e2e` jobs; all 10 browser tests passed, including desktop, mobile viewport, RTL dialog bounds, and touch date selection. CI uploaded the screenshot and HTML-report artifact as `calendar-e2e-49106837446-1`. Local Chromium installation remains blocked in this sandbox because Debian package mirrors are unreachable and TLS to `cdn.playwright.dev` resets, so browser verification is performed by CI rather than locally.

@@ -1,5 +1,9 @@
-import { PlaceholderPage } from "@/components/layout/placeholder-page";
+import { ProfilePageClient } from "@/features/profile/profile-page-client";
+import { profileRepository } from "@/features/profile/repository";
 
-export default function ProfilePage() {
-  return <PlaceholderPage itemId="profile" />;
+export const dynamic = "force-dynamic";
+
+export default async function ProfilePage() {
+  const profile = await profileRepository.get();
+  return <ProfilePageClient profile={profile} />;
 }
