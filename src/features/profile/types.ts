@@ -1,8 +1,11 @@
 export type Profile = {
   fullName: string;
   email: string;
-  phone: string;
   role: string;
+  phone?: string;
+  locale?: string;
+  timezone?: string;
+  baseCurrencyCode?: string;
 };
 
-export type ProfileFormValues = Pick<Profile, "fullName" | "phone">;
+export type ProfileFormValues = Pick<Profile, "fullName">;

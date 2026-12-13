@@ -1,6 +1,9 @@
 import { redirect } from "next/navigation";
-import { getNavigationHref } from "@/config/navigation";
+import { getAuthenticatedContext } from "@/lib/auth/server-user";
 
-export default function HomePage() {
-  redirect(getNavigationHref("dashboard"));
+export const dynamic = "force-dynamic";
+
+export default async function HomePage() {
+  const { appUser } = await getAuthenticatedContext();
+  redirect(appUser ? "/dashboard" : "/login");
 }
