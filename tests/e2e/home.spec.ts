@@ -12,9 +12,16 @@ const appPages = [
   ["بدهی‌ها", "/debts"],
   ["پروفایل کاربر", "/profile"],
   ["پنل مدیریت", "/admin"],
-];
+] as const;
+const placeholderPaths = new Set([
+  "/assets",
+  "/portfolio",
+  "/debts",
+  "/profile",
+  "/admin",
+]);
 
-test("root redirects and each placeholder route highlights its sidebar link", async ({
+test("root redirects and app routes highlight their sidebar links", async ({
   page,
 }) => {
   await page.goto("/");
@@ -30,7 +37,9 @@ test("root redirects and each placeholder route highlights its sidebar link", as
         .getByRole("navigation", { name: "ناوبری اصلی" })
         .getByRole("link", { name: label }),
     ).toHaveAttribute("aria-current", "page");
-    await expect(page.getByText("این صفحه در حال ساخت است")).toBeVisible();
+    if (placeholderPaths.has(href)) {
+      await expect(page.getByText("این صفحه در حال ساخت است")).toBeVisible();
+    }
   }
 });
 

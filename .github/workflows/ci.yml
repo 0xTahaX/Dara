@@ -31,3 +31,46 @@ jobs:
             exit 1
           fi
       - run: pnpm build
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.26.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Chromium for Playwright
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Build app for browser tests
+        run: pnpm build
+      - name: Run Playwright browser tests
+        env:
+          NO_COLOR: "1"
+        run: |
+          set +e
+          pnpm test:e2e > "$RUNNER_TEMP/playwright-e2e.log" 2>&1
+          test_status=$?
+          cat "$RUNNER_TEMP/playwright-e2e.log"
+          if [ "$test_status" -ne 0 ]; then
+            grep -E 'Test timeout|Timeout .* exceeded|Error:|Error Context:|tests/e2e/[a-z-]+\.spec.ts:[0-9]+|Call log:|waiting for|✘' "$RUNNER_TEMP/playwright-e2e.log" | tail -n 12 | while IFS= read -r line; do
+              line=${line//'%'/'%25'}
+              line=${line//$'\r'/'%0D'}
+              printf '::error title=Playwright diagnostic::%s\n' "$line"
+            done
+            exit "$test_status"
+          fi
+      - name: Upload calendar screenshots and Playwright report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: calendar-e2e-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: warn
+          retention-days: 14

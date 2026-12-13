@@ -1,7 +1,16 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
+import { DismissableLayerBranch } from "@radix-ui/react-dismissable-layer";
+import { useFocusScopeBranch } from "@radix-ui/react-focus-scope";
 import {
   CalendarDays,
   ChevronLeft,
@@ -77,15 +86,18 @@ function shiftMonth(year: number, month: number, amount: number) {
   return { year: Math.floor(index / 12), month: (index % 12) + 1 };
 }
 
-function useIsMobile() {
-  const [mobile, setMobile] = useState(false);
+function useIsMobile(breakpoint: 768 | 1024) {
+  const query = `(max-width: ${breakpoint - 1}px)`;
+  const [mobile, setMobile] = useState(
+    () => typeof window !== "undefined" && window.matchMedia(query).matches,
+  );
   useEffect(() => {
-    const media = window.matchMedia("(max-width: 767px)");
+    const media = window.matchMedia(query);
     const update = () => setMobile(media.matches);
     update();
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
-  }, []);
+  }, [query]);
   return mobile;
 }
 
@@ -109,7 +121,11 @@ function PickerFrame({
   trigger: React.ReactNode;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
+  const [panelNode, setPanelNode] = useState<HTMLDivElement | null>(null);
+  const setPanelRef = useCallback((node: HTMLDivElement | null) => {
+    setPanelNode(node);
+  }, []);
+  useFocusScopeBranch(panelNode);
   const [position, setPosition] = useState<{
     top: number;
     left: number;
@@ -146,10 +162,7 @@ function PickerFrame({
     if (!open || mobile) return;
     const closeOutside = (event: PointerEvent) => {
       const target = event.target as Node;
-      if (
-        !rootRef.current?.contains(target) &&
-        !panelRef.current?.contains(target)
-      ) {
+      if (!rootRef.current?.contains(target) && !panelNode?.contains(target)) {
         onOpenChange(false);
       }
     };
@@ -162,7 +175,7 @@ function PickerFrame({
       document.removeEventListener("pointerdown", closeOutside);
       document.removeEventListener("keydown", closeEscape);
     };
-  }, [mobile, onOpenChange, open]);
+  }, [mobile, onOpenChange, open, panelNode]);
 
   return (
     <div ref={rootRef} className="relative min-w-0">
@@ -189,13 +202,19 @@ function PickerFrame({
         !mobile &&
         position &&
         createPortal(
-          <div
-            ref={panelRef}
+          <DismissableLayerBranch
+            ref={setPanelRef}
             id={contentId}
             role="dialog"
             aria-label={title}
+            aria-modal="false"
+            data-date-picker-panel="true"
             dir="rtl"
-            style={{ top: position.top, left: position.left }}
+            style={{
+              top: position.top,
+              left: position.left,
+              pointerEvents: "auto",
+            }}
             className={cn(
               "border-border bg-popover text-popover-foreground fixed z-50 max-h-[min(80dvh,34rem)] overflow-y-auto rounded-2xl border p-3 shadow-xl",
               wide
@@ -204,7 +223,7 @@ function PickerFrame({
             )}
           >
             {children}
-          </div>,
+          </DismissableLayerBranch>,
           document.body,
         )}
     </div>
@@ -318,8 +337,8 @@ function CalendarPanel({
           variant="ghost"
           size="icon"
           className="size-10"
-          aria-label="ماه بعد"
-          onClick={() => moveMonth(1)}
+          aria-label="ماه قبل"
+          onClick={() => moveMonth(-1)}
         >
           <ChevronRight className="size-5" aria-hidden="true" />
         </Button>
@@ -339,8 +358,8 @@ function CalendarPanel({
           variant="ghost"
           size="icon"
           className="size-10"
-          aria-label="ماه قبل"
-          onClick={() => moveMonth(-1)}
+          aria-label="ماه بعد"
+          onClick={() => moveMonth(1)}
         >
           <ChevronLeft className="size-5" aria-hidden="true" />
         </Button>
@@ -442,6 +461,7 @@ function CalendarPanel({
                           key={`blank-${weekIndex}-${dayIndex}`}
                           role="gridcell"
                           aria-disabled="true"
+                          className="size-10"
                         />
                       );
                     const day = isoToJalaliParts(iso).day;
@@ -632,7 +652,7 @@ export function JalaliDatePicker({
   optional = false,
 }: JalaliDatePickerProps) {
   const [open, setOpen] = useState(false);
-  const mobile = useIsMobile();
+  const mobile = useIsMobile(768);
   const calendarId = useId();
   const safeValue = normalizeIsoDate(value);
   const safeMin = normalizeIsoDate(min);
@@ -704,7 +724,7 @@ export function JalaliDateRangePicker({
 }: JalaliDateRangePickerProps) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<IsoDateRange>({});
-  const mobile = useIsMobile();
+  const mobile = useIsMobile(1024);
   const calendarId = useId();
   const safeValue = normalizeIsoDateRange(value);
   const initialIso = safeValue.from ?? safeValue.to ?? getTodayIsoDate();

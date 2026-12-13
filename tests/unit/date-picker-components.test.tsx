@@ -10,6 +10,9 @@ import {
 import {
   formatIsoDateJalali,
   getJalaliRangePreset,
+  addIsoDays,
+  getTodayIsoDate,
+  isIsoDate,
 } from "@/lib/format/jalali-date";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -77,6 +80,31 @@ describe.each(dateValues)(
 );
 
 describe("Jalali calendar behavior", () => {
+  it("uses equal square day and blank cells with Persian digits", async () => {
+    const user = userEvent.setup();
+    render(
+      <JalaliDatePicker
+        value="2025-03-21"
+        onChange={vi.fn()}
+        label="تقویم مربع"
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "تقویم مربع" }));
+    const grid = await screen.findByRole("grid");
+    const cells = within(grid).getAllByRole("gridcell");
+    expect(cells.length % 7).toBe(0);
+    for (const cell of cells) {
+      expect(cell).toHaveClass("size-10");
+    }
+    const dayButtons = cells.filter((cell) => cell.tagName === "BUTTON");
+    expect(
+      dayButtons.every((day) => /^[۰-۹]+$/.test(day.textContent ?? "")),
+    ).toBe(true);
+    expect(
+      screen.getByRole("button", { name: "انتخاب ماه یا سال" }),
+    ).toHaveTextContent("۱۴۰۴");
+  });
+
   it("has seven weekday headings, 31 day cells, and selects a day", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
@@ -112,6 +140,28 @@ describe("Jalali calendar behavior", () => {
     expect(onChange).toHaveBeenCalledWith("2025-03-22");
   });
 
+  it("keeps previous/next month controls and chevrons aligned in RTL", async () => {
+    const user = userEvent.setup();
+    render(
+      <JalaliDatePicker
+        value="2025-03-21"
+        onChange={vi.fn()}
+        label="ناوبری ماه"
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "ناوبری ماه" }));
+    await screen.findByRole("grid");
+    const title = screen.getByRole("button", { name: "انتخاب ماه یا سال" });
+    expect(title).toHaveTextContent("فروردین ۱۴۰۴");
+    expect(screen.getByRole("button", { name: "ماه قبل" })).toContainElement(
+      document.querySelector(".lucide-chevron-right"),
+    );
+    await user.click(screen.getByRole("button", { name: "ماه بعد" }));
+    expect(title).toHaveTextContent("اردیبهشت ۱۴۰۴");
+    await user.click(screen.getByRole("button", { name: "ماه قبل" }));
+    expect(title).toHaveTextContent("فروردین ۱۴۰۴");
+  });
+
   it("supports arrow, Enter and Escape keyboard controls", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
@@ -133,6 +183,29 @@ describe("Jalali calendar behavior", () => {
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("grid")).not.toBeInTheDocument();
   });
+
+  it.each([767, 768])(
+    "switches the single picker at the md breakpoint (%ipx)",
+    async (width) => {
+      const user = userEvent.setup();
+      window.innerWidth = width;
+      render(
+        <JalaliDatePicker
+          value="2025-03-21"
+          onChange={vi.fn()}
+          label="مرز md"
+        />,
+      );
+      await user.click(screen.getByRole("button", { name: "مرز md" }));
+      const dialog = await screen.findByRole("dialog", { name: "مرز md" });
+      if (width === 767) {
+        expect(dialog).toHaveAttribute("data-slot", "sheet-content");
+      } else {
+        expect(dialog).not.toHaveAttribute("data-slot", "sheet-content");
+      }
+      expect(await screen.findByRole("grid")).toBeInTheDocument();
+    },
+  );
 
   it("ignores malformed optional bounds instead of converting them", async () => {
     const user = userEvent.setup();
@@ -212,7 +285,7 @@ describe("JalaliDateRangePicker", () => {
     const onChange = vi.fn();
     render(
       <JalaliDateRangePicker
-        value={{}}
+        value={{ from: "2025-03-20" }}
         onChange={onChange}
         label="فیلتر تاریخ"
       />,
@@ -227,28 +300,69 @@ describe("JalaliDateRangePicker", () => {
       name: "بازه‌های آماده",
     });
     expect(presets.parentElement?.firstElementChild).toBe(presets);
+    expect(
+      within(presets).getByRole("button", { name: "۷ روز اخیر" }),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "انتخاب ماه یا سال" }));
+    await user.click(screen.getByRole("button", { name: "سال‌ها" }));
+    const yearButton = screen.getByRole("button", { name: "۱۴۰۳" });
+    expect(yearButton).toHaveTextContent(/^۱۴۰۳$/);
     await user.click(within(presets).getByRole("button", { name: "امروز" }));
     expect(onChange).toHaveBeenCalledWith(getJalaliRangePreset("today"));
+    const trigger = screen.getByRole("button", { name: "فیلتر تاریخ" });
+    expect(trigger).toHaveTextContent(/[۰-۹]/);
+    expect(trigger).not.toHaveTextContent(/[0-9]/);
   });
 
-  it("uses the bottom Sheet and a stacked range layout at 375px", async () => {
+  it("selects a custom ISO date range", async () => {
     const user = userEvent.setup();
-    window.innerWidth = 375;
+    const onChange = vi.fn();
     render(
-      <JalaliDateRangePicker value={{}} onChange={vi.fn()} label="بازه گوشی" />,
+      <JalaliDateRangePicker
+        value={{}}
+        onChange={onChange}
+        label="بازه دلخواه"
+      />,
     );
-    await user.click(screen.getByRole("button", { name: "بازه گوشی" }));
-    const dialog = await screen.findByRole("dialog", { name: "بازه گوشی" });
-    expect(dialog).toHaveAttribute("data-slot", "sheet-content");
-    expect(await screen.findByRole("grid")).toBeInTheDocument();
-    const presets = screen.getByRole("complementary", {
-      name: "بازه‌های آماده",
-    });
-    expect(presets.parentElement).toHaveClass(
-      "grid",
-      "md:grid-cols-[minmax(19rem,1fr)_9rem]",
-    );
+    await user.click(screen.getByRole("button", { name: "بازه دلخواه" }));
+    const grid = await screen.findByRole("grid");
+    const dayButtons = within(grid)
+      .getAllByRole("gridcell")
+      .filter((cell) => cell.tagName === "BUTTON");
+    await user.click(dayButtons[0]);
+    await user.click(dayButtons[1]);
+    const selectedRange = onChange.mock.calls.at(-1)?.[0];
+    expect(selectedRange?.from).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(selectedRange?.to).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(isIsoDate(selectedRange?.from ?? "")).toBe(true);
+    expect(isIsoDate(selectedRange?.to ?? "")).toBe(true);
   });
+
+  it.each([375, 900])(
+    "uses the bottom Sheet and a stacked range layout at %ipx",
+    async (width) => {
+      const user = userEvent.setup();
+      window.innerWidth = width;
+      render(
+        <JalaliDateRangePicker
+          value={{}}
+          onChange={vi.fn()}
+          label="بازه گوشی"
+        />,
+      );
+      await user.click(screen.getByRole("button", { name: "بازه گوشی" }));
+      const dialog = await screen.findByRole("dialog", { name: "بازه گوشی" });
+      expect(dialog).toHaveAttribute("data-slot", "sheet-content");
+      expect(await screen.findByRole("grid")).toBeInTheDocument();
+      const presets = screen.getByRole("complementary", {
+        name: "بازه‌های آماده",
+      });
+      expect(presets.parentElement).toHaveClass(
+        "grid",
+        "md:grid-cols-[minmax(19rem,1fr)_9rem]",
+      );
+    },
+  );
 });
 
 describe("MoneyInput and popover theme token", () => {
@@ -300,12 +414,67 @@ describe("MoneyInput and popover theme token", () => {
 });
 
 describe("real form picker entry points", () => {
-  it("opens the date picker in the new-goal dialog", async () => {
+  it("selects ISO start and valid later end dates in the goal dialog", async () => {
     const user = userEvent.setup();
     render(<GoalsPageClient goals={[]} currentMonth="1405-09" />);
     await user.click(screen.getByRole("button", { name: "ایجاد هدف جدید" }));
-    await user.click(screen.getByRole("button", { name: "تاریخ شروع هدف" }));
-    expect(await screen.findByRole("grid")).toBeInTheDocument();
+
+    const start = screen.getByRole("button", { name: "تاریخ شروع هدف" });
+    await user.click(start);
+    await user.click(await screen.findByRole("button", { name: "امروز" }));
+    const today = getTodayIsoDate();
+    expect(start).toHaveTextContent(formatIsoDateJalali(today));
+
+    const end = screen.getByRole("button", { name: "تاریخ پایان هدف" });
+    await user.click(end);
+    const todayButton = await screen.findByRole("button", { name: "امروز" });
+    expect(todayButton).toBeDisabled();
+    const tomorrow = addIsoDays(today, 1);
+    await user.click(
+      await screen.findByRole("gridcell", {
+        name: formatIsoDateJalali(tomorrow, true),
+      }),
+    );
+    expect(end).toHaveTextContent(formatIsoDateJalali(tomorrow));
+  });
+
+  it("changes a date through the real new-transaction modal", async () => {
+    const user = userEvent.setup();
+    render(
+      <NewTransactionDialog
+        accounts={MOCK_ACCOUNTS}
+        categories={MOCK_CATEGORIES}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "ثبت تراکنش جدید" }));
+    const description = screen.getByLabelText("شرح");
+    await user.type(description, "خرید روزانه");
+    await user.type(screen.getByLabelText("مبلغ"), "150000");
+
+    const category = screen.getByRole("combobox", { name: "دسته‌بندی" });
+    category.focus();
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(category).toHaveTextContent("خرید روزانه");
+    const account = screen.getByRole("combobox", { name: "حساب" });
+    account.focus();
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(account).toHaveTextContent("حساب بانکی ملی");
+
+    const trigger = screen.getByRole("button", { name: "تاریخ تراکنش" });
+    await user.click(trigger);
+    const grid = await screen.findByRole("grid");
+    const activeDay = grid.querySelector<HTMLButtonElement>(
+      "button[tabindex='0']",
+    );
+    expect(activeDay).not.toBeNull();
+    activeDay?.focus();
+    await user.keyboard("{Enter}");
+    expect(trigger).toHaveTextContent(formatIsoDateJalali(getTodayIsoDate()));
+
+    await user.click(screen.getByRole("button", { name: "ثبت نمایشی" }));
+    expect(description).toHaveValue("");
+    expect(trigger).toHaveTextContent("انتخاب تاریخ");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("opens the date picker in the new-transaction dialog", async () => {
@@ -332,10 +501,15 @@ describe("real form picker entry points", () => {
       />,
     );
     await user.click(screen.getByRole("button", { name: "افزودن خرید قسطی" }));
-    await user.click(
-      screen.getByRole("button", { name: "تاریخ شروع طرح اقساط" }),
-    );
+    const dateTrigger = screen.getByRole("button", {
+      name: "تاریخ شروع طرح اقساط",
+    });
+    await user.click(dateTrigger);
     expect(await screen.findByRole("grid")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "امروز" }));
+    expect(dateTrigger).toHaveTextContent(
+      formatIsoDateJalali(getTodayIsoDate()),
+    );
   });
 
   it("opens the date picker in quick-pay and the transactions filter", async () => {
@@ -348,10 +522,15 @@ describe("real form picker entry points", () => {
         today="2026-12-07"
       />,
     );
-    await user.click(
-      screen.getByRole("button", { name: "تاریخ نمایشی پرداخت" }),
-    );
+    const paymentDate = screen.getByRole("button", {
+      name: "تاریخ نمایشی پرداخت",
+    });
+    await user.click(paymentDate);
     expect(await screen.findByRole("grid")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "امروز" }));
+    expect(paymentDate).toHaveTextContent(
+      formatIsoDateJalali(getTodayIsoDate()),
+    );
     cleanup();
 
     render(
