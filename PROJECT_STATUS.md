@@ -22,8 +22,8 @@ Current browser status: calendar modal/touch coverage is verified in GitHub Acti
 | Phase 2: single-source RTL navigation and active route state                               | Implemented & tested                                      |
 | Phase 2: responsive mobile navigation drawer and topbar                                    | Implemented but not fully tested                          |
 | Phase 2: loading, error, and not-found page states                                         | Implemented & tested                                      |
-| Phase 2: user identity is mock data; replace during Phase 7 authentication                 | Deferred                                                  |
-| Phase 2: search, notifications, and logout are UI-only placeholders                        | Deferred                                                  |
+| Phase 2: authenticated identity and real logout controls (Phase 7)                         | Implemented; live Supabase test pending                   |
+| Phase 2: search and notifications                                                          | UI-only placeholders                                      |
 | Phase 3: mock repository layer for accounts, categories, and transactions                  | Implemented & tested                                      |
 | Phase 3: integer IRT balance, period, category, and monthly trend selectors                | Implemented & tested                                      |
 | Phase 3: dashboard, transactions, and accounts mock-data pages                             | Implemented but not fully tested                          |
@@ -65,16 +65,26 @@ Current browser status: calendar modal/touch coverage is verified in GitHub Acti
 | Repository/service data access layer                                                       | Partial (mock repositories only)                          |
 | Supabase PostgreSQL schema and incremental migrations                                      | Applied to Dara; 10 recorded migrations mapped            |
 | Row Level Security and ownership enforcement                                               | Implemented & database-verified for four core tables      |
-| Supabase Auth, secure sessions, and profile                                                | Not started                                               |
-| Connect modules to real user data                                                          | Not started                                               |
+| Phase 7: Supabase Auth email/password, SSR sessions, callback and protected routes         | Implemented; real Supabase verification pending           |
+| Phase 7: auth forms, validation/error mapping, profile and logout                          | Implemented; unit/browser verification pending            |
+| Phase 7: CI-only E2E auth bypass and separate no-bypass browser configuration              | Implemented; CI result pending                            |
+| Phase 8: connect financial repositories to real user data                                  | Deferred; mock data remains                               |
 | Market data providers, freshness, and error handling                                       | Not started                                               |
 | Security, accessibility, and full final E2E hardening                                      | Not started                                               |
 
+## Phase 7 authentication (2026-12-07)
+
+- Phase 7 implementation is complete in code, but has not been verified against a real Supabase project, SMTP/email delivery, or the deployed browser flow. Do not infer live sign-in success from local tests. Dependencies are `@supabase/ssr` 0.12.7 and `@supabase/supabase-js` 2.120.0.
+- Local checks passed: lint, typecheck, 34 Vitest files / 185 tests, production build with the CI-only flag (all auth/user routes remained dynamic), Prettier check, diff check, and HTTP smoke checks for root/protected redirects and auth screens. Playwright collected 16 standard E2E tests plus 5 no-bypass auth tests; browser execution could not run locally because the Playwright Chromium binary is absent. CI results are pending.
+- Uses only `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (with legacy public anon-key fallback), and optional canonical `NEXT_PUBLIC_SITE_URL`. Missing Supabase configuration does not prevent builds; auth pages explain the missing setup and app routes treat visitors as signed out. No schema changes, migrations, financial table access, or secrets were added.
+- Login, signup in confirmation-on/off modes, forgot/reset password, PKCE callback exchange, safe redirects, server-side route protection, profile display-name update, password change, and real logout are implemented. Profile email is read-only; own `profiles` row only. Financial pages remain mock-backed with their sample-data labels. Session listing/revocation and deletion stay disabled.
+- E2E identity bypass requires exact `E2E_AUTH_BYPASS=true` and absent `VERCEL`, is not in `.env.example`, and is configured only for the CI authenticated-app E2E server. A distinct no-bypass E2E configuration covers signed-out protection, missing config/auth pages and mobile/theme cases.
+- Owner follow-up: set canonical site URL and Auth callback allow-list, configure verified SMTP/domain and templates, choose confirmation policy, then manually test signup, login, email confirmation, recovery/reset, expiry/replay and logout on the intended domain. Future Phase 12 review: re-authentication, sessions, account deletion/retention, admin recovery, SMTP/domain checks, and protect/remove `/design-system`. Phase 8 alone connects finance modules to user data.
+
 ## Phase 2 notes
 
-- `/` redirects to `/dashboard` for the unauthenticated shell preview. Authentication will gate this redirect and protected routes in Phase 7.
-- `src/lib/mock/current-user.ts` provides placeholder identity data until Phase 7. It is not an authenticated profile.
-- Global search, notifications, and both logout controls are UI-only and have no backend behavior.
+- Historical Phase 2 checkpoint, superseded by Phase 7: `/` now sends signed-in users to `/dashboard` and signed-out users to `/login`; the app route group uses server-validated auth. Mock current-user identity was removed; logout controls invoke the sign-out action.
+- Global search and notifications remain UI-only; financial sample data remains mock-backed.
 - The Playwright interaction tests are written but could not be run because Chromium was unavailable and its browser CDN download failed. Server-rendered checks verified all 11 routes, their active links, the root redirect, `/design-system`, and the 404 fallback.
 
 ## Date and money input notes
