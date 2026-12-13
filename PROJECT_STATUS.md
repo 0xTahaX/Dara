@@ -2,6 +2,8 @@
 
 Statuses: Not started / Partial / Implemented & tested / Implemented but not fully tested / Needs config / Deferred / Known issue.
 
+Current browser status: calendar modal/touch coverage is verified in GitHub Actions run [49106837446](https://github.com/0xTahaX/Dara-/actions/runs/49106837446) (both `verify` and `e2e` passed; 10/10 Playwright tests passed). Older notes below describe earlier checkpoints and are superseded for this picker scope by the current result.
+
 | Feature                                                                             | Status                           |
 | ----------------------------------------------------------------------------------- | -------------------------------- |
 | Project setup (Phase 0 tooling and placeholder)                                     | Implemented & tested             |
@@ -12,9 +14,9 @@ Statuses: Not started / Partial / Implemented & tested / Implemented but not ful
 | Phase 1: reusable Dara presentation components                                      | Implemented & tested             |
 | Phase 1: Persian number, Toman, and Jalali date display helpers                     | Implemented & tested             |
 | Phase 1: internal design-system showcase in both themes                             | Implemented & tested             |
-| UI controls: Jalali single/range pickers and integer Toman input                    | Implemented but not fully tested |
-| Modal date-picker interaction, responsive breakpoints, Persian digits               | Implemented but not fully tested |
-| Playwright calendar screenshots and independent CI e2e job                          | Needs CI verification            |
+| UI controls: Jalali single/range pickers and integer Toman input                    | Implemented & tested             |
+| Modal date-picker interaction, responsive breakpoints, Persian digits               | Implemented & browser-verified   |
+| Playwright calendar screenshots and independent CI e2e job                          | Verified in CI (10/10)           |
 | Phase 12 reminder: remove or protect `/design-system` before production             | Known issue                      |
 | Phase 2: app route group, shell layout, and 11 product routes                       | Implemented & tested             |
 | Phase 2: single-source RTL navigation and active route state                        | Implemented & tested             |
@@ -98,10 +100,11 @@ Statuses: Not started / Partial / Implemented & tested / Implemented but not ful
 - Known limitation: there is no live financial data, server mutation, account sync, or persistence. The app loading/error boundary is shared at the app route-group level; empty states are handled by each feature view.
 - Phase 3 review fixes: financial values no longer truncate and now use isolated LTR digits with an explicit minus sign; Jalali chart years render without grouping; transaction date headers stay on one line. Shared account overview totals are covered by repository-backed reconciliation tests.
 
-## Calendar dialog regression (2026-12-07)
+## Calendar dialog regression (2026-12-07; browser-verified in CI)
 
-- Reproduced the modal date-selection failure with RTL/user-event: Radix modal dialogs set `body` to `pointer-events: none` and trap focus, while the custom desktop calendar portal was mounted directly under `document.body`. Because the popup was not registered as a dialog branch and had no pointer-event override, its day buttons could not receive pointer input; a click was treated as outside the modal. This affected transaction, goal, installment, and quick-pay forms using the shared picker. The fix registers the portalled panel as a Radix dismiss/focus branch and enables pointer input on that surface.
+- Reproduced the desktop modal date-selection failure with RTL/user-event: Radix modal dialogs set `body` to `pointer-events: none` and trap focus, while the custom desktop calendar portal was mounted directly under `document.body`. The popup is now registered as a Radix dismiss/focus branch with pointer input enabled.
+- The touch E2E exposed a second, real mobile modal defect: `DialogContent` used the logical RTL utility `start-1/2` alongside a physical `translate-x-1/2`-direction transform, placing the dialog partly off-screen (the date button's measured x-coordinate was -302px on a 375px viewport). Centering now uses physical `left-1/2`, matching the transform. The mobile regression asserts the entire transaction dialog is within the viewport before tapping the date control.
 - Goal start dates, transaction dates, installment start dates, and quick-pay dates have no `min`/`max` restrictions. Goal end dates alone require a value at least one day after the selected start; the schema also enforces end-after-start. Past dates remain selectable wherever product rules do not constrain them.
-- The calendar is Saturday-first with square 40px day/blank cells, Persian digits and ungrouped Persian years. Single-date pickers switch to a bottom Sheet below `md` (768px); range pickers switch below `lg` (1024px). RTL month controls now align their labels, actions, and chevrons.
-- RTL/user-event coverage exercises selection and valid ISO submission in the real transaction dialog, goal start/end constraints, installment and quick-pay selection, range selection/presets, breakpoints, square cells, Persian digits, and leap Esfand month lengths. Playwright coverage adds viewport/theme screenshots and desktop/touch interactions. The isolated `e2e` CI job builds and starts the app, installs Chromium, runs Playwright, and uploads `test-results/` plus `playwright-report/` as `calendar-e2e-<run_id>-<attempt>`.
-- Local validation so far: lint, typecheck, unit tests (12 files / 74 tests), and production build passed. The sandbox cannot reach Debian package repositories or `cdn.playwright.dev`, so local `playwright install --with-deps chromium` failed. The first remote `e2e` job failed during Playwright execution; its raw log and artifact downloads were inaccessible from this sandbox because GitHub redirects them to blocked storage hosts. CI now publishes the last failure lines as check annotations for the diagnostic rerun. Browser verification remains incomplete until a green e2e job.
+- The calendar is Saturday-first with square 40px day/blank cells, Persian digits and ungrouped Persian years. Single-date pickers switch to a bottom Sheet below `md` (768px); range pickers switch below `lg` (1024px). RTL month controls align their labels, actions, and chevrons.
+- RTL/user-event coverage exercises selection and valid ISO submission in the real transaction dialog, goal start/end constraints, installment and quick-pay selection, range selection/presets, breakpoints, square cells, Persian digits, and leap Esfand month lengths. Playwright coverage adds light/dark viewport screenshots and desktop/touch interactions. The isolated `e2e` CI job builds and starts the app, installs Chromium, runs Playwright, and uploads `test-results/` plus `playwright-report/` as `calendar-e2e-<run_id>-<attempt>`.
+- Verification: local lint, typecheck, all 74 unit tests, and production build pass. Local Chromium installation remains blocked by unavailable Debian package repositories and `cdn.playwright.dev`; therefore E2E is intentionally verified in CI. CI run [49106837446](https://github.com/0xTahaX/Dara-/actions/runs/49106837446) passed both `verify` and `e2e`; all 10 Playwright tests passed and the screenshot/report artifact uploaded successfully. Earlier CI runs helped identify the RTL centering defect and a stale placeholder assertion in the general route test; both are fixed. Browser verification is complete for this picker scope.
