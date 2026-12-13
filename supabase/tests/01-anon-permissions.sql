@@ -1,0 +1,35 @@
+BEGIN;
+SET LOCAL ROLE anon;
+DO $$
+DECLARE v_passed integer := 0;
+BEGIN
+  BEGIN EXECUTE 'SELECT 1 FROM public.profiles LIMIT 0'; RAISE EXCEPTION 'unexpected profiles access';
+  EXCEPTION WHEN insufficient_privilege THEN v_passed := v_passed + 1; END;
+  BEGIN EXECUTE 'SELECT 1 FROM public.accounts LIMIT 0'; RAISE EXCEPTION 'unexpected accounts access';
+  EXCEPTION WHEN insufficient_privilege THEN v_passed := v_passed + 1; END;
+  BEGIN EXECUTE 'SELECT 1 FROM public.categories LIMIT 0'; RAISE EXCEPTION 'unexpected categories access';
+  EXCEPTION WHEN insufficient_privilege THEN v_passed := v_passed + 1; END;
+  BEGIN EXECUTE 'SELECT 1 FROM public.transactions LIMIT 0'; RAISE EXCEPTION 'unexpected transactions access';
+  EXCEPTION WHEN insufficient_privilege THEN v_passed := v_passed + 1; END;
+  BEGIN PERFORM public.create_account('anon','cash','IRT','1',NULL); RAISE EXCEPTION 'unexpected create_account access';
+  EXCEPTION WHEN insufficient_privilege THEN v_passed := v_passed + 1; END;
+  BEGIN PERFORM public.create_category('anon','expense','home','--chart-1'); RAISE EXCEPTION 'unexpected create_category access';
+  EXCEPTION WHEN insufficient_privilege THEN v_passed := v_passed + 1; END;
+  BEGIN PERFORM public.create_transaction('expense',CURRENT_DATE,'1','IRT',NULL,NULL,NULL,'anon'); RAISE EXCEPTION 'unexpected create_transaction access';
+  EXCEPTION WHEN insufficient_privilege THEN v_passed := v_passed + 1; END;
+  BEGIN PERFORM public.create_transfer(NULL,NULL,'1','IRT',CURRENT_DATE,'anon',NULL); RAISE EXCEPTION 'unexpected create_transfer access';
+  EXCEPTION WHEN insufficient_privilege THEN v_passed := v_passed + 1; END;
+  BEGIN PERFORM public.void_transaction(NULL,'anon'); RAISE EXCEPTION 'unexpected void_transaction access';
+  EXCEPTION WHEN insufficient_privilege THEN v_passed := v_passed + 1; END;
+  BEGIN PERFORM * FROM public.get_account_balances(); RAISE EXCEPTION 'unexpected get_account_balances access';
+  EXCEPTION WHEN insufficient_privilege THEN v_passed := v_passed + 1; END;
+  BEGIN PERFORM * FROM public.get_transactions(NULL,NULL); RAISE EXCEPTION 'unexpected get_transactions access';
+  EXCEPTION WHEN insufficient_privilege THEN v_passed := v_passed + 1; END;
+  BEGIN PERFORM * FROM public.get_period_totals(CURRENT_DATE,CURRENT_DATE); RAISE EXCEPTION 'unexpected get_period_totals access';
+  EXCEPTION WHEN insufficient_privilege THEN v_passed := v_passed + 1; END;
+  IF v_passed <> 12 THEN RAISE EXCEPTION 'expected 12 permission denials; observed %',v_passed; END IF;
+END;
+$$;
+RESET ROLE;
+SELECT 12 AS checks,12 AS passed,0 AS failed;
+ROLLBACK;
