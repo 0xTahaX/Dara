@@ -1,10 +1,24 @@
 import type { Money } from "@/features/shared/types";
-import { ratioBp, sub, unwrapOrThrow } from "@/lib/money";
+import { fromInteger, ratioBp, sub, unwrapOrThrow } from "@/lib/money";
 import { legacyPercentageNumberForDisplay } from "@/lib/money/display";
-import { legacyMoneyFromNumber } from "@/features/shared/ledger-adapter";
+import {
+  legacyMoneyFromNumber,
+  toLegacyMoney,
+} from "@/features/shared/ledger-adapter";
 import type { MonthlyTrendPoint } from "@/features/transactions/selectors";
+import type { Money as CoreMoney } from "@/lib/money";
+import { savingsRateBp as calculateSavingsRateBp } from "@/lib/ledger";
 
-// Calculates signed savings share in basis points, then adapts it for display.
+// Public report contract: savings share as exact signed integer basis points.
+export function getSavingsRateBp(income: Money, expense: Money): bigint | null {
+  const result = calculateSavingsRateBp(
+    fromInteger(income.amount, income.currency),
+    fromInteger(expense.amount, expense.currency),
+  );
+  return unwrapOrThrow(result);
+}
+
+// Legacy compatibility adapter retained for the Phase 5-A golden contract.
 export function getSavingsRate(income: Money, net: Money): number {
   if (income.currency !== net.currency) {
     throw new Error("Savings rate cannot combine different currencies.");
@@ -23,7 +37,8 @@ export function getSavingsRate(income: Money, net: Money): number {
   );
 }
 
-// Selects the best net month using exact integer comparison, not number subtraction.
+// Selects the best net month with exact integer comparison. On ties, the first
+// month in the supplied (normally chronological) trend wins deterministically.
 export function getBestMonth(
   trend: readonly MonthlyTrendPoint[],
 ): MonthlyTrendPoint | undefined {
@@ -43,4 +58,15 @@ export function getBestMonth(
     );
     return currentNet.amount > bestNet.amount ? current : best;
   }, undefined);
+}
+
+// Converts the selected trend point to exact legacy IRT money only at the UI edge.
+export function getBestMonthNet(month: MonthlyTrendPoint): Money {
+  const net: CoreMoney = unwrapOrThrow(
+    sub(
+      legacyMoneyFromNumber(month.income),
+      legacyMoneyFromNumber(month.expense),
+    ),
+  );
+  return toLegacyMoney(net);
 }

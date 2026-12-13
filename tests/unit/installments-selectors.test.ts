@@ -110,14 +110,14 @@ describe("installment selectors and rules", () => {
         MOCK_INSTALLMENT_PAYMENTS,
         "2026-12-07T12:00:00",
       ).length,
-    ).toBe(5);
+    ).toBe(6);
     expect(
       getInstallmentStatus(
         MOCK_INSTALLMENTS.find((item) => item.id === "phone-i6")!,
         MOCK_INSTALLMENT_PAYMENTS,
         "2026-12-25T12:00:00",
       ),
-    ).toBe("due");
+    ).toBe("upcoming");
     expect(
       getPlanStatus(
         MOCK_INSTALLMENT_PLANS.find((plan) => plan.id === "plan-laptop")!,
@@ -141,9 +141,9 @@ describe("installment selectors and rules", () => {
       MOCK_INSTALLMENT_PAYMENTS,
       "2026-12-07T12:00:00",
     );
-    expect(overdue).toHaveLength(5);
-    expect(overview.counts.waiting).toBe(0);
-    expect(overview.counts.active).toBe(2);
+    expect(overdue).toHaveLength(6);
+    expect(overview.counts.pending).toBe(0);
+    expect(overview.counts.overdue).toBe(2);
     expect(
       overdue.every(
         ({ plan }) =>
@@ -152,7 +152,7 @@ describe("installment selectors and rules", () => {
             MOCK_INSTALLMENTS,
             MOCK_INSTALLMENT_PAYMENTS,
             "2026-12-07T12:00:00",
-          ) === "active",
+          ) === "overdue",
       ),
     ).toBe(true);
   });
@@ -220,7 +220,21 @@ describe("installment selectors and rules", () => {
       paidAmount: { amount: 0, currency: "IRT" },
       totalAmount: { amount: 0, currency: "IRT" },
       paidPercent: 0,
-      counts: { active: 0, waiting: 0, completed: 0, cancelled: 0 },
+      counts: {
+        completed: 0,
+        overdue: 0,
+        in_progress: 0,
+        pending: 0,
+        cancelled: 0,
+      },
+      paidPercentageBp: 0n,
+      statusDistribution: [
+        { status: "completed", count: 0n, percentageBp: 0n },
+        { status: "overdue", count: 0n, percentageBp: 0n },
+        { status: "in_progress", count: 0n, percentageBp: 0n },
+        { status: "pending", count: 0n, percentageBp: 0n },
+        { status: "cancelled", count: 0n, percentageBp: 0n },
+      ],
     });
   });
 

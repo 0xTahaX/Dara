@@ -79,6 +79,7 @@ describe("goal selectors", () => {
       saved: { amount: 0, currency: "IRT" },
       target: { amount: 0, currency: "IRT" },
       percentage: 0,
+      percentageBp: 0n,
     });
   });
 
@@ -90,11 +91,12 @@ describe("goal selectors", () => {
 
   it("estimates completion across Esfand 30 in a leap Jalali year", () => {
     const current = goal({
-      targetAmount: { amount: 200, currency: "IRT" },
+      targetAmount: { amount: 140, currency: "IRT" },
+      startDate: "2024-03-20T12:00:00",
       contributions: [
         {
           id: "leap-save",
-          date: "2025-03-20T12:00:00",
+          date: "2024-10-22T12:00:00",
           amount: { amount: 120, currency: "IRT" },
         },
       ],

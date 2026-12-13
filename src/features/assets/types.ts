@@ -24,17 +24,19 @@ export type AssetDistributionGroup = "cash" | "crypto" | "investment" | "other";
 export type AssetGrowth = {
   asset: Asset;
   growth: Money;
-  growthBasisPoints?: number;
+  growthBasisPoints?: bigint;
 };
 
 export type AssetSummary = {
   total: Money;
   categoryTotals: Record<AssetCategory, Money>;
   categoryShares: Record<AssetCategory, number>;
+  categorySharesBp: Record<AssetCategory, bigint>;
   distribution: Array<{
     category: AssetDistributionGroup;
     value: Money;
     percentage: number;
+    percentageBasisPoints: bigint;
   }>;
   growth: AssetGrowth[];
   bestPerformer?: AssetGrowth;

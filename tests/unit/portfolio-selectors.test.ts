@@ -26,8 +26,8 @@ describe("portfolio selectors", () => {
     expect(getTradeProfitLoss(trade()).amount).toBe(10);
     expect(summary.realizedProfitLoss.amount).toBe(10);
     expect(summary.realizedCostBasis.amount).toBe(110);
-    expect(summary.returnBasisPoints).toBe(909);
-    expect(summary.winRateBasisPoints).toBe(10_000);
+    expect(summary.returnBasisPoints).toBe(909n);
+    expect(summary.winRateBasisPoints).toBe(10_000n);
     expect(summary.winningTrades).toBe(1);
   });
 
@@ -53,10 +53,10 @@ describe("portfolio selectors", () => {
     ).toBe(200);
     expect(
       getPortfolioDistribution(summary).reduce(
-        (sum, item) => sum + item.percentage,
-        0,
+        (sum, item) => sum + item.percentageBasisPoints,
+        0n,
       ),
-    ).toBe(100);
+    ).toBe(10_000n);
     expect(summary.portfolioValue.amount).toBe(200);
   });
 
@@ -81,7 +81,7 @@ describe("portfolio selectors", () => {
     const summary = getPortfolioSummary([breakeven], "all", "2026-12-07");
     expect(summary.realizedProfitLoss.amount).toBe(0);
     expect(summary.winningTrades).toBe(0);
-    expect(summary.winRateBasisPoints).toBe(0);
+    expect(summary.winRateBasisPoints).toBe(0n);
   });
 
   it("filters the partial-period trade list using an explicit today date", () => {

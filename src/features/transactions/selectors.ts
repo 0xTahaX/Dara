@@ -1,7 +1,7 @@
 import type { Money } from "@/features/shared/types";
 import type { Category } from "@/features/categories/types";
-import { unwrapOrThrow } from "@/lib/money";
-import { legacyPercentageNumberForDisplay } from "@/lib/money/display";
+import { percentBreakdown, unwrapOrThrow } from "@/lib/money";
+import { basisPointsToNumberForDisplay } from "@/lib/money/display";
 import type { Money as CoreMoney } from "@/lib/money";
 import { expenseBreakdown, monthlySeries, periodTotals } from "@/lib/ledger";
 import type { LedgerRange } from "@/lib/ledger";
@@ -56,6 +56,7 @@ export type ExpenseCategoryTotal = {
   category: Category;
   amount: Money;
   percentage: number;
+  percentageBasisPoints: bigint;
 };
 
 export type ExpenseBreakdown = {
@@ -82,18 +83,25 @@ export function getExpenseBreakdownByCategory(
   const categoryById = new Map(
     categories.map((category) => [category.id, category]),
   );
-  const items = ledgerItems
-    .filter((item) => item.amount.currency === currency)
+  const relevantItems = ledgerItems.filter(
+    (item) => item.amount.currency === currency,
+  );
+  const shares =
+    relevantItems.length &&
+    relevantItems.some((item) => item.amount.amount > 0n)
+      ? unwrapOrThrow(percentBreakdown(relevantItems))
+      : relevantItems.map((item) => ({ ...item, percentageBp: 0n }));
+  const items = shares
     .map((item) => {
       const category = categoryById.get(item.categoryId);
       if (!category) throw new Error(`Missing category: ${item.categoryId}`);
       return {
         category,
         amount: toLegacyMoney(item.amount),
-        percentage: legacyPercentageNumberForDisplay(
-          item.amount.amount,
-          totals.expense[0]?.amount ?? 0n,
+        percentage: unwrapOrThrow(
+          basisPointsToNumberForDisplay(item.percentageBp),
         ),
+        percentageBasisPoints: item.percentageBp,
         amountExact: item.amount.amount,
       };
     })
@@ -104,10 +112,11 @@ export function getExpenseBreakdownByCategory(
           ? -1
           : 1,
     )
-    .map(({ category, amount, percentage }) => ({
+    .map(({ category, amount, percentage, percentageBasisPoints }) => ({
       category,
       amount,
       percentage,
+      percentageBasisPoints,
     }));
   return {
     total: totals.expense[0]

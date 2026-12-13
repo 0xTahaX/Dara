@@ -34,9 +34,12 @@ describe("asset selectors", () => {
     expect(summary.total.amount).toBe(101);
     expect(summary.categoryTotals.cash.amount).toBe(50);
     expect(
-      summary.distribution.reduce((total, item) => total + item.percentage, 0),
-    ).toBe(100);
-    expect(summary.categoryShares.cash).toBeCloseTo(49.5);
+      summary.distribution.reduce(
+        (total, item) => total + item.percentageBasisPoints,
+        0n,
+      ),
+    ).toBe(10_000n);
+    expect(summary.categoryShares.cash).toBe(49.51);
   });
 
   it("ranks growth with integer ratios and ignores zero-cost assets for best performer", () => {
@@ -47,7 +50,7 @@ describe("asset selectors", () => {
     ]);
     expect(
       summary.growth.find((item) => item.asset.id === "low")?.growthBasisPoints,
-    ).toBe(2_000);
+    ).toBe(2_000n);
     expect(
       summary.growth.find((item) => item.asset.id === "free")
         ?.growthBasisPoints,

@@ -56,17 +56,25 @@ const colors = [
   "--chart-6",
 ] as const;
 
-function percentLabel(basisPoints: number | null) {
+function percentLabel(basisPoints: bigint | null) {
   if (basisPoints === null) return "—";
-  return `${formatNumberFa((basisPoints / 100).toFixed(1))}٪`;
+  const negative = basisPoints < 0n;
+  const magnitude = negative ? -basisPoints : basisPoints;
+  const tenths = (magnitude + 5n) / 10n;
+  const value = `${tenths / 10n}.${tenths % 10n}`;
+  return `${negative ? "−" : ""}${formatNumberFa(value)}٪`;
 }
 
 function formatQuantity(milliunits: number) {
-  const value = (milliunits / 1_000)
-    .toFixed(3)
-    .replace(/0+$/, "")
-    .replace(/\.$/, "");
-  return formatNumberFa(value || "0");
+  if (!Number.isSafeInteger(milliunits) || milliunits < 0) {
+    throw new RangeError("Quantity must be non-negative safe milliunits.");
+  }
+  const amount = BigInt(milliunits);
+  const whole = amount / 1_000n;
+  const fraction = String(amount % 1_000n)
+    .padStart(3, "0")
+    .replace(/0+$/, "");
+  return formatNumberFa(fraction ? `${whole}.${fraction}` : String(whole));
 }
 
 function TinySparkline({ values }: { values: number[] }) {

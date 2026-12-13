@@ -15,6 +15,8 @@ export {
 export {
   basisPointsToNumberForDisplay,
   formatMoneyDecimal,
+  formatBasisPointsForDisplay,
+  legacyPercentageNumberForDisplay,
   toNumberForDisplay,
 } from "./display";
 export {

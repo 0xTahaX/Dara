@@ -618,7 +618,7 @@ export function TransactionsPageClient({
                           {item.category.name}
                         </span>
                         <span className="text-muted-foreground shrink-0">
-                          {formatNumberFa(Math.round(item.percentage))}٪
+                          {formatNumberFa(item.percentage)}٪
                         </span>
                       </li>
                     ))}

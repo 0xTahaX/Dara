@@ -75,10 +75,13 @@ function periodDate(date: string) {
   return formatJalaliDate(date, "short");
 }
 
-function growthLabel(basisPoints?: number) {
+function growthLabel(basisPoints?: bigint) {
   if (basisPoints === undefined) return "بدون مبنای هزینه";
-  const roundedPercent = Math.round(basisPoints / 100);
-  return `${roundedPercent > 0 ? "+" : ""}${formatNumberFa(roundedPercent)}٪`;
+  const negative = basisPoints < 0n;
+  const magnitude = negative ? -basisPoints : basisPoints;
+  const roundedPercent = (magnitude + 50n) / 100n;
+  const sign = negative ? "−" : roundedPercent > 0n ? "+" : "";
+  return `${sign}${formatNumberFa(roundedPercent)}٪`;
 }
 
 // Presents reconciled sample assets, category shares, and period-filtered history.
@@ -125,19 +128,19 @@ export function AssetsPageClient({
           className="surface-glow"
         />
         <StatCard
-          title={`وجه نقد · ${formatNumberFa(Math.round(summary.categoryShares.cash))}٪`}
+          title={`وجه نقد · ${formatNumberFa(summary.categoryShares.cash)}٪`}
           value={<MoneyText value={summary.categoryTotals.cash} />}
           unit="از ارزش کل نمونه"
           icon={WalletCards}
         />
         <StatCard
-          title={`رمزارزها · ${formatNumberFa(Math.round(summary.categoryShares.crypto))}٪`}
+          title={`رمزارزها · ${formatNumberFa(summary.categoryShares.crypto)}٪`}
           value={<MoneyText value={summary.categoryTotals.crypto} />}
           unit="از ارزش کل نمونه"
           icon={Coins}
         />
         <StatCard
-          title={`سرمایه‌گذاری · ${formatNumberFa(Math.round(summary.categoryShares.investment))}٪`}
+          title={`سرمایه‌گذاری · ${formatNumberFa(summary.categoryShares.investment)}٪`}
           value={<MoneyText value={summary.categoryTotals.investment} />}
           unit="از ارزش کل نمونه"
           icon={Landmark}

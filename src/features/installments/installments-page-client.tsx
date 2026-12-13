@@ -97,10 +97,10 @@ const addPlanSchema = z
     (values) =>
       values.totalAmount !== undefined &&
       values.prepayment !== undefined &&
-      toIntegerBigInt(values.prepayment) <= toIntegerBigInt(values.totalAmount),
+      toIntegerBigInt(values.prepayment) < toIntegerBigInt(values.totalAmount),
     {
       path: ["prepayment"],
-      message: "پیش‌پرداخت نمی‌تواند از مبلغ کل بیشتر باشد.",
+      message: "پیش‌پرداخت باید از مبلغ کل کمتر باشد.",
     },
   );
 type AddPlanInput = z.input<typeof addPlanSchema>;
@@ -117,15 +117,17 @@ const iconByPlan = (plan: InstallmentPlan) =>
 const statusTitle = (status: string) =>
   status === "completed"
     ? "پرداخت کامل"
-    : status === "waiting"
+    : status === "pending"
       ? "در انتظار پرداخت"
-      : status === "cancelled"
-        ? "لغوشده"
-        : "در حال پرداخت";
+      : status === "overdue"
+        ? "معوق"
+        : status === "cancelled"
+          ? "لغوشده"
+          : "در حال پرداخت";
 const statusVariant = (status: string) =>
   status === "completed"
     ? ("success" as const)
-    : status === "waiting"
+    : status === "pending" || status === "overdue"
       ? ("warning" as const)
       : status === "cancelled"
         ? ("neutral" as const)
@@ -398,18 +400,28 @@ export function InstallmentsPageClient({
   const donutData = [
     {
       label: "در حال پرداخت",
-      amount: overview.counts.active,
+      amount: overview.counts.in_progress,
       color: "var(--chart-1)",
     },
     {
+      label: "معوق",
+      amount: overview.counts.overdue,
+      color: "var(--chart-2)",
+    },
+    {
       label: "در انتظار پرداخت",
-      amount: overview.counts.waiting,
+      amount: overview.counts.pending,
       color: "var(--chart-4)",
     },
     {
       label: "پرداخت کامل",
       amount: overview.counts.completed,
       color: "var(--muted-foreground)",
+    },
+    {
+      label: "لغوشده",
+      amount: overview.counts.cancelled,
+      color: "var(--chart-6)",
     },
   ];
   const submitQuickPay = quickPayForm.handleSubmit(() => {
@@ -644,9 +656,17 @@ export function InstallmentsPageClient({
             <div className="grid grid-cols-[minmax(8rem,1fr)_minmax(0,1fr)] items-center gap-3">
               <ChartContainer
                 config={{
-                  active: { label: "در حال پرداخت", color: "--chart-1" },
-                  waiting: { label: "در انتظار پرداخت", color: "--chart-4" },
-                  completed: { label: "پرداخت کامل", color: "--chart-6" },
+                  "در حال پرداخت": {
+                    label: "در حال پرداخت",
+                    color: "--chart-1",
+                  },
+                  معوق: { label: "معوق", color: "--chart-2" },
+                  "در انتظار پرداخت": {
+                    label: "در انتظار پرداخت",
+                    color: "--chart-4",
+                  },
+                  "پرداخت کامل": { label: "پرداخت کامل", color: "--chart-6" },
+                  لغوشده: { label: "لغوشده", color: "--chart-3" },
                 }}
                 label="نمودار وضعیت طرح‌های اقساطی"
                 className="h-48 w-full"
