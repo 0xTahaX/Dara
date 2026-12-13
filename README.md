@@ -1,6 +1,6 @@
 # Dara
 
-Dara is a Persian-first, RTL personal finance web app. The repository contains the Phase 0 setup, Phase 1 design system, Phase 2 app shell, Phase 3 mock-only dashboard, transaction history, and accounts views, plus Phase 4-A mock-only reports, savings goals, and installment plans.
+Dara is a Persian-first, RTL personal finance web app. The repository contains the Phase 0 setup, Phase 1 design system, Phase 2 app shell, Phase 3 mock-only dashboard, transaction history, and accounts views, plus Phase 4-A mock-only reports, savings goals, and installment plans and Phase 4-B mock-only assets, portfolio, debts, and profile pages.
 
 ## Stack
 
@@ -42,6 +42,12 @@ Search, notifications, logout, and create/transfer submissions are UI-only. Phas
 ### Mock data layer
 
 Accounts, categories, and transactions are read through domain repository interfaces backed by in-memory mock implementations. Selectors calculate IRT integer totals, exclude void entries, and treat transfers separately from income and expenses. Replace the mock repositories with the planned Supabase implementation in Phase 8; Phase 3 forms deliberately do not persist.
+
+### Phase 4-B mock data
+
+`/assets`, `/portfolio`, `/debts`, and `/profile` read through domain repositories backed by invented in-memory examples. Asset cash is reconciled from the existing account and transaction selectors; other asset values, portfolio trades and price history, debt/receivable records, and profile details are illustrative samples, not live market data. Selector calculations use integer IRT values and keep rounding to display/distribution allocation. Creation, payment, and profile forms validate and show «نمایشی: ذخیره نشد» without saving, changing account balances, or mutating the sample ledger. Theme choice uses the existing theme provider; email, language, and currency remain read-only, and security/account deletion controls are disabled until authentication is implemented.
+
+Debt and receivable semantics are provisional pending product-owner approval: one IRT principal, direction, due date, optional note, and dated payments; the remaining amount is principal less payments, with status determined against an explicit `today`. No interest or account balance effects are included. See `PROJECT_STATUS.md` for the current assumptions and limits. This phase adds no backend, database, authentication, market feed, persistence, or dependency.
 
 ### Phase 4-A mock data
 
