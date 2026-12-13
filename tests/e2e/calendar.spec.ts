@@ -110,6 +110,26 @@ test("touch can open and choose a transaction date on a phone", async ({
   await expect(dateTrigger).toHaveCount(1, { timeout: 8_000 });
   const triggerBounds = await dateTrigger.boundingBox();
   expect(triggerBounds).not.toBeNull();
+  const triggerHit = await dateTrigger.evaluate((element) => {
+    const bounds = element.getBoundingClientRect();
+    return {
+      bounds: {
+        x: bounds.x,
+        y: bounds.y,
+        width: bounds.width,
+        height: bounds.height,
+      },
+      hit: document
+        .elementFromPoint(
+          bounds.x + bounds.width / 2,
+          bounds.y + bounds.height / 2,
+        )
+        ?.outerHTML.slice(0, 240),
+      expanded: element.getAttribute("aria-expanded"),
+      viewport: { width: innerWidth, height: innerHeight },
+    };
+  });
+  console.log(`TOUCH_HIT ${JSON.stringify(triggerHit)}`);
   await page.touchscreen.tap(
     triggerBounds!.x + triggerBounds!.width / 2,
     triggerBounds!.y + triggerBounds!.height / 2,
