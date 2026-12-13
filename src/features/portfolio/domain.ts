@@ -60,14 +60,21 @@ export function tradeNotional(
   trade: Trade,
   rounding: RoundingMode = PORTFOLIO_QUANTITY_ROUNDING,
 ): Result<Money> {
-  if (!trade.quantity.trim()) return fail("INVALID_QUANTITY", "quantity");
-  return mulDecimal(trade.pricePerUnit, trade.quantity, rounding);
+  const quantity = trade.quantity.trim();
+  if (!/^\d+(?:\.\d+)?$/.test(quantity))
+    return fail("INVALID_QUANTITY", "quantity");
+  if (BigInt(quantity.replace(".", "")) <= 0n)
+    return fail("INVALID_QUANTITY", "quantity");
+  if (trade.pricePerUnit.amount <= 0n)
+    return fail("INVALID_PRICE", "pricePerUnit");
+  return mulDecimal(trade.pricePerUnit, quantity, rounding);
 }
 
 export function tradeProfitLoss(
   trade: Trade,
   rounding: RoundingMode = PORTFOLIO_QUANTITY_ROUNDING,
 ): Result<Money> {
+  if (trade.fee.amount < 0n) return fail("INVALID_FEE", "fee");
   if (trade.status !== "closed" || !trade.exitPricePerUnit)
     return ok(zero(trade.pricePerUnit.currency));
   if (
@@ -139,8 +146,14 @@ export function getPortfolioSummary(
 ): Result<PortfolioSummary> {
   const cutoff = cutoffDate(today, period);
   if (!cutoff.ok) return cutoff;
+  const tradeIds = new Set<string>();
   for (const trade of trades) {
+    if (!trade.id.trim()) return fail("INVALID_TRADE_ID", "id");
+    if (tradeIds.has(trade.id)) return fail("DUPLICATE_TRADE", "id");
+    tradeIds.add(trade.id);
+    if (!trade.symbol.trim()) return fail("INVALID_SYMBOL", "symbol");
     if (!isIsoDate(trade.date)) return fail("INVALID_DATE", "trade.date");
+    if (trade.fee.amount < 0n) return fail("INVALID_FEE", "fee");
     if (
       trade.fee.currency !== trade.pricePerUnit.currency ||
       (trade.exitPricePerUnit &&

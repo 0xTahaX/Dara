@@ -150,7 +150,15 @@ describe("portfolio domain", () => {
   it("rejects invalid quantity and currency mixing with Result errors", () => {
     expect(tradeNotional(trade({ quantity: "1e3" }))).toMatchObject({
       ok: false,
-      error: { code: "INVALID_DECIMAL" },
+      error: { code: "INVALID_QUANTITY" },
+    });
+    expect(tradeNotional(trade({ quantity: "-1" }))).toMatchObject({
+      ok: false,
+      error: { code: "INVALID_QUANTITY" },
+    });
+    expect(tradeNotional(trade({ pricePerUnit: m(0n) }))).toMatchObject({
+      ok: false,
+      error: { code: "INVALID_PRICE" },
     });
     expect(
       getPortfolioSummary(
