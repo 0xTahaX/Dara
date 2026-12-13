@@ -13,13 +13,7 @@ const appPages = [
   ["پروفایل کاربر", "/profile"],
   ["پنل مدیریت", "/admin"],
 ] as const;
-const placeholderPaths = new Set([
-  "/assets",
-  "/portfolio",
-  "/debts",
-  "/profile",
-  "/admin",
-]);
+const placeholderPaths = new Set(["/admin"]);
 
 test("root redirects and app routes highlight their sidebar links", async ({
   page,
