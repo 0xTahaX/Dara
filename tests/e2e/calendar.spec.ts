@@ -108,9 +108,20 @@ test("touch can open and choose a transaction date on a phone", async ({
 
   const dateTrigger = page.locator("#transaction-date");
   await expect(dateTrigger).toHaveCount(1, { timeout: 8_000 });
-  await dateTrigger.tap({ timeout: 8_000, force: true });
+  const triggerBounds = await dateTrigger.boundingBox();
+  expect(triggerBounds).not.toBeNull();
+  await page.touchscreen.tap(
+    triggerBounds!.x + triggerBounds!.width / 2,
+    triggerBounds!.y + triggerBounds!.height / 2,
+  );
   await expect(page.getByRole("grid")).toBeVisible({ timeout: 8_000 });
-  await page.getByRole("button", { name: "امروز" }).tap({ timeout: 8_000 });
+  const todayButton = page.getByRole("button", { name: "امروز" });
+  const todayBounds = await todayButton.boundingBox();
+  expect(todayBounds).not.toBeNull();
+  await page.touchscreen.tap(
+    todayBounds!.x + todayBounds!.width / 2,
+    todayBounds!.y + todayBounds!.height / 2,
+  );
   await expect(dialog).toBeVisible({ timeout: 8_000 });
   await expect(dateTrigger).not.toHaveText("انتخاب تاریخ", { timeout: 8_000 });
   await context.close();
