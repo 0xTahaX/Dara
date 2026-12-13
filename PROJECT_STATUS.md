@@ -56,9 +56,11 @@ Current browser status: calendar modal/touch coverage is verified in GitHub Acti
 | Phase 5-A: allocation, exact basis-point percentages and explicit exchange rates           | Implemented & tested                                      |
 | Phase 5-A: pure ledger balances, validation, transfer, void/amend and period selectors     | Implemented & tested                                      |
 | Phase 5-A: account/transaction/dashboard/report selector migration with golden coverage    | Implemented & tested                                      |
-| Phase 5-B: bigint domains/selectors for goals, installments, debts, assets, portfolio      | Implemented; Phase 5-B final CI validation pending        |
-| Phase 5-B: ledger-backed reports/dashboard calculations and exact basis-point display      | Implemented; Phase 5-B final CI validation pending        |
-| Money calculation core and financial rule coverage                                         | Implemented for Phase 5-A and Phase 5-B; final CI validation pending |
+| Phase 5-B: bigint domains/selectors for goals, installments, debts, assets, portfolio      | Implemented & tested (CI run 49129878617)                  |
+| Phase 5-B: ledger-backed reports/dashboard calculations and exact basis-point display      | Implemented & tested (CI run 49129878617)                  |
+| Money calculation core and financial rule coverage                                         | Implemented & tested for Phase 5-A and Phase 5-B            |
+| Phase 6-A: database design proposal (documentation only)                                    | Proposal done; awaiting owner approval                      |
+| Phase 6-B: Supabase schema, migrations, RLS, and RPC implementation                        | Not started; blocked on Phase 6-A owner approval            |
 | Repository/service data access layer                                                       | Partial (mock repositories only)                          |
 | Supabase PostgreSQL schema and incremental migrations                                      | Not started                                               |
 | Row Level Security and ownership enforcement                                               | Not started                                               |
@@ -147,4 +149,10 @@ Current browser status: calendar modal/touch coverage is verified in GitHub Acti
   Each breakdown sums to exactly 100.00%. Report savings-rate card keeps its prior whole-percent rounding; it now derives from integer basis points and shows `—` for null. Portfolio rate labels and asset growth labels retain their prior one-/whole-percent display precision while storing `bigint` basis points.
 - Goal progress outputs now use basis points and estimates average the preceding six full Jalali months. Mock estimates change accordingly: car 2029-02-04 → 2028-12-06; travel 2027-12-07 → 2028-01-06; learning 2028-02-05 → 2029-05-05. Reasons: use the explicitly required preceding full Jalali-month window and integer rounding. The existing displayed whole-percent goal labels and monetary totals are unchanged.
 - Debts remain simple principal records with dated same-currency payments; payment changes do not affect account balances or ledger entries. Provisional semantics still need owner approval: direction, principal minus payments, `paid` at zero, overdue only when due date is before explicit `today`, and due-soon inclusive from today through 30 days. No interest, recurring debt, legal semantics, reminders, or cross-currency settlement. Ledger integration remains deferred to Phase 8. Market history/prices remain samples labeled `داده نمایشی`; no live feed was added.
-- Test count increased from the Phase 5-A baseline of 22 unit files / 122 tests to 28 files / 146 tests (+6 files / +24 tests), including the committed golden snapshots and domain/property coverage. Final local lint, typecheck, full unit test suite, and production build passed. Local Playwright was attempted but could not launch Chromium; all 14 tests failed before browser execution because the binary is absent at the Playwright cache path. The same CI browser workflow installs Chromium; Phase 5-B CI result is pending and will be recorded after the PR checks complete.
+- Test count increased from the Phase 5-A baseline of 22 unit files / 122 tests to 28 files / 146 tests (+6 files / +24 tests), including the committed golden snapshots and domain/property coverage. Local lint, typecheck, unit tests, and production build passed. Local Playwright could not launch Chromium; CI run [49129878617](https://github.com/0xTahaX/Dara-/actions/runs/49129878617) passed both `verify` and `e2e` on PR head `e57d6c3809c32708baf6bf810fdaa3e4c98194d3`.
+
+## Phase 6-A database design proposal (docs only)
+
+- Added `docs/DATABASE_DESIGN.md` with a proposed normalized Supabase/Postgres schema, money-storage recommendation, ledger and transfer trade-offs, RLS/grant model, core-table SQL draft, atomic RPC plan, incremental migration plan, test strategy, type mapping, and open owner decisions.
+- Added `docs/DATABASE_DESIGN_FA_SUMMARY.md` as a plain-language Persian summary and decision checklist.
+- Status: proposal complete and awaiting owner approval. No SQL migrations, application changes, dependencies, database connections, or database operations were made. Phase 6-B has not started.
