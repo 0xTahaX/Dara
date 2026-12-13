@@ -107,17 +107,41 @@ export function getPortfolioDistribution(summary: PortfolioSummary) {
     chart: [],
     recentTrades: [],
   };
-  return unwrapOrThrow(domain.portfolioDistribution(coreSummary)).map(
-    (item) => ({
-      symbol: item.symbol,
-      name: item.name,
-      value: toLegacyMoney(item.value),
-      percentage: unwrapOrThrow(
-        basisPointsToNumberForDisplay(item.percentageBp),
-      ),
-      percentageBasisPoints: item.percentageBp,
-    }),
+  const distribution = unwrapOrThrow(
+    domain.portfolioDistribution(coreSummary),
+  ).map((item) => ({
+    symbol: item.symbol,
+    name: item.name,
+    value: toLegacyMoney(item.value),
+    percentage: unwrapOrThrow(basisPointsToNumberForDisplay(item.percentageBp)),
+    percentageBasisPoints: item.percentageBp,
+  }));
+  const openPositions = positions.filter(
+    (position) => position.openValue.amount > 0,
   );
+  const totalOpen = openPositions.reduce(
+    (total, position) => total + BigInt(position.openValue.amount),
+    0n,
+  );
+  const oldLegendPriority = new Map(
+    openPositions.map((position, index) => [
+      position.symbol,
+      {
+        remainder:
+          totalOpen === 0n
+            ? 0n
+            : (BigInt(position.openValue.amount) * 100n) % totalOpen,
+        index,
+      },
+    ]),
+  );
+  // Preserve the old remainder-ranked legend order while shares use exact BPs.
+  return distribution.sort((left, right) => {
+    const a = oldLegendPriority.get(left.symbol)!;
+    const b = oldLegendPriority.get(right.symbol)!;
+    if (a.remainder === b.remainder) return a.index - b.index;
+    return a.remainder > b.remainder ? -1 : 1;
+  });
 }
 
 export function getPortfolioSummary(
