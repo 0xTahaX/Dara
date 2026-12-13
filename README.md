@@ -1,10 +1,10 @@
 # Dara
 
-Dara is a Persian-first, RTL personal finance web app. The repository contains the Phase 0 setup, Phase 1 design system, Phase 2 app shell, Phase 3 mock-only dashboard, transaction history, and accounts views, plus Phase 4-A mock-only reports, savings goals, and installment plans and Phase 4-B mock-only assets, portfolio, debts, and profile pages.
+Dara is a Persian-first, RTL personal finance web app. The repository contains the Phase 0 setup, Phase 1 design system, Phase 2 app shell, Phase 3 mock-only dashboard, transaction history, and accounts views, plus Phase 4-A mock-only reports, savings goals, and installment plans, Phase 4-B mock-only assets, portfolio, debts, and profile pages, and the pure Phase 5-A bigint money core and ledger logic.
 
 ## Stack
 
-Next.js App Router, React, strict TypeScript, Tailwind CSS v4, shadcn/ui, Radix UI, next-themes, Vazirmatn, Zod, React Hook Form, Recharts, Sonner, date-fns-jalali, Vitest, Playwright, ESLint, and Prettier. Deployment is planned for Vercel; the Phase 3 finance pages use mock data only, with no database, authentication, or persistence.
+Next.js App Router, React, strict TypeScript, Tailwind CSS v4, shadcn/ui, Radix UI, next-themes, Vazirmatn, Zod, React Hook Form, Recharts, Sonner, date-fns-jalali, Vitest, fast-check, Playwright, ESLint, and Prettier. Deployment is planned for Vercel; the Phase 3 finance pages use mock data only, with no database, authentication, or persistence.
 
 ## Run locally
 
@@ -55,15 +55,22 @@ Debt and receivable semantics are provisional pending product-owner approval: on
 
 Transactions include deterministic sample coverage for the twelve recent Jalali months; account totals reconcile against the existing mock ledger. Monetary values remain integer IRT amounts; percentages stay precise in selectors and are rounded only for display, and money display helpers preserve complete values with bidi-safe formatting.
 
+### Phase 5-A money core and ledger
+
+`src/lib/money` provides bigint minor-unit money values, a currency registry (IRT, USD, EUR, AED, USDT, BTC, ETH), exact operations, allocation, basis-point percentages, decimal parsing, serialization, checked display conversion, and explicit rational exchange rates. `src/lib/ledger` provides pure account-balance, transfer validation, void/amend, per-currency period totals, category breakdown, Jalali monthly series, and savings-rate logic. Account, transaction, report, and dashboard-facing selectors adapt the existing number-based IRT fixtures into the core and preserve the characterized screen outputs. The only newly added dependency is the dev-only `fast-check` package for algebraic property tests.
+
+This phase has no database, authentication, market feed, pages, or visual redesign. It does not yet migrate goal, installment, debt, asset, or portfolio-specific business calculations onto the core. See `docs/MONEY.md` for use, rounding, exchange-rate, serialization, and database-scale guidance; follow the rule in `AGENTS.md` for all future financial math.
+
 ## Structure
 
 - `src/app` — App Router layouts, styles, and routes.
 - `src/components/ui` — shadcn-style primitives (form controls, overlays, cards, and more).
 - `src/components/dara` — reusable Dara presentation components and the design-system showcase.
 - `src/components/layout` — shared app shell; unimplemented routes retain placeholder page components.
-- `src/features` — feature domains, including the Phase 3 and Phase 4-A mock finance data layers.
-- `src/lib/format` — Persian number, Toman, and Jalali date display helpers; `src/lib/money` is reserved for Phase 5.
-- `tests/unit` and `tests/e2e` — Vitest and Playwright tests.
+- `src/features` — feature domains, repositories, UI, and checked legacy adapters for the bigint ledger.
+- `src/lib/format` — Persian number, Toman, and Jalali date display helpers.
+- `src/lib/money` and `src/lib/ledger` — pure bigint financial primitives and ledger/domain logic.
+- `tests/unit` and `tests/e2e` — Vitest/fast-check and Playwright tests.
 - `docs/PRODUCT.md` — source product specification; `PROJECT_STATUS.md` tracks implementation status.
 - `design/references` — supplied brand board and UI reference screenshots.
 

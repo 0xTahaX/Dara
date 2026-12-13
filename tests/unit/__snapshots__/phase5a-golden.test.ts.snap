@@ -1,0 +1,264 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Phase 5-A characterization: existing financial selector outputs > locks existing account, period, breakdown, series and dashboard figures 1`] = `
+{
+  "accountBalances": [
+    {
+      "amount": 89950000,
+      "currency": "IRT",
+      "id": "bank-main",
+    },
+    {
+      "amount": 19250000,
+      "currency": "IRT",
+      "id": "bank-reserve",
+    },
+    {
+      "amount": 3450000,
+      "currency": "IRT",
+      "id": "wallet",
+    },
+    {
+      "amount": 50000,
+      "currency": "IRT",
+      "id": "cash",
+    },
+  ],
+  "dashboard": {
+    "bestMonth": {
+      "expense": 19650000,
+      "income": 51500000,
+      "month": "1405-09",
+    },
+    "currentMonthTotals": {
+      "expense": {
+        "amount": 19650000,
+        "currency": "IRT",
+      },
+      "income": {
+        "amount": 51500000,
+        "currency": "IRT",
+      },
+      "net": {
+        "amount": 31850000,
+        "currency": "IRT",
+      },
+    },
+    "expenseBreakdown": [
+      {
+        "amount": {
+          "amount": 12000000,
+          "currency": "IRT",
+        },
+        "categoryId": "housing",
+        "percentage": 61.06870229007634,
+      },
+      {
+        "amount": {
+          "amount": 4200000,
+          "currency": "IRT",
+        },
+        "categoryId": "groceries",
+        "percentage": 21.374045801526716,
+      },
+      {
+        "amount": {
+          "amount": 1500000,
+          "currency": "IRT",
+        },
+        "categoryId": "health",
+        "percentage": 7.633587786259542,
+      },
+      {
+        "amount": {
+          "amount": 1100000,
+          "currency": "IRT",
+        },
+        "categoryId": "transport",
+        "percentage": 5.597964376590331,
+      },
+      {
+        "amount": {
+          "amount": 850000,
+          "currency": "IRT",
+        },
+        "categoryId": "leisure",
+        "percentage": 4.325699745547073,
+      },
+    ],
+    "monthlySeries": [
+      {
+        "expense": 30500000,
+        "income": 30500000,
+        "month": "1404-10",
+      },
+      {
+        "expense": 31000000,
+        "income": 31000000,
+        "month": "1404-11",
+      },
+      {
+        "expense": 31700000,
+        "income": 31700000,
+        "month": "1404-12",
+      },
+      {
+        "expense": 32400000,
+        "income": 32400000,
+        "month": "1405-01",
+      },
+      {
+        "expense": 33400000,
+        "income": 33400000,
+        "month": "1405-02",
+      },
+      {
+        "expense": 34500000,
+        "income": 34500000,
+        "month": "1405-03",
+      },
+      {
+        "expense": 29200000,
+        "income": 29200000,
+        "month": "1405-04",
+      },
+      {
+        "expense": 33000000,
+        "income": 33000000,
+        "month": "1405-05",
+      },
+      {
+        "expense": 31800000,
+        "income": 31800000,
+        "month": "1405-06",
+      },
+      {
+        "expense": 17500000,
+        "income": 42500000,
+        "month": "1405-07",
+      },
+      {
+        "expense": 20950000,
+        "income": 45200000,
+        "month": "1405-08",
+      },
+      {
+        "expense": 19650000,
+        "income": 51500000,
+        "month": "1405-09",
+      },
+    ],
+    "savingsRate": 61.844660194174764,
+  },
+  "latestExpenseBreakdown": {
+    "items": [
+      {
+        "amount": {
+          "amount": 12000000,
+          "currency": "IRT",
+        },
+        "categoryId": "housing",
+        "percentage": 61.06870229007634,
+      },
+      {
+        "amount": {
+          "amount": 4200000,
+          "currency": "IRT",
+        },
+        "categoryId": "groceries",
+        "percentage": 21.374045801526716,
+      },
+      {
+        "amount": {
+          "amount": 1500000,
+          "currency": "IRT",
+        },
+        "categoryId": "health",
+        "percentage": 7.633587786259542,
+      },
+      {
+        "amount": {
+          "amount": 1100000,
+          "currency": "IRT",
+        },
+        "categoryId": "transport",
+        "percentage": 5.597964376590331,
+      },
+      {
+        "amount": {
+          "amount": 850000,
+          "currency": "IRT",
+        },
+        "categoryId": "leisure",
+        "percentage": 4.325699745547073,
+      },
+    ],
+    "total": {
+      "amount": 19650000,
+      "currency": "IRT",
+    },
+  },
+  "periodTotals": {
+    "fullFixture": {
+      "expense": {
+        "amount": 345600000,
+        "currency": "IRT",
+      },
+      "income": {
+        "amount": 426700000,
+        "currency": "IRT",
+      },
+      "net": {
+        "amount": 81100000,
+        "currency": "IRT",
+      },
+    },
+    "latestMonth": {
+      "expense": {
+        "amount": 19650000,
+        "currency": "IRT",
+      },
+      "income": {
+        "amount": 51500000,
+        "currency": "IRT",
+      },
+      "net": {
+        "amount": 31850000,
+        "currency": "IRT",
+      },
+    },
+    "previousQuarter": {
+      "expense": {
+        "amount": 94000000,
+        "currency": "IRT",
+      },
+      "income": {
+        "amount": 94000000,
+        "currency": "IRT",
+      },
+      "net": {
+        "amount": 0,
+        "currency": "IRT",
+      },
+    },
+    "priorMonth": {
+      "expense": {
+        "amount": 20950000,
+        "currency": "IRT",
+      },
+      "income": {
+        "amount": 45200000,
+        "currency": "IRT",
+      },
+      "net": {
+        "amount": 24250000,
+        "currency": "IRT",
+      },
+    },
+  },
+  "totalBalance": {
+    "amount": 112700000,
+    "currency": "IRT",
+  },
+}
+`;
