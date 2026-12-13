@@ -4,6 +4,7 @@
 - Keep changes small, phased, and testable; do not rewrite or delete existing files without being asked.
 - Never invent financial data or market prices; never mark untested work as tested.
 - Money: integer minor units only (no JavaScript floating point); every amount has a currency.
+- All money math must use `src/lib/money`. Never use floating point for money.
 - Persian and RTL first; use logical Tailwind classes (`ms-`, `me-`, `ps-`, `pe-`, `start`, `end`).
 - Add a few short comments (not many) explaining what each function does.
 - Never commit secrets; never ask for or store wallet seed phrases or private keys.

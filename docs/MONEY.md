@@ -1,0 +1,85 @@
+# Money and Ledger Core
+
+## Non-negotiable rules
+
+- Store monetary amounts as `bigint` counts of the currency's smallest registered unit. Do not use JavaScript floating point for financial calculations.
+- Every `Money` value carries its `CurrencyCode`. Never add, subtract, compare, or total different currencies without an explicit validated exchange rate.
+- Use pure domain functions and immutable inputs. Expected failures return `Result<T>` (`{ ok: true, value } | { ok: false, error: { code, ...details } }`); UI layers map machine codes to user-facing copy.
+- Internal ledger dates are Gregorian ISO date-only strings (`YYYY-MM-DD`). Date/time values such as quote timestamps require an explicit timezone. Supply `today`/`now`; do not hide the current clock inside domain logic.
+- Legacy number-based IRT fixtures may enter the core only through `fromInteger`. It throws when the source number is not a safe integer. Convert back only at a presentation boundary using `toNumberForDisplay`, which returns `DISPLAY_PRECISION_LOSS` when the displayed currency precision cannot round-trip.
+
+## Money type and currency registry
+
+`src/lib/money/types.ts` defines:
+
+```ts
+type Money = Readonly<{ amount: bigint; currency: CurrencyCode }>;
+```
+
+`amount` is a minor-unit integer, not a decimal major-unit quantity. For example, USD `12.34` is `{ amount: 1234n, currency: "USD" }`; IRT uses whole Toman. The registry is `src/lib/money/currencies.ts`:
+
+| Code | Decimal places | Unit       |
+| ---- | -------------: | ---------- |
+| IRT  |              0 | Toman      |
+| USD  |              2 | US dollar  |
+| EUR  |              2 | Euro       |
+| AED  |              2 | UAE dirham |
+| USDT |              6 | Tether USD |
+| BTC  |              8 | Bitcoin    |
+| ETH  |             18 | Ether      |
+
+`money(amount, currency)` and `parseMoney` return a `Result`, including `UNKNOWN_CURRENCY` for unsupported codes. `fromInteger(number, currency)` is the explicit adapter for the current safe-integer mock data. `zero(currency)` constructs a zero value for a compile-time `CurrencyCode`.
+
+## Operations and rounding
+
+Use the exported operations from `src/lib/money`: `add`, `sub`, `negate`, `abs`, `compare`, `equals`, predicates, `min`, `max`, and `sum`. Operations that can compare or combine two values return `CURRENCY_MISMATCH` instead of converting implicitly. `sum([], currency)` is zero in the requested currency.
+
+`allocate(money, ratios)` uses non-negative integer `bigint` weights and largest remainder. The parts sum exactly to the input. Remainders are ordered descending; exact ties go to the earlier input index. `split(money, parts)` delegates to equal allocation.
+
+`ratioBp(part, total)` returns floor basis points (`part / total * 10,000`); a zero denominator returns `null`. `percentBreakdown` uses largest remainder so non-empty, positive-total groups sum to exactly `10,000n` basis points. Input order resolves ties. Empty input returns an empty list; a non-empty all-zero breakdown returns `ZERO_TOTAL` because a percentage of zero is undefined. Negative category amounts return `NEGATIVE_AMOUNT_IN_BREAKDOWN`.
+
+`mulDecimal(money, decimalString, rounding)` accepts a plain signed decimal string (no exponent notation) and returns a minor-unit result. The explicit rounding modes are:
+
+- `floor`: toward negative infinity.
+- `ceil`: toward positive infinity.
+- `half_up`: nearest; exact ties away from zero.
+- `half_even`: nearest; exact ties to an even integer magnitude.
+
+No money calculation uses `number`, `parseFloat`, `toFixed`, or `Math.*`. `src/lib/money/display.ts` is the sole exception for checked conversion to presentation numbers. A small display-only compatibility adapter there preserves the existing number-returning selector contract; its values must not be used for further finance logic.
+
+## Parsing, formatting, and serialization
+
+- `parseMoney("12345.67", "USD")` strictly parses decimal text without floating point and rejects invalid syntax or excess currency precision.
+- `toDecimalString(money)` returns an ungrouped decimal string at the currency's registered precision.
+- `serializeMoney(money)` emits `{ amount: string, currency }`; `deserializeMoney(unknown)` validates and returns a `Result`.
+- BigInt is not JSON-safe. Transport the minor-unit amount as a decimal string, never a JSON number. In PostgreSQL, use `bigint` where its range is sufficient (for example bounded IRT minor units); use `numeric` for high-range/high-precision assets and rates. Keep string transport at API boundaries and document the chosen database scale.
+- Existing `formatNumberFa`, `formatToman`, and the new `formatMoney` accept the core `Money` type without converting amounts through floating point. `formatToman` accepts only IRT.
+
+## Exchange rates
+
+`ExchangeRate.rate` is an exact positive rational `{ numerator: bigint, denominator: bigint }`, interpreted as major quote units per major base unit. A rate also contains `base`, `quote`, `source`, and timezone-qualified ISO `fetchedAt`. `validateExchangeRate` checks the pair, positivity, source and timestamp. `convert` requires the money currency to equal `base`, applies the currency decimal scales and an explicit rounding mode, and returns both `{ money, rateUsed }`. `invertRate` reverses the pair and rational. `isRateFresh(rate, now, maxAgeMs)` uses the supplied clock.
+
+`convertTotalsToBase` is an explicit helper: it accepts the target base, the caller-provided rates and rounding mode; it returns `MISSING_EXCHANGE_RATES` with all unresolved pairs. Only direct and inverse pairs are supported (no implicit triangulation). Totals elsewhere remain grouped per currency.
+
+## Ledger
+
+`src/lib/ledger/` keeps storage-shaped domain records independent of React, repositories, and UI. Accounts have an ID, currency, and opening `Money`; transactions have IDs/status/date/type/amount and account or transfer references. `accountBalance` applies only active movements belonging to an account. Transfers affect both account balances, but not income/expense totals. Voiding preserves the row and excludes it from calculations; amendments are represented as void-plus-new-active-row. `periodTotals` checks duplicate IDs, uses inclusive ISO bounds, ignores void rows and transfers, and returns income/expense/net arrays per currency. `expenseBreakdown` returns per-currency category totals with exact basis-point shares. `monthlySeries` groups the requested ISO range using the existing Jalali month helper. `validateTransfer` rejects cross-currency transfers and, unless `allowNegativeBalance` is explicitly set, overdrafts.
+
+Important machine-readable errors include `CURRENCY_MISMATCH`, `RATE_CURRENCY_MISMATCH`, `CROSS_CURRENCY_TRANSFER_UNSUPPORTED`, `INSUFFICIENT_FUNDS`, `DUPLICATE_TRANSACTION_ID`, `ALREADY_VOID`, `INVALID_DATE_RANGE`, and `MISSING_EXCHANGE_RATES`. Field validation errors include a `field` property. Callers should branch on `error.code`; do not display the machine code directly to users.
+
+## How to add a currency
+
+1. Add its code, decimal count, display name, and symbol to `CURRENCY_REGISTRY`.
+2. Add parse/format examples and boundary tests for its minor-unit scale.
+3. Confirm that exchange conversion applies both base and quote decimal scales correctly.
+4. Document its minor unit and compatible PostgreSQL `numeric` precision before persisting it.
+5. Do not add a currency by changing the shared legacy IRT type; migrate that domain explicitly.
+
+## How to add a money calculation
+
+1. Define its input/output domain types using `Money` and explicit currency/date/rate parameters.
+2. Implement it in `src/lib/money` or `src/lib/ledger` using `bigint`; return a `Result` for expected business failures.
+3. Keep the function pure and do not mutate inputs or access the clock, storage, network, or UI.
+4. Add explicit boundary tests plus `fast-check` properties where algebraic invariants apply.
+5. Adapt to legacy number-based UI types only at a checked boundary; never feed a display number back into a calculation.
+6. Run lint, typecheck, all unit tests, and production build; verify existing golden selector snapshots remain unchanged.
