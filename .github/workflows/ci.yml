@@ -57,11 +57,6 @@ jobs:
           test_status=$?
           cat "$RUNNER_TEMP/playwright-e2e.log"
           if [ "$test_status" -ne 0 ]; then
-            grep 'TOUCH_HIT' "$RUNNER_TEMP/playwright-e2e.log" | while IFS= read -r line; do
-              line=${line//'%'/'%25'}
-              line=${line//$'\r'/'%0D'}
-              printf '::error title=Touch hit-test diagnostic::%s\n' "$line"
-            done
             grep -E 'Test timeout|Timeout .* exceeded|Error:|Error Context:|tests/e2e/calendar.spec.ts:[0-9]+|Call log:|waiting for' "$RUNNER_TEMP/playwright-e2e.log" | tail -n 12 | while IFS= read -r line; do
               line=${line//'%'/'%25'}
               line=${line//$'\r'/'%0D'}

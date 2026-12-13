@@ -106,42 +106,18 @@ test("touch can open and choose a transaction date on a phone", async ({
   const dialog = page.getByRole("dialog", { name: "ثبت تراکنش جدید" });
   await expect(dialog).toBeVisible({ timeout: 8_000 });
 
+  const dialogBounds = await dialog.boundingBox();
+  expect(dialogBounds).not.toBeNull();
+  expect(dialogBounds!.x).toBeGreaterThanOrEqual(0);
+  expect(dialogBounds!.x + dialogBounds!.width).toBeLessThanOrEqual(375);
+  expect(dialogBounds!.y).toBeGreaterThanOrEqual(0);
+  expect(dialogBounds!.y + dialogBounds!.height).toBeLessThanOrEqual(812);
+
   const dateTrigger = page.locator("#transaction-date");
   await expect(dateTrigger).toHaveCount(1, { timeout: 8_000 });
-  const triggerBounds = await dateTrigger.boundingBox();
-  expect(triggerBounds).not.toBeNull();
-  const triggerHit = await dateTrigger.evaluate((element) => {
-    const bounds = element.getBoundingClientRect();
-    return {
-      bounds: {
-        x: bounds.x,
-        y: bounds.y,
-        width: bounds.width,
-        height: bounds.height,
-      },
-      hit: document
-        .elementFromPoint(
-          bounds.x + bounds.width / 2,
-          bounds.y + bounds.height / 2,
-        )
-        ?.outerHTML.slice(0, 240),
-      expanded: element.getAttribute("aria-expanded"),
-      viewport: { width: innerWidth, height: innerHeight },
-    };
-  });
-  console.log(`TOUCH_HIT ${JSON.stringify(triggerHit)}`);
-  await page.touchscreen.tap(
-    triggerBounds!.x + triggerBounds!.width / 2,
-    triggerBounds!.y + triggerBounds!.height / 2,
-  );
+  await dateTrigger.tap({ timeout: 8_000 });
   await expect(page.getByRole("grid")).toBeVisible({ timeout: 8_000 });
-  const todayButton = page.getByRole("button", { name: "امروز" });
-  const todayBounds = await todayButton.boundingBox();
-  expect(todayBounds).not.toBeNull();
-  await page.touchscreen.tap(
-    todayBounds!.x + todayBounds!.width / 2,
-    todayBounds!.y + todayBounds!.height / 2,
-  );
+  await page.getByRole("button", { name: "امروز" }).tap({ timeout: 8_000 });
   await expect(dialog).toBeVisible({ timeout: 8_000 });
   await expect(dateTrigger).not.toHaveText("انتخاب تاریخ", { timeout: 8_000 });
   await context.close();
