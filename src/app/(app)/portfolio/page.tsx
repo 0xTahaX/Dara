@@ -1,5 +1,10 @@
-import { PlaceholderPage } from "@/components/layout/placeholder-page";
+import { PortfolioPageClient } from "@/features/portfolio/portfolio-page-client";
+import { portfolioRepository } from "@/features/portfolio/repository";
+import { getTodayIsoDate } from "@/lib/format/jalali-date";
 
-export default function PortfolioPage() {
-  return <PlaceholderPage itemId="portfolio" />;
+export const dynamic = "force-dynamic";
+
+export default async function PortfolioPage() {
+  const trades = await portfolioRepository.listTrades();
+  return <PortfolioPageClient trades={trades} today={getTodayIsoDate()} />;
 }

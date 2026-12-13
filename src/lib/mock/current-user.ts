@@ -3,4 +3,6 @@ export const currentUser = {
   name: "علی رضایی",
   initials: "ع",
   role: "کاربر نمونه",
+  email: "ali.sample@example.test",
+  phone: "۰۹۱۲۰۰۰۰۰۰۰۰",
 };
