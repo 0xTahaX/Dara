@@ -41,8 +41,13 @@ import {
   getTradeNotional,
   getTradeProfitLoss,
 } from "@/features/portfolio/selectors";
-import { getBestMonth, getSavingsRate } from "@/features/reports/selectors";
+import {
+  getBestMonth,
+  getSavingsRate,
+  getSavingsRateBp,
+} from "@/features/reports/selectors";
 import { MOCK_CATEGORIES } from "@/features/categories/mock-data";
+import { formatBasisPointsForDisplay } from "@/lib/money";
 import {
   getExpenseBreakdownByCategory,
   getMonthlyTrend,
@@ -60,19 +65,19 @@ function installmentLabel(status: string) {
       ? "پرداخت بخشی"
       : status === "overdue"
         ? "معوق"
-        : status === "due"
-          ? "سررسید امروز"
-          : "در انتظار";
+        : "در انتظار";
 }
 
 function planLabel(status: string) {
   return status === "completed"
     ? "پرداخت کامل"
-    : status === "waiting"
+    : status === "pending"
       ? "در انتظار پرداخت"
-      : status === "cancelled"
-        ? "لغوشده"
-        : "در حال پرداخت";
+      : status === "overdue"
+        ? "معوق"
+        : status === "cancelled"
+          ? "لغوشده"
+          : "در حال پرداخت";
 }
 
 async function currentPhase5bOutputs() {
@@ -191,6 +196,7 @@ async function currentPhase5bOutputs() {
             ? { ...bestMonth, net: bestMonth.income - bestMonth.expense }
             : null,
           savingsRate: savingRate,
+          savingsRateBp: getSavingsRateBp(totals.income, totals.expense),
           displayedSavingsRate: Math.round(savingRate),
           expenseBreakdown: {
             total: breakdown.total,
@@ -198,7 +204,7 @@ async function currentPhase5bOutputs() {
               categoryId: category.id,
               amount,
               percentage,
-              displayedPercent: Math.round(percentage),
+              displayedPercent: percentage,
             })),
           },
         },
@@ -225,21 +231,22 @@ async function currentPhase5bOutputs() {
       overdueIds: overdue.map(({ installment }) => installment.id),
       upcomingIds: upcoming.map(({ installment }) => installment.id),
       donutLegend: [
-        { label: "در حال پرداخت", amount: installmentOverview.counts.active },
-        {
-          label: "در انتظار پرداخت",
-          amount: installmentOverview.counts.waiting,
-        },
-        { label: "پرداخت کامل", amount: installmentOverview.counts.completed },
-      ].map((slice) => ({
-        ...slice,
-        percentage:
-          (slice.amount /
-            (installmentOverview.counts.active +
-              installmentOverview.counts.waiting +
-              installmentOverview.counts.completed)) *
-          100,
-      })),
+        { status: "in_progress", label: "در حال پرداخت" },
+        { status: "overdue", label: "معوق" },
+        { status: "pending", label: "در انتظار پرداخت" },
+        { status: "completed", label: "پرداخت کامل" },
+        { status: "cancelled", label: "لغوشده" },
+      ].map(({ status, label }) => {
+        const slice = installmentOverview.statusDistribution.find(
+          (item) => item.status === status,
+        )!;
+        return {
+          label,
+          amount: Number(slice.count),
+          percentageBasisPoints: slice.percentageBp,
+          percentage: formatBasisPointsForDisplay(slice.percentageBp),
+        };
+      }),
     },
     debts: {
       items: debts.items.map(({ debt, paid, remaining, status }) => ({

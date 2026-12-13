@@ -5,11 +5,11 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
   "assets": {
     "bestPerformer": "asset-collectible-sample",
     "categoryShares": {
-      "cash": 62.69,
-      "crypto": 9.36,
-      "gold_fx": 5.21,
+      "cash": 62.7,
+      "crypto": 9.37,
+      "gold_fx": 5.22,
       "investment": 20.06,
-      "other": 2.64,
+      "other": 2.65,
     },
     "categoryTotals": {
       "cash": {
@@ -36,7 +36,8 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
     "distribution": [
       {
         "category": "cash",
-        "percentage": 63,
+        "percentage": 62.7,
+        "percentageBasisPoints": 6270n,
         "value": {
           "amount": 112700000,
           "currency": "IRT",
@@ -44,7 +45,8 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
       },
       {
         "category": "crypto",
-        "percentage": 9,
+        "percentage": 9.37,
+        "percentageBasisPoints": 937n,
         "value": {
           "amount": 16840000,
           "currency": "IRT",
@@ -52,7 +54,8 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
       },
       {
         "category": "investment",
-        "percentage": 20,
+        "percentage": 20.07,
+        "percentageBasisPoints": 2007n,
         "value": {
           "amount": 36070000,
           "currency": "IRT",
@@ -60,7 +63,8 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
       },
       {
         "category": "other",
-        "percentage": 8,
+        "percentage": 7.86,
+        "percentageBasisPoints": 786n,
         "value": {
           "amount": 14140000,
           "currency": "IRT",
@@ -73,7 +77,7 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
           "amount": 0,
           "currency": "IRT",
         },
-        "growthBasisPoints": 0,
+        "growthBasisPoints": 0n,
         "id": "asset-cash-accounts",
       },
       {
@@ -81,7 +85,7 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
           "amount": 1640000,
           "currency": "IRT",
         },
-        "growthBasisPoints": 1078,
+        "growthBasisPoints": 1078n,
         "id": "asset-btc-sample",
       },
       {
@@ -89,7 +93,7 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
           "amount": 1750000,
           "currency": "IRT",
         },
-        "growthBasisPoints": 764,
+        "growthBasisPoints": 764n,
         "id": "asset-fund-sample",
       },
       {
@@ -97,7 +101,7 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
           "amount": 620000,
           "currency": "IRT",
         },
-        "growthBasisPoints": 707,
+        "growthBasisPoints": 707n,
         "id": "asset-gold-sample",
       },
       {
@@ -105,7 +109,7 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
           "amount": -580000,
           "currency": "IRT",
         },
-        "growthBasisPoints": -483,
+        "growthBasisPoints": -484n,
         "id": "asset-startup-sample",
       },
       {
@@ -113,7 +117,7 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
           "amount": 510000,
           "currency": "IRT",
         },
-        "growthBasisPoints": 1200,
+        "growthBasisPoints": 1200n,
         "id": "asset-collectible-sample",
       },
     ],
@@ -317,9 +321,9 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
           "currency": "IRT",
         },
         "displayedProgress": 32,
-        "estimatedCompletion": "2029-02-04T12:00:00.000Z",
+        "estimatedCompletion": "2028-12-06T12:00:00.000Z",
         "id": "goal-car",
-        "progress": 32.142857142857146,
+        "progress": 32.14,
         "remaining": {
           "amount": 475000000,
           "currency": "IRT",
@@ -332,7 +336,7 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
           "currency": "IRT",
         },
         "displayedProgress": 50,
-        "estimatedCompletion": "2027-12-07T12:00:00.000Z",
+        "estimatedCompletion": "2028-01-06T12:00:00.000Z",
         "id": "goal-travel",
         "progress": 50,
         "remaining": {
@@ -362,9 +366,9 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
           "currency": "IRT",
         },
         "displayedProgress": 28,
-        "estimatedCompletion": "2028-02-05T12:00:00.000Z",
+        "estimatedCompletion": "2029-05-05T12:00:00.000Z",
         "id": "goal-learning",
-        "progress": 27.500000000000004,
+        "progress": 27.5,
         "remaining": {
           "amount": 58000000,
           "currency": "IRT",
@@ -373,7 +377,8 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
       },
     ],
     "overall": {
-      "percentage": 43.76146788990825,
+      "percentage": 43.76,
+      "percentageBp": 4376n,
       "saved": {
         "amount": 477000000,
         "currency": "IRT",
@@ -391,19 +396,34 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
   "installments": {
     "donutLegend": [
       {
-        "amount": 2,
+        "amount": 0,
         "label": "در حال پرداخت",
-        "percentage": 66.66666666666666,
+        "percentage": "0.00",
+        "percentageBasisPoints": 0n,
+      },
+      {
+        "amount": 2,
+        "label": "معوق",
+        "percentage": "66.67",
+        "percentageBasisPoints": 6667n,
       },
       {
         "amount": 0,
         "label": "در انتظار پرداخت",
-        "percentage": 0,
+        "percentage": "0.00",
+        "percentageBasisPoints": 0n,
       },
       {
         "amount": 1,
         "label": "پرداخت کامل",
-        "percentage": 33.33333333333333,
+        "percentage": "33.33",
+        "percentageBasisPoints": 3333n,
+      },
+      {
+        "amount": 0,
+        "label": "لغوشده",
+        "percentage": "0.00",
+        "percentageBasisPoints": 0n,
       },
     ],
     "installments": [
@@ -548,10 +568,10 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
           "amount": 4000000,
           "currency": "IRT",
         },
-        "status": "pending",
+        "status": "upcoming",
       },
       {
-        "badge": "پرداخت بخشی",
+        "badge": "معوق",
         "id": "washer-i1",
         "paid": {
           "amount": 1000000,
@@ -561,7 +581,7 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
           "amount": 2000000,
           "currency": "IRT",
         },
-        "status": "partial",
+        "status": "overdue",
       },
       {
         "badge": "معوق",
@@ -600,7 +620,7 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
           "amount": 3000000,
           "currency": "IRT",
         },
-        "status": "pending",
+        "status": "upcoming",
       },
       {
         "badge": "در انتظار",
@@ -613,34 +633,64 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
           "amount": 3000000,
           "currency": "IRT",
         },
-        "status": "pending",
+        "status": "upcoming",
       },
     ],
     "overdueIds": [
       "phone-i3",
       "phone-i4",
       "phone-i5",
+      "washer-i1",
       "washer-i2",
       "washer-i3",
     ],
-    "overdueNote": "5 قسط نمونه از موعد گذشته است.",
+    "overdueNote": "6 قسط نمونه از موعد گذشته است.",
     "overview": {
       "activeInstallmentsAmount": {
         "amount": 30000000,
         "currency": "IRT",
       },
       "counts": {
-        "active": 2,
         "cancelled": 0,
         "completed": 1,
-        "waiting": 0,
+        "in_progress": 0,
+        "overdue": 2,
+        "pending": 0,
       },
       "displayedPaidPercent": 72,
       "paidAmount": {
         "amount": 76000000,
         "currency": "IRT",
       },
-      "paidPercent": 71.69811320754717,
+      "paidPercent": 71.69,
+      "paidPercentageBp": 7169n,
+      "statusDistribution": [
+        {
+          "count": 1n,
+          "percentageBp": 3333n,
+          "status": "completed",
+        },
+        {
+          "count": 2n,
+          "percentageBp": 6667n,
+          "status": "overdue",
+        },
+        {
+          "count": 0n,
+          "percentageBp": 0n,
+          "status": "in_progress",
+        },
+        {
+          "count": 0n,
+          "percentageBp": 0n,
+          "status": "pending",
+        },
+        {
+          "count": 0n,
+          "percentageBp": 0n,
+          "status": "cancelled",
+        },
+      ],
       "totalAmount": {
         "amount": 106000000,
         "currency": "IRT",
@@ -716,7 +766,7 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
         "status": "completed",
       },
       {
-        "badge": "در حال پرداخت",
+        "badge": "معوق",
         "id": "plan-phone",
         "paid": {
           "amount": 12000000,
@@ -752,10 +802,10 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
           "amount": 16000000,
           "currency": "IRT",
         },
-        "status": "active",
+        "status": "overdue",
       },
       {
-        "badge": "در حال پرداخت",
+        "badge": "معوق",
         "id": "plan-washer",
         "paid": {
           "amount": 4000000,
@@ -783,7 +833,7 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
           "amount": 14000000,
           "currency": "IRT",
         },
-        "status": "active",
+        "status": "overdue",
       },
     ],
     "upcomingIds": [
@@ -849,8 +899,8 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
           "trade-btc-open",
           "trade-gold-flat",
         ],
-        "returnBasisPoints": -1,
-        "winRateBasisPoints": 0,
+        "returnBasisPoints": -2n,
+        "winRateBasisPoints": 0n,
       },
       {
         "closedTrades": 4,
@@ -873,14 +923,15 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
           "trade-eth-short",
           "trade-btc-closed",
         ],
-        "returnBasisPoints": 51,
-        "winRateBasisPoints": 5000,
+        "returnBasisPoints": 51n,
+        "winRateBasisPoints": 5000n,
       },
     ],
     "distribution": [
       {
         "name": "بیت‌کوین",
-        "percentage": 4,
+        "percentage": 3.95,
+        "percentageBasisPoints": 395n,
         "symbol": "BTC",
         "value": {
           "amount": 11690000,
@@ -888,17 +939,19 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
         },
       },
       {
-        "name": "صندوق نمونه ب",
-        "percentage": 7,
-        "symbol": "FND-B",
+        "name": "اتریوم",
+        "percentage": 9.32,
+        "percentageBasisPoints": 932n,
+        "symbol": "ETH",
         "value": {
-          "amount": 20352000,
+          "amount": 27540000,
           "currency": "IRT",
         },
       },
       {
         "name": "گواهی طلای نمونه",
-        "percentage": 80,
+        "percentage": 79.85,
+        "percentageBasisPoints": 7985n,
         "symbol": "GLD-S",
         "value": {
           "amount": 236040000,
@@ -906,11 +959,12 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
         },
       },
       {
-        "name": "اتریوم",
-        "percentage": 9,
-        "symbol": "ETH",
+        "name": "صندوق نمونه ب",
+        "percentage": 6.88,
+        "percentageBasisPoints": 688n,
+        "symbol": "FND-B",
         "value": {
-          "amount": 27540000,
+          "amount": 20352000,
           "currency": "IRT",
         },
       },
@@ -1059,8 +1113,8 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
         "amount": 1854000,
         "currency": "IRT",
       },
-      "returnBasisPoints": 51,
-      "winRateBasisPoints": 5000,
+      "returnBasisPoints": 51n,
+      "winRateBasisPoints": 5000n,
       "winningTrades": 2,
     },
   },
@@ -1106,8 +1160,8 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
                 "currency": "IRT",
               },
               "categoryId": "housing",
-              "displayedPercent": 33,
-              "percentage": 32.92824074074074,
+              "displayedPercent": 32.93,
+              "percentage": 32.93,
             },
             {
               "amount": {
@@ -1115,8 +1169,8 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
                 "currency": "IRT",
               },
               "categoryId": "installment",
-              "displayedPercent": 22,
-              "percentage": 21.99074074074074,
+              "displayedPercent": 21.99,
+              "percentage": 21.99,
             },
             {
               "amount": {
@@ -1124,8 +1178,8 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
                 "currency": "IRT",
               },
               "categoryId": "groceries",
-              "displayedPercent": 21,
-              "percentage": 20.630787037037038,
+              "displayedPercent": 20.63,
+              "percentage": 20.63,
             },
             {
               "amount": {
@@ -1133,8 +1187,8 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
                 "currency": "IRT",
               },
               "categoryId": "leisure",
-              "displayedPercent": 13,
-              "percentage": 13.266782407407407,
+              "displayedPercent": 13.27,
+              "percentage": 13.27,
             },
             {
               "amount": {
@@ -1142,8 +1196,8 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
                 "currency": "IRT",
               },
               "categoryId": "transport",
-              "displayedPercent": 7,
-              "percentage": 6.987847222222222,
+              "displayedPercent": 6.99,
+              "percentage": 6.99,
             },
             {
               "amount": {
@@ -1151,8 +1205,8 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
                 "currency": "IRT",
               },
               "categoryId": "health",
-              "displayedPercent": 4,
-              "percentage": 4.195601851851852,
+              "displayedPercent": 4.19,
+              "percentage": 4.19,
             },
           ],
           "total": {
@@ -1161,6 +1215,7 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
           },
         },
         "savingsRate": 19.006327630653853,
+        "savingsRateBp": 1900n,
         "totals": {
           "expense": {
             "amount": 345600000,
@@ -1254,8 +1309,8 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
                 "currency": "IRT",
               },
               "categoryId": "housing",
-              "displayedPercent": 61,
-              "percentage": 61.06870229007634,
+              "displayedPercent": 61.07,
+              "percentage": 61.07,
             },
             {
               "amount": {
@@ -1263,8 +1318,8 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
                 "currency": "IRT",
               },
               "categoryId": "groceries",
-              "displayedPercent": 21,
-              "percentage": 21.374045801526716,
+              "displayedPercent": 21.37,
+              "percentage": 21.37,
             },
             {
               "amount": {
@@ -1272,8 +1327,8 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
                 "currency": "IRT",
               },
               "categoryId": "health",
-              "displayedPercent": 8,
-              "percentage": 7.633587786259542,
+              "displayedPercent": 7.63,
+              "percentage": 7.63,
             },
             {
               "amount": {
@@ -1281,8 +1336,8 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
                 "currency": "IRT",
               },
               "categoryId": "transport",
-              "displayedPercent": 6,
-              "percentage": 5.597964376590331,
+              "displayedPercent": 5.6,
+              "percentage": 5.6,
             },
             {
               "amount": {
@@ -1290,8 +1345,8 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
                 "currency": "IRT",
               },
               "categoryId": "leisure",
-              "displayedPercent": 4,
-              "percentage": 4.325699745547073,
+              "displayedPercent": 4.33,
+              "percentage": 4.33,
             },
           ],
           "total": {
@@ -1300,6 +1355,7 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
           },
         },
         "savingsRate": 61.844660194174764,
+        "savingsRateBp": 6184n,
         "totals": {
           "expense": {
             "amount": 19650000,
@@ -1338,8 +1394,8 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
                 "currency": "IRT",
               },
               "categoryId": "housing",
-              "displayedPercent": 59,
-              "percentage": 59.380378657487086,
+              "displayedPercent": 59.38,
+              "percentage": 59.38,
             },
             {
               "amount": {
@@ -1347,8 +1403,8 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
                 "currency": "IRT",
               },
               "categoryId": "groceries",
-              "displayedPercent": 25,
-              "percentage": 25.12908777969019,
+              "displayedPercent": 25.13,
+              "percentage": 25.13,
             },
             {
               "amount": {
@@ -1356,8 +1412,8 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
                 "currency": "IRT",
               },
               "categoryId": "leisure",
-              "displayedPercent": 5,
-              "percentage": 5.421686746987952,
+              "displayedPercent": 5.42,
+              "percentage": 5.42,
             },
             {
               "amount": {
@@ -1365,8 +1421,8 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
                 "currency": "IRT",
               },
               "categoryId": "transport",
-              "displayedPercent": 5,
-              "percentage": 5.249569707401033,
+              "displayedPercent": 5.25,
+              "percentage": 5.25,
             },
             {
               "amount": {
@@ -1374,8 +1430,8 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
                 "currency": "IRT",
               },
               "categoryId": "health",
-              "displayedPercent": 5,
-              "percentage": 4.819277108433735,
+              "displayedPercent": 4.82,
+              "percentage": 4.82,
             },
           ],
           "total": {
@@ -1384,6 +1440,7 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
           },
         },
         "savingsRate": 58.26149425287356,
+        "savingsRateBp": 5826n,
         "totals": {
           "expense": {
             "amount": 58100000,
@@ -1432,8 +1489,8 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
                 "currency": "IRT",
               },
               "categoryId": "housing",
-              "displayedPercent": 41,
-              "percentage": 41.42011834319527,
+              "displayedPercent": 41.42,
+              "percentage": 41.42,
             },
             {
               "amount": {
@@ -1441,8 +1498,8 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
                 "currency": "IRT",
               },
               "categoryId": "groceries",
-              "displayedPercent": 24,
-              "percentage": 23.931623931623932,
+              "displayedPercent": 23.93,
+              "percentage": 23.93,
             },
             {
               "amount": {
@@ -1450,8 +1507,8 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
                 "currency": "IRT",
               },
               "categoryId": "leisure",
-              "displayedPercent": 12,
-              "percentage": 12.064431295200526,
+              "displayedPercent": 12.07,
+              "percentage": 12.07,
             },
             {
               "amount": {
@@ -1459,8 +1516,8 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
                 "currency": "IRT",
               },
               "categoryId": "installment",
-              "displayedPercent": 11,
-              "percentage": 10.519395134779751,
+              "displayedPercent": 10.52,
+              "percentage": 10.52,
             },
             {
               "amount": {
@@ -1468,8 +1525,8 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
                 "currency": "IRT",
               },
               "categoryId": "transport",
-              "displayedPercent": 7,
-              "percentage": 7.330703484549639,
+              "displayedPercent": 7.33,
+              "percentage": 7.33,
             },
             {
               "amount": {
@@ -1477,8 +1534,8 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
                 "currency": "IRT",
               },
               "categoryId": "health",
-              "displayedPercent": 5,
-              "percentage": 4.733727810650888,
+              "displayedPercent": 4.73,
+              "percentage": 4.73,
             },
           ],
           "total": {
@@ -1487,6 +1544,7 @@ exports[`Phase 5-B characterization: remaining financial selector outputs > lock
           },
         },
         "savingsRate": 34.77701543739279,
+        "savingsRateBp": 3477n,
         "totals": {
           "expense": {
             "amount": 152100000,

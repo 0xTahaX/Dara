@@ -53,7 +53,11 @@ import {
   getRecentJalaliMonthKeys,
 } from "@/features/transactions/selectors";
 import type { Transaction } from "@/features/transactions/types";
-import { getBestMonth, getSavingsRate } from "@/features/reports/selectors";
+import {
+  getBestMonth,
+  getBestMonthNet,
+  getSavingsRateBp,
+} from "@/features/reports/selectors";
 import { formatJalaliYear } from "@/lib/format/dates";
 import { formatNumberFa } from "@/lib/format/numbers";
 import { cn } from "@/lib/utils";
@@ -65,6 +69,11 @@ const periodOptions: Array<{ value: ReportPeriod; label: string }> = [
   { value: "6", label: "۶ ماه" },
   { value: "12", label: "سالانه" },
 ];
+
+function roundedSavingsPercent(basisPoints: bigint): bigint {
+  if (basisPoints >= 0n) return (basisPoints + 5_000n) / 10_000n;
+  return -((-basisPoints + 4_999n) / 10_000n);
+}
 
 function monthLabel(month: string) {
   const [year, monthNumber] = month.split("-");
@@ -111,7 +120,7 @@ export function ReportsPageClient({
     () => getExpenseBreakdownByCategory(transactions, categories, range),
     [transactions, categories, range],
   );
-  const savingsRate = getSavingsRate(totals.income, totals.net);
+  const savingsRateBp = getSavingsRateBp(totals.income, totals.expense);
   const bestMonth = getBestMonth(trend);
   const chartItems = breakdown.items.map((item) => ({
     label: item.category.name,
@@ -191,7 +200,13 @@ export function ReportsPageClient({
         <StatCard
           title="نرخ پس‌انداز"
           value={
-            <bdi dir="ltr">{formatNumberFa(Math.round(savingsRate))}٪</bdi>
+            savingsRateBp === null ? (
+              "—"
+            ) : (
+              <bdi dir="ltr">
+                {formatNumberFa(roundedSavingsPercent(savingsRateBp))}٪
+              </bdi>
+            )
           }
           unit="محاسبه‌شده از درآمد و هزینهٔ همین بازه"
           icon={Target}
@@ -348,7 +363,7 @@ export function ReportsPageClient({
                       {item.category.name}
                     </span>
                     <span className="text-muted-foreground shrink-0">
-                      {formatNumberFa(Math.round(item.percentage))}٪
+                      {formatNumberFa(item.percentage)}٪
                     </span>
                   </li>
                 ))}
@@ -437,12 +452,7 @@ export function ReportsPageClient({
                 بیشترین خالص درآمد در بازهٔ انتخاب‌شده
               </p>
               <p className="text-[clamp(1.1rem,2vw,1.65rem)] font-bold">
-                <MoneyText
-                  value={{
-                    amount: bestMonth.income - bestMonth.expense,
-                    currency: "IRT",
-                  }}
-                />
+                <MoneyText value={getBestMonthNet(bestMonth)} />
               </p>
             </div>
           ) : (
