@@ -52,7 +52,7 @@ No money calculation uses `number`, `parseFloat`, `toFixed`, or `Math.*`. `src/l
 - `parseMoney("12345.67", "USD")` strictly parses decimal text without floating point and rejects invalid syntax or excess currency precision.
 - `toDecimalString(money)` returns an ungrouped decimal string at the currency's registered precision.
 - `serializeMoney(money)` emits `{ amount: string, currency }`; `deserializeMoney(unknown)` validates and returns a `Result`.
-- BigInt is not JSON-safe. Transport the minor-unit amount as a decimal string, never a JSON number. In PostgreSQL, use `bigint` where its range is sufficient (for example bounded IRT minor units); use `numeric` for high-range/high-precision assets and rates. Keep string transport at API boundaries and document the chosen database scale.
+- BigInt is not JSON-safe. Transport the minor-unit amount as decimal `TEXT`, never a JSON number. The Phase 6-B Dara ledger stores all supported-currency minor units as exact PostgreSQL `numeric`, constrains them to integral values with a `< 10^38` bound, and validates text inputs in SQL RPCs before casting. `numeric` is intentional even where `bigint` might fit current fixtures: the approved cross-currency contract shares one bound and does not risk a JavaScript numeric decode. Do not return raw numeric values through the API; RPC read results serialize them as text.
 - Existing `formatNumberFa`, `formatToman`, and the new `formatMoney` accept the core `Money` type without converting amounts through floating point. `formatToman` accepts only IRT.
 
 ## Exchange rates

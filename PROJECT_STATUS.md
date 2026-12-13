@@ -56,14 +56,15 @@ Current browser status: calendar modal/touch coverage is verified in GitHub Acti
 | Phase 5-A: allocation, exact basis-point percentages and explicit exchange rates           | Implemented & tested                                      |
 | Phase 5-A: pure ledger balances, validation, transfer, void/amend and period selectors     | Implemented & tested                                      |
 | Phase 5-A: account/transaction/dashboard/report selector migration with golden coverage    | Implemented & tested                                      |
-| Phase 5-B: bigint domains/selectors for goals, installments, debts, assets, portfolio      | Implemented & tested (CI run 49129878617)                  |
-| Phase 5-B: ledger-backed reports/dashboard calculations and exact basis-point display      | Implemented & tested (CI run 49129878617)                  |
-| Money calculation core and financial rule coverage                                         | Implemented & tested for Phase 5-A and Phase 5-B            |
-| Phase 6-A: database design proposal (documentation only)                                    | Proposal done; awaiting owner approval                      |
-| Phase 6-B: Supabase schema, migrations, RLS, and RPC implementation                        | Not started; blocked on Phase 6-A owner approval            |
+| Phase 5-B: bigint domains/selectors for goals, installments, debts, assets, portfolio      | Implemented & tested (CI run 49129878617)                 |
+| Phase 5-B: ledger-backed reports/dashboard calculations and exact basis-point display      | Implemented & tested (CI run 49129878617)                 |
+| Money calculation core and financial rule coverage                                         | Implemented & tested for Phase 5-A and Phase 5-B          |
+| Phase 6-A: database design proposal (documentation only)                                   | Superseded by applied Phase 6-B core; history retained    |
+| Phase 6-B: core tables, additive migrations, RLS, grants, and ledger RPCs                  | Implemented & database-verified; app not integrated       |
+| Phase 6-B: rollback SQL coverage and final full rerun                                      | Individual groups verified; complete suite rerun pending  |
 | Repository/service data access layer                                                       | Partial (mock repositories only)                          |
-| Supabase PostgreSQL schema and incremental migrations                                      | Not started                                               |
-| Row Level Security and ownership enforcement                                               | Not started                                               |
+| Supabase PostgreSQL schema and incremental migrations                                      | Applied to Dara; 10 recorded migrations mapped            |
+| Row Level Security and ownership enforcement                                               | Implemented & database-verified for four core tables      |
 | Supabase Auth, secure sessions, and profile                                                | Not started                                               |
 | Connect modules to real user data                                                          | Not started                                               |
 | Market data providers, freshness, and error handling                                       | Not started                                               |
@@ -146,13 +147,22 @@ Current browser status: calendar modal/touch coverage is verified in GitHub Acti
   - 3 months: housing 59.38%, groceries 25.13%, leisure 5.42%, transport 5.25%, health 4.82%.
   - 6 months: housing 41.42%, groceries 23.93%, leisure 12.07%, installments 10.52%, transport 7.33%, health 4.73%.
   - 12 months: housing 32.93%, installments 21.99%, groceries 20.63%, leisure 13.27%, transport 6.99%, health 4.19%.
-  Each breakdown sums to exactly 100.00%. Report savings-rate card keeps its prior whole-percent rounding; it now derives from integer basis points and shows `—` for null. Portfolio rate labels and asset growth labels retain their prior one-/whole-percent display precision while storing `bigint` basis points.
+    Each breakdown sums to exactly 100.00%. Report savings-rate card keeps its prior whole-percent rounding; it now derives from integer basis points and shows `—` for null. Portfolio rate labels and asset growth labels retain their prior one-/whole-percent display precision while storing `bigint` basis points.
 - Goal progress outputs now use basis points and estimates average the preceding six full Jalali months. Mock estimates change accordingly: car 2029-02-04 → 2028-12-06; travel 2027-12-07 → 2028-01-06; learning 2028-02-05 → 2029-05-05. Reasons: use the explicitly required preceding full Jalali-month window and integer rounding. The existing displayed whole-percent goal labels and monetary totals are unchanged.
 - Debts remain simple principal records with dated same-currency payments; payment changes do not affect account balances or ledger entries. Provisional semantics still need owner approval: direction, principal minus payments, `paid` at zero, overdue only when due date is before explicit `today`, and due-soon inclusive from today through 30 days. No interest, recurring debt, legal semantics, reminders, or cross-currency settlement. Ledger integration remains deferred to Phase 8. Market history/prices remain samples labeled `داده نمایشی`; no live feed was added.
 - Test count increased from the Phase 5-A baseline of 22 unit files / 122 tests to 28 files / 146 tests (+6 files / +24 tests), including the committed golden snapshots and domain/property coverage. Local lint, typecheck, unit tests, and production build passed. Local Playwright could not launch Chromium; CI run [49129878617](https://github.com/0xTahaX/Dara-/actions/runs/49129878617) passed both `verify` and `e2e` on PR head `e57d6c3809c32708baf6bf810fdaa3e4c98194d3`.
 
-## Phase 6-A database design proposal (docs only)
+## Phase 6-A database design proposal (historical; superseded)
 
-- Added `docs/DATABASE_DESIGN.md` with a proposed normalized Supabase/Postgres schema, money-storage recommendation, ledger and transfer trade-offs, RLS/grant model, core-table SQL draft, atomic RPC plan, incremental migration plan, test strategy, type mapping, and open owner decisions.
-- Added `docs/DATABASE_DESIGN_FA_SUMMARY.md` as a plain-language Persian summary and decision checklist.
-- Status: proposal complete and awaiting owner approval. No SQL migrations, application changes, dependencies, database connections, or database operations were made. Phase 6-B has not started.
+- The design proposal and Persian decision summary remain as design history. `docs/DATABASE_DESIGN.md` now labels the Phase 6-A SQL as superseded; the applied schema is the ordered migration set documented in `supabase/README.md`.
+- Phase 6-B applies the explicit owner decisions: exact integer minor units in bounded PostgreSQL `numeric` with TEXT transport; currencies `IRT, USD, EUR, AED, USDT, BTC, ETH`; nonnegative opening balances; user-owned copies of category defaults; optional income/expense categories; overdraft rejection; derived account cash; transfer and void history; same-owner composite references.
+
+## Phase 6-B core database (applied to Dara)
+
+- Project identity was checked before DDL: **Dara**, `ubukhwyfqomoniicmrht`, region **eu-central-1**. Ten additive migrations are recorded in Supabase and represented by matching repository filenames. The first nine filenames were aligned to the actual recorded timestamps; the recorded names differ and are mapped in `supabase/README.md`.
+- Scope is limited to `profiles`, `accounts`, `categories`, `transactions`, helper/RPCs, RLS, grants, and rollback-only tests. No later-phase tables or app-code changes were made. The final optional-category migration was applied as version `20261213201252` / `20261207001000_optional_transaction_categories` and verified by catalog inspection and a rollback RPC test.
+- Database-verified: RLS enabled and forced on all four tables; policy counts are profiles 4, accounts 4, categories 4, transactions 3; transactions have no DELETE policy. `anon` has no app access. `service_role` has no public schema usage, application-table SELECT, or listed function EXECUTE; authenticated access is explicit and limited. Provisioning trigger and security-definer/search-path settings were inspected. Listed ledger functions use empty `search_path`; authenticated can execute the eight public RPCs, not the private balance helper.
+- Rollback tests use synthetic Auth users and the supported `request.jwt.claims` mechanism and end in `ROLLBACK`. Individually observed results: anon permissions 12/12, RLS owner isolation 14/14, composite owner FKs 2/2, user provisioning 4/4, constraints 11/11, updated ledger logic 23/23, mass assignment 11/11, money precision 2/2, delete/history rules 4/4, Auth-user cascade 1/1, optional categories 2/2. The earlier full run's reported aggregate was 80 before additional assertions; the current eleven-file suite has not been executed as one fresh full pass, so no new all-suite aggregate is claimed.
+- Read-only inventory found zero synthetic users and zero rows in `profiles`, `accounts`, `categories`, and `transactions`; project health reported listed services `ACTIVE_HEALTHY`. These are observed remote results, not assumptions.
+- Docs updated: `supabase/README.md`, `docs/DATABASE_DESIGN.md`, `docs/MONEY.md`, `README.md`, and this status file. The app remains mock-backed; Auth rollout is Phase 7 and repository integration Phase 8.
+- Local quality gates passed on 2026-12-07: `corepack pnpm lint`, `typecheck`, `test` (28 files / 146 tests), and `build`. Markdown formatting and `git diff --check` also passed. CI `verify`/`e2e`, a fresh full eleven-file SQL suite run, final migration/file review, commit, push, and the requested PR remain pending.

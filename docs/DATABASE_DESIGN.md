@@ -1,6 +1,6 @@
 # Dara Database Design Proposal (Phase 6-A)
 
-**Status:** proposal only; no schema or database has been created or tested. Phase 6-B must not start until the owner approves the decisions in this document. This design follows `docs/PRODUCT.md` sections 5–8, `docs/MONEY.md`, and the current mock/domain types. It deliberately does not design budgets or infer debt, notification, or admin behavior that the product document leaves open.
+**Status:** Phase 6-A proposal and historical SQL, followed by the applied Phase 6-B core. Proposal sections are design history and may contain superseded recommendations; the applied schema and verification in [Phase 6-B applied status](#phase-6-b-applied-status) and `supabase/README.md` are authoritative. Owner-approved choices below supersede conflicting proposal text. This design deliberately does not implement budgets or infer later-phase debt, notification, or admin behavior.
 
 ## 1. Overview and design principles
 
@@ -73,10 +73,10 @@ A monetary value is a pair: `(amount_minor numeric, currency_code text)`. **Curr
 
 ### Transfers: compare models and recommendation
 
-| Model | Advantages | Costs / risks |
-|---|---|---|
-| One transaction row with `from_account_id` and `to_account_id` | Matches the current discriminated union; one ID, one date and amount; a CHECK makes it impossible to count as income/expense; atomic transfer is straightforward. | Balance logic must apply the row as a debit to one account and credit to the other; cross-currency conversion is not represented by this row. |
-| Two linked ledger-leg rows (debit and credit) under a transfer header | Each account has a conventional signed movement; easier to reconcile per-account postings and later add explicit FX legs. | More tables/rows and stronger atomic grouping constraints; reports must exclude both legs; more opportunities to orphan or mismatch legs. |
+| Model                                                                 | Advantages                                                                                                                                                        | Costs / risks                                                                                                                                 |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| One transaction row with `from_account_id` and `to_account_id`        | Matches the current discriminated union; one ID, one date and amount; a CHECK makes it impossible to count as income/expense; atomic transfer is straightforward. | Balance logic must apply the row as a debit to one account and credit to the other; cross-currency conversion is not represented by this row. |
+| Two linked ledger-leg rows (debit and credit) under a transfer header | Each account has a conventional signed movement; easier to reconcile per-account postings and later add explicit FX legs.                                         | More tables/rows and stronger atomic grouping constraints; reports must exclude both legs; more opportunities to orphan or mismatch legs.     |
 
 **Recommend the single-row transfer** for Phase 6-B because it matches the current `Transaction` union and same-currency ledger rules. It is excluded from income and expense totals. `from_account_id` and `to_account_id` are distinct, required only for `type='transfer'`, and both composite-FK to accounts using `(user_id, account_id, currency_code)`, enforcing same owner and same currency. Cross-currency exchange is a separate future operation with explicit rate provenance, not an overloaded transfer.
 
@@ -103,46 +103,52 @@ A user A transaction cannot point to user B's account because the pair `(A, B_ac
 
 ## 5. Table catalog
 
-All timestamps below are `timestamptz NOT NULL DEFAULT now()` unless stated otherwise. `updated_at` is set by a database trigger, never trusted from client input. All user tables carry `user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT` except `profiles`, which is keyed by the auth user. All user-owned parents expose a unique `(user_id,id)` key. Financial parents/children are not hard-deleted; parent FKs use `ON DELETE RESTRICT`. Indexes are additional to primary/unique/FK indexes. Every user table has RLS enabled and forced; owner policies use `user_id = (select auth.uid())`. `anon` receives no grants. Authenticated users get only the listed safe read columns and RPC `EXECUTE`; no direct ledger-table `INSERT`/`UPDATE`/`DELETE`. Server `service_role` is server-only and explicitly granted required access. The core SQL below demonstrates the RLS/grant pattern.
+All timestamps below are `timestamptz NOT NULL DEFAULT now()` unless stated otherwise. `updated_at` is set by a database trigger, never trusted from client input. Applied core tables carry `user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE`; owner parents expose composite unique keys for same-owner references. Transaction-to-account/category FKs use deferred `NO ACTION`: individual parents cannot be removed while referenced, while deleting an Auth user cascades all of that user's data. Every core table has RLS enabled and forced with `(select auth.uid())` owner policies. `anon`, `PUBLIC`, and `service_role` have no app-table or RPC grants; authenticated has explicit safe column grants and narrowly scoped RPC execution. `supabase/migrations/` is authoritative; the historical SQL draft below is superseded.
 
 For **every** table with money, do not expose a raw `numeric` as a JavaScript number. Read RPC outputs cast money columns to text. Global rate/price data is read-only to `authenticated`; `service_role` alone writes it.
 
 ### Identity and core ledger
 
 #### `profiles` — one private profile per Auth user
-- **Columns:** `user_id uuid PK`; `display_name text`; `avatar_url text`; `locale text NOT NULL DEFAULT 'fa-IR'`; `timezone text NOT NULL DEFAULT 'Asia/Tehran'`; `base_currency_code text NOT NULL DEFAULT 'IRT'`; `created_at`, `updated_at`.
-- **Rules/FKs:** `user_id → auth.users(id) ON DELETE CASCADE` (profile only); currency CHECK against registry; bounded display-name length; no email/password duplicate (Auth owns credentials). Account/data rows separately RESTRICT user deletion.
-- **Indexes:** PK by user id; no additional index needed.
+
+- **Applied columns:** `id uuid PK DEFAULT gen_random_uuid()`; `user_id uuid UNIQUE NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE`; `display_name`, `avatar_url`, `locale DEFAULT 'fa-IR'`, `timezone DEFAULT 'Asia/Tehran'`, `base_currency_code DEFAULT 'IRT'`; `created_at`, `updated_at`.
+- **Rules/FKs:** currency CHECK against the app registry; bounded display/avatar lengths; no email/password duplicate (Auth owns credentials). Deleting an Auth user cascades all that user's rows.
+- **Indexes:** UUID PK and unique `user_id`.
 - **Timestamps:** both; profile updates touch `updated_at`.
-- **Access:** owner only; authenticated profile read and narrowly scoped profile-update RPC; no direct role/admin column. `service_role` server-only. Profile fields are proposal-level; exact profile preferences need owner confirmation.
+- **Access:** owner-only RLS; authenticated can read the profile and update only the five preference/display fields. No client insert/delete, role/admin column, or `service_role` app grants.
 
 #### `accounts` — account metadata and opening balance
+
 - **Columns:** `id uuid PK DEFAULT gen_random_uuid()`; `user_id uuid`; `name text NOT NULL`; `account_type text NOT NULL`; `institution text NULL`; `opening_balance_minor numeric NOT NULL`; `currency_code text NOT NULL`; `created_at`, `updated_at`.
-- **Rules/FKs:** account type CHECK `cash|wallet|bank`; non-blank name; integer/range CHECK for opening amount; currency CHECK; `UNIQUE(user_id,id,currency_code)`; user reference RESTRICT. Signed opening balance is left permitted pending owner decision on overdraft/negative opening balances.
+- **Rules/FKs:** account type CHECK `cash|wallet|bank`; non-blank name; integer/range CHECK for opening amount and `opening_balance_minor >= 0`; currency CHECK; `UNIQUE(user_id,id)` and `(user_id,id,currency_code)`; user reference cascades only when the Auth user is deleted.
 - **Indexes:** `(user_id,name)`; `(user_id,currency_code)`.
-- **Access:** owner only, explicit RLS; authenticated metadata reads, amount returned as text by RPC; account create/update through RPC; no direct delete.
+- **Access:** owner-only RLS; authenticated reads safe metadata, can update only name/type/institution, and can delete an account only when no transaction references it. Creation and starting balance use `create_account`; balances are derived and returned as text.
 
 #### `categories` — user-scoped income/expense labels
+
 - **Columns:** `id uuid PK`; `user_id uuid`; `name text NOT NULL`; `category_type text NOT NULL`; `icon_key text NOT NULL`; `color_token text NOT NULL`; `created_at`, `updated_at`.
-- **Rules/FKs:** type CHECK `income|expense`; non-blank name; icon/color length/allow-list validation (allow-list must be kept aligned with UI); `UNIQUE(user_id,id,category_type)`; user RESTRICT. Transactions RESTRICT category deletion/type changes while referenced.
-- **Indexes:** `(user_id,category_type,name)`; unique composite key for typed transaction FK.
-- **Access:** owner only; authenticated read, create/update via owner RPC; no `anon`. Recommendation is user-owned categories initialized from reviewed defaults, not a shared mutable global list; confirm in owner decisions.
+- **Rules/FKs:** type CHECK `income|expense`; non-blank name; icon/color allow-lists; unique `(user_id,id,category_type)` and `(user_id,default_key)`; user reference cascades on whole-user deletion. Transactions use a deferrable composite FK so a referenced category cannot be deleted or change type.
+- **Indexes:** `(user_id,category_type,name)`; unique composite keys for owner/type checks and per-user default idempotency.
+- **Access:** user-owned categories are provisioned as a private copy of the nine Persian mock categories. Authenticated can read, update name/icon/color, and delete only when unreferenced; creation uses `create_category`.
 
 #### `transactions` — canonical income, expense, and transfer ledger
+
 - **Columns:** `id uuid PK`; `user_id uuid`; `type text NOT NULL`; `status text NOT NULL DEFAULT 'active'`; `transaction_date date NOT NULL`; `amount_minor numeric NOT NULL`; `currency_code text NOT NULL`; `description text NULL`; `account_id uuid NULL`; `category_id uuid NULL`; `from_account_id uuid NULL`; `to_account_id uuid NULL`; `idempotency_key text NULL`; `voided_at timestamptz NULL`; `void_reason text NULL`; `created_at`, `updated_at`.
-- **Rules/FKs:** type/status CHECK; positive integer amount; currency CHECK; type-specific nullability CHECK; transfer endpoints different; same-owner/same-currency composite account FKs; typed category FK; void-field consistency CHECK; unique `(user_id,id)`; partial unique `(user_id,idempotency_key)` when key non-null. All account/category/user references `ON DELETE RESTRICT`.
-- **Indexes:** `(user_id,transaction_date DESC,id DESC)`; `(user_id,account_id,transaction_date DESC)`; `(user_id,category_id,transaction_date DESC)`; partial `(user_id,transaction_date)` for active rows if query plans justify it; idempotency unique index.
-- **Access:** owner-only RLS. Authenticated gets safe metadata reads; amount is through text-returning RPC. Create, transfer, void, amend through RPC only; no direct write/delete.
+- **Rules/FKs:** type/status CHECK; positive integer amount; currency CHECK; income/expense may have no category; transfers require no category and distinct endpoints; same-owner/same-currency composite account FKs; typed category FK when present; void-field consistency CHECK; partial unique `(user_id,idempotency_key)` when key non-null. Auth-user deletion cascades history; transaction rows themselves cannot be deleted.
+- **Indexes:** `(user_id,transaction_date DESC,id DESC)`; account/category/date indexes; idempotency unique index.
+- **Access:** owner-only RLS. Authenticated has column-limited reads; exact amounts travel as TEXT through RPCs. Create, transfer, void, amend only through RPC; no direct write/delete.
 
 ### Goals
 
 #### `goals` — one target per user
+
 - **Columns:** `id uuid PK`; `user_id`; `title text NOT NULL`; `target_minor numeric NOT NULL`; `currency_code text NOT NULL`; `start_date date NOT NULL`; `due_date date NOT NULL`; `priority text NOT NULL`; optional presentation `icon_key text`, `gradient_token text`; `created_at`, `updated_at`.
 - **Rules/FKs:** target positive integer; currency CHECK; `due_date > start_date` (the current UI requires an end date at least one day later); priority CHECK `high|medium|low`; `UNIQUE(user_id,id)`; owner FK RESTRICT. Do not persist a stale computed progress percentage/status; derive from contributions. Decide whether icon/gradient are product data or UI-only.
 - **Indexes:** `(user_id,due_date)` and `(user_id,created_at DESC)`.
 - **Access:** owner-only RLS; authenticated reads and mutations via goal RPCs; no anon; no delete while contributions exist.
 
 #### `goal_contributions` — immutable dated entries contributing to a goal
+
 - **Columns:** `id uuid PK`; `user_id`; `goal_id uuid NOT NULL`; `contribution_date date NOT NULL`; `amount_minor numeric NOT NULL`; `currency_code text NOT NULL`; `idempotency_key text NOT NULL`; `created_at` (no `updated_at`, append-only).
 - **Rules/FKs:** positive integer; same currency as goal (RPC/trigger validation); unique `(user_id,goal_id,id)`; unique `(user_id,idempotency_key)`; goal FK `ON DELETE RESTRICT`; duplicate requests are idempotent.
 - **Indexes:** `(user_id,goal_id,contribution_date)`; unique idempotency.
@@ -151,18 +157,21 @@ For **every** table with money, do not expose a raw `numeric` as a JavaScript nu
 ### Installments
 
 #### `installment_plans` — purchase plan and schedule policy
+
 - **Columns:** `id uuid PK`; `user_id`; `title text NOT NULL`; `store text NOT NULL`; `note text NULL`; `total_minor numeric NOT NULL`; `currency_code text NOT NULL`; `first_due_date date NOT NULL`; `installment_count integer NOT NULL`; `interval_months integer NOT NULL`; `cancelled_at timestamptz NULL`; `created_at`, `updated_at`.
 - **Rules/FKs:** positive integer total; positive count/interval; valid currency; nonblank title/store; owner RESTRICT. Do not store derived `active/overdue/completed` as an authoritative status; derive from payment rows and due dates. Cancellation is a timestamp; it does not delete history.
 - **Indexes:** `(user_id,first_due_date)`; `(user_id,cancelled_at)` partial for active plans.
 - **Access:** owner RLS; plan creation/edit/cancel via RPC; no delete. Schedule fields become immutable once any prepayment/installment payment exists.
 
 #### `installments` — generated due schedule rows
+
 - **Columns:** `id uuid PK`; `user_id`; `plan_id uuid NOT NULL`; `sequence_no integer NOT NULL`; `due_date date NOT NULL`; `amount_minor numeric NOT NULL`; `currency_code text NOT NULL`; `created_at`, `updated_at`.
 - **Rules/FKs:** amount positive integer; sequence positive; unique `(user_id,plan_id,sequence_no)`; composite plan FK RESTRICT; currency equals plan via composite FK or trigger. Rows are created with largest remainder and Jalali month-end clamping in the plan RPC. Amount/date/sequence edits are blocked after payment exists.
 - **Indexes:** `(user_id,plan_id,sequence_no)` unique; `(user_id,due_date)` for due lists.
 - **Access:** owner RLS; read via text-safe RPC; only plan RPC can insert/update pre-payment schedule; no delete once referenced.
 
 #### `installment_payments` — prepayment and actual installment payments
+
 - **Columns:** `id uuid PK`; `user_id`; `plan_id uuid NOT NULL`; `installment_id uuid NULL`; `kind text NOT NULL`; `payment_date date NOT NULL`; `amount_minor numeric NOT NULL`; `currency_code text NOT NULL`; `account_id uuid NOT NULL`; `transaction_id uuid NOT NULL UNIQUE`; `idempotency_key text NOT NULL`; `created_at` (append-only).
 - **Rules/FKs:** kind CHECK `prepayment|installment`; prepayment requires null installment, installment kind requires non-null installment; positive integer; same owner/currency for plan/installment/account; unique `(user_id,idempotency_key)`; `transaction_id` FK to transaction `(user_id,id)` with `ON DELETE RESTRICT`; account/plan/installment references RESTRICT. A deferred constraint trigger and RPC validate the linked transaction is an expense with the same amount, currency, account, owner, and date.
 - **Indexes:** `(user_id,plan_id,payment_date)`; `(user_id,installment_id,payment_date)`; unique transaction and idempotency keys.
@@ -173,36 +182,42 @@ For **every** table with money, do not expose a raw `numeric` as a JavaScript nu
 ### Debts, assets, portfolio
 
 #### `debts` — principal record (semantics remain an owner decision)
+
 - **Columns:** `id uuid PK`; `user_id`; `direction text NOT NULL`; `counterparty text NOT NULL`; `principal_minor numeric NOT NULL`; `currency_code text NOT NULL`; `due_date date NOT NULL`; `note text NULL`; `created_at`, `updated_at`.
 - **Rules/FKs:** positive integer principal; direction CHECK `i_owe|owed_to_me` reflects the current mock only and must be owner-approved; same-owner unique key; user RESTRICT. Derived paid/overdue/active status is not stored as canonical state.
 - **Indexes:** `(user_id,due_date)`; `(user_id,direction,due_date)`.
 - **Access:** owner RLS; authenticated reads and owner RPC writes. Deletion restricted after payments.
 
 #### `debt_payments` — dated debt-payment records
+
 - **Columns:** `id uuid PK`; `user_id`; `debt_id uuid NOT NULL`; `payment_date date NOT NULL`; `amount_minor numeric NOT NULL`; `currency_code text NOT NULL`; `idempotency_key text NOT NULL`; `created_at` (append-only).
 - **Rules/FKs:** positive integer, same currency as debt, non-overpaying only if that provisional debt rule is approved; unique `(user_id,idempotency_key)`; debt/user composite FK RESTRICT. No account/transaction FK in the recommended default (see OWNER DECISION).
 - **Indexes:** `(user_id,debt_id,payment_date)` and idempotency unique.
 - **Access:** owner RLS; reads via text-safe RPC, writes via `add_debt_payment`; no direct update/delete.
 
 #### `assets` — non-cash asset metadata/current valuation inputs
+
 - **Columns:** `id uuid PK`; `user_id`; `name text NOT NULL`; `category text NOT NULL`; `quantity numeric NULL`; `quantity_unit text NULL`; `current_value_minor numeric NOT NULL`; `cost_basis_minor numeric NULL`; `currency_code text NOT NULL`; `created_at`, `updated_at`.
 - **Rules/FKs:** category CHECK `cash|crypto|investment|gold_fx|other`; exact integer money checks; quantity exact numeric and positive if present; currency CHECK; owner RESTRICT. Recommend cash total remains derived from accounts, not duplicated as an independently editable cash asset. Whether a cash asset row is needed is an owner decision.
 - **Indexes:** `(user_id,category)`; `(user_id,updated_at DESC)`.
 - **Access:** owner RLS; owner reads and writes through asset RPCs; no delete after history exists.
 
 #### `asset_value_history` — immutable valuation snapshots
+
 - **Columns:** `id uuid PK`; `user_id`; `asset_id uuid NOT NULL`; `observed_at timestamptz NOT NULL`; `value_minor numeric NOT NULL`; `currency_code text NOT NULL`; `source text NOT NULL`; `created_at`.
 - **Rules/FKs:** integer/range money; positive or zero only if valuation policy permits; source nonblank; asset/user composite FK RESTRICT; immutable snapshots. Do not fabricate market history.
 - **Indexes:** `(user_id,asset_id,observed_at DESC)`; optionally unique `(user_id,asset_id,observed_at,source)` to prevent duplicate imports.
 - **Access:** owner RLS, owner/server insert only; no update/delete.
 
 #### `portfolio_trades` — user-entered buy/sell trades
+
 - **Columns:** `id uuid PK`; `user_id`; `symbol text NOT NULL`; `name text NOT NULL`; `side text NOT NULL`; `quantity numeric NOT NULL`; `price_per_unit_minor numeric NOT NULL`; `fee_minor numeric NOT NULL DEFAULT 0`; `currency_code text NOT NULL`; `trade_date date NOT NULL`; `trade_status text NOT NULL`; `exit_price_per_unit_minor numeric NULL`; `voided_at timestamptz NULL`; `void_reason text NULL`; `created_at`, `updated_at`.
 - **Rules/FKs:** side CHECK `buy|sell`; trade status `open|closed`; exact positive quantity and price; proposed quantity checks `quantity < 1e38` and `scale(quantity) <= 18` (scale is an owner decision); fee integer and nonnegative; currency CHECK; exit price positive when present; owner RESTRICT. Add void metadata (no hard delete) without conflating a legitimate closed trade with a void. The current fixture uses thousandths; confirm whether the domain should retain that limit or accept the proposed 18 decimal places. Use decimal text in API, never float.
 - **Indexes:** `(user_id,trade_date DESC)`; `(user_id,symbol,trade_date DESC)`; `(user_id,trade_status)`.
 - **Access:** owner RLS; reads/writes via trade RPCs; no direct delete.
 
 #### `trading_journal_entries` — future journal details
+
 - **Columns:** `id uuid PK`; `user_id`; `trade_id uuid NULL`; `entry_date date NOT NULL`; `strategy text NULL`; `mental_state text NULL`; `thesis text NULL`; `notes text NULL`; `created_at`, `updated_at`.
 - **Rules/FKs:** owner RESTRICT; optional composite `(user_id,trade_id)` FK to trade RESTRICT. These names are a storage proposal only; exact journal fields and whether one or many entries per trade are open questions.
 - **Indexes:** `(user_id,entry_date DESC)`; `(user_id,trade_id)`.
@@ -211,12 +226,14 @@ For **every** table with money, do not expose a raw `numeric` as a JavaScript nu
 ### Notes and notifications
 
 #### `notes` — user-authored notes
+
 - **Columns:** `id uuid PK`; `user_id`; `title text NULL`; `body text NOT NULL`; `is_pinned boolean NOT NULL DEFAULT false`; `created_at`, `updated_at`.
 - **Rules/FKs:** non-empty body; length limits set after product review; user RESTRICT. No financial values embedded in JSON.
 - **Indexes:** `(user_id,is_pinned DESC,updated_at DESC)`; optional text-search index only after search requirements are defined.
 - **Access:** owner RLS; authenticated owner read/write RPCs; no anon.
 
 #### `note_links` — typed links from notes to supported records
+
 - **Columns:** `id uuid PK`; `user_id`; `note_id uuid NOT NULL`; nullable `transaction_id`, `account_id`, `goal_id`, `installment_id`, `debt_id`, `asset_id`, `portfolio_trade_id`; `created_at`.
 - **Rules/FKs:** CHECK that **exactly one** target column is non-null; each target uses `(user_id,target_id)` composite FK `ON DELETE RESTRICT`; note FK `ON DELETE CASCADE` (links are not financial history). Unique partial index for each `(user_id,note_id,target_id)` prevents duplicate links. New target types require a migration adding a typed FK, not a free-form table name/ID.
 - **Indexes:** `(user_id,note_id)` and partial indexes for each target column used for back-reference queries.
@@ -225,6 +242,7 @@ For **every** table with money, do not expose a raw `numeric` as a JavaScript nu
 This is preferred over a polymorphic `(entity_type, entity_id)` pair, which cannot have a real FK. Separate link table per target type is also valid but creates many nearly identical tables. The exactly-one-nullable-FK table preserves integrity while supporting one note linked to multiple records (one link row per target).
 
 #### `notifications` — future user notification records
+
 - **Columns:** `id uuid PK`; `user_id`; `notification_type text NOT NULL`; `title text NOT NULL`; `body text NULL`; `read_at timestamptz NULL`; optional `related_note_id uuid NULL`; `created_at`, `updated_at`.
 - **Rules/FKs:** user RESTRICT; optional `(user_id,related_note_id)` composite FK to notes `ON DELETE RESTRICT`; no delivery schedule/channel/status is assumed. Notification semantics, generation, retention, and whether this table is needed are open questions.
 - **Indexes:** `(user_id,created_at DESC)`; partial `(user_id,created_at DESC) WHERE read_at IS NULL`.
@@ -233,20 +251,22 @@ This is preferred over a polymorphic `(entity_type, entity_id)` pair, which cann
 ### Global market/rate tables
 
 #### `exchange_rate_snapshots` — exact sourced exchange-rate observations
+
 - **Columns:** `id uuid PK`; `base_currency_code text NOT NULL`; `quote_currency_code text NOT NULL`; `rate_numerator numeric NOT NULL`; `rate_denominator numeric NOT NULL`; `source text NOT NULL`; `fetched_at timestamptz NOT NULL`; `stale_after timestamptz NOT NULL`; `created_at`.
 - **Rules/FKs:** base != quote; both currency checks; numerator/denominator positive integers within range; `stale_after > fetched_at`; rate means major quote units per major base unit. Immutable. `stale_after` is an explicit freshness deadline, not evidence of an actually current rate.
 - **Indexes:** `(base_currency_code,quote_currency_code,fetched_at DESC)`; unique provider/source observation key if provider supplies one.
 - **Access:** RLS enabled; `authenticated` read-only policy `USING (true)`; explicit SELECT grant only; writes only to server `service_role`, no anon.
 
 #### `market_price_snapshots` — sourced market observations
+
 - **Columns:** `id uuid PK`; `instrument_symbol text NOT NULL`; `instrument_kind text NOT NULL`; `quote_currency_code text NOT NULL`; `price_numerator numeric NOT NULL`; `price_denominator numeric NOT NULL`; `source text NOT NULL`; `fetched_at timestamptz NOT NULL`; `stale_after timestamptz NOT NULL`; `created_at`.
 - **Rules/FKs:** symbol/kind nonblank; currency CHECK; positive rational price and integer/range checks; stale deadline after fetch time; no invented values; immutable. Provider identity and instrument taxonomy need owner/product review.
 - **Indexes:** `(instrument_symbol,quote_currency_code,fetched_at DESC)`; `(source,fetched_at DESC)`.
 - **Access:** global RLS `SELECT` for authenticated only; explicit authenticated SELECT and server `service_role` write grants; no anon. No client writes.
 
-## 6. Core SQL draft (proposal only; not executed)
+## 6. Historical core SQL proposal (superseded)
 
-This is illustrative Phase 6-B SQL for the four CORE tables only. Review and split it into incremental migration files before applying. It assumes Supabase's `auth.users`, `authenticated`, `anon`, and `service_role` roles exist. No grants are issued to `anon`; authenticated gets safe metadata reads and no direct table DML. Money-bearing columns are deliberately omitted from column-level SELECT grants and must be returned as text from reviewed RPCs. Writes use the narrowly scoped RPC design in §8.
+This Phase 6-A SQL draft was not applied verbatim; do not paste or apply it. The authoritative implementation is the ordered additive migrations in `supabase/migrations/`, with actual state documented in §15. The SQL is retained as design history.
 
 ```sql
 BEGIN;
@@ -491,20 +511,20 @@ Avoid:
 
 Every write function has no `user_id` argument; it uses `auth.uid()`, validates again in SQL, and returns IDs plus money as strings. The default for simple read functions is `SECURITY INVOKER`. The proposed multi-row write RPCs are `SECURITY DEFINER` only because authenticated has no direct financial-table DML; they must be owned by the migration owner, use `SET search_path = ''`, fully qualify objects, reject null `auth.uid()`, verify each row's owner, and expose only explicit arguments/results. Revoke execute from `PUBLIC`/`anon`; grant only `authenticated`. RLS remains enabled/forced and composite FKs stay active. This narrow definer boundary is a risk to review before Phase 6-B; alternatively an invoker design needs carefully scoped column grants and cannot be allowed to bypass atomic invariants.
 
-| Proposed RPC | Inputs → output | SQL checks to repeat |
-|---|---|---|
-| `create_account` | name, type, currency, opening minor-unit text, institution → account ID and amounts as text | Auth user; nonblank name/type/currency; integer/range parse; safe defaults; never accept `user_id` or timestamps. |
-| `create_transaction` | type income/expense, date, amount text, currency, account/category IDs, description, idempotency key → transaction ID | Positive integer; same-owner composite FKs; category type matches; valid ISO/date; key reuse returns existing row only for same canonical payload, otherwise conflict. |
-| `create_transfer` | from/to account IDs, amount text, currency/date, idempotency key, optional explicit overdraft flag if product permits → transaction ID | Distinct active accounts, same owner/currency, positive integer, no category, transfer excluded from reports; default insufficient-funds rejection if retaining current ledger rule; idempotent retry. |
-| `void_transaction` | transaction ID, reason → voided transaction ID/time | Own active row only; nonblank reason; set `voided_at`, `void_reason`, status; no hard delete; reject repeated void with `ALREADY_VOID`. |
-| `amend_transaction` | old ID, replacement fields, reason/key → old void ID + new active ID | Lock old row; void-plus-new in one transaction; validate new row; prior void never reactivated; idempotency. |
-| `create_installment_plan` | plan fields, prepayment amount/account, schedule inputs/key → plan, installment IDs, optional prepayment payment/expense IDs | Positive total; prepayment `0 <= prepayment < total`; count/interval positive; same currency; allocate remaining principal by largest remainder; clamp Jalali month-end; one prepayment expense/payment pair only when nonzero; atomic rollback. |
-| `pay_installment` | plan/installment/account IDs, amount text, date, idempotency key → payment ID + expense transaction ID | Lock plan and installment; reject cancelled/completed/missing rows; positive, same-currency amount <= remaining; exact owner; insert one expense and one payment; unique FK/idempotency; trigger checks equality; rollback both on any error. |
-| `cancel_installment_plan` | plan ID, cancellation date → cancelled timestamp | Lock plan; reject already cancelled/completed; set cancellation; preserve schedule and payment history; later payments rejected. |
-| `edit_installment_schedule` | plan ID + revised schedule → updated installment IDs | Lock same plan row as pay RPC; reject if any payment/prepayment exists; validate & replace schedule atomically. |
-| `add_goal_contribution` | goal ID, amount text, currency, date, idempotency key → contribution ID | Positive, same currency, valid date, unique retry; contributions retained; no ledger transaction under proposed default. |
-| `add_debt_payment` | debt ID, amount text, currency, date, idempotency key → payment ID | Positive, same currency, lock debt, duplicate/overpayment checks only if those provisional semantics are approved; no ledger transaction under proposed default. |
-| `record_asset_value` / `record_trade` | asset/trade values and date/source → record IDs | Validate exact money/quantity syntax, currency, owner, dates, source; never accept floating-point money. |
+| Proposed RPC                          | Inputs → output                                                                                                                        | SQL checks to repeat                                                                                                                                                                                                                             |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `create_account`                      | name, type, currency, opening minor-unit text, institution → account ID and amounts as text                                            | Auth user; nonblank name/type/currency; integer/range parse; safe defaults; never accept `user_id` or timestamps.                                                                                                                                |
+| `create_transaction`                  | type income/expense, date, amount text, currency, account/category IDs, description, idempotency key → transaction ID                  | Positive integer; same-owner composite FKs; category type matches; valid ISO/date; key reuse returns existing row only for same canonical payload, otherwise conflict.                                                                           |
+| `create_transfer`                     | from/to account IDs, amount text, currency/date, idempotency key, optional explicit overdraft flag if product permits → transaction ID | Distinct active accounts, same owner/currency, positive integer, no category, transfer excluded from reports; default insufficient-funds rejection if retaining current ledger rule; idempotent retry.                                           |
+| `void_transaction`                    | transaction ID, reason → voided transaction ID/time                                                                                    | Own active row only; nonblank reason; set `voided_at`, `void_reason`, status; no hard delete; reject repeated void with `ALREADY_VOID`.                                                                                                          |
+| `amend_transaction`                   | old ID, replacement fields, reason/key → old void ID + new active ID                                                                   | Lock old row; void-plus-new in one transaction; validate new row; prior void never reactivated; idempotency.                                                                                                                                     |
+| `create_installment_plan`             | plan fields, prepayment amount/account, schedule inputs/key → plan, installment IDs, optional prepayment payment/expense IDs           | Positive total; prepayment `0 <= prepayment < total`; count/interval positive; same currency; allocate remaining principal by largest remainder; clamp Jalali month-end; one prepayment expense/payment pair only when nonzero; atomic rollback. |
+| `pay_installment`                     | plan/installment/account IDs, amount text, date, idempotency key → payment ID + expense transaction ID                                 | Lock plan and installment; reject cancelled/completed/missing rows; positive, same-currency amount <= remaining; exact owner; insert one expense and one payment; unique FK/idempotency; trigger checks equality; rollback both on any error.    |
+| `cancel_installment_plan`             | plan ID, cancellation date → cancelled timestamp                                                                                       | Lock plan; reject already cancelled/completed; set cancellation; preserve schedule and payment history; later payments rejected.                                                                                                                 |
+| `edit_installment_schedule`           | plan ID + revised schedule → updated installment IDs                                                                                   | Lock same plan row as pay RPC; reject if any payment/prepayment exists; validate & replace schedule atomically.                                                                                                                                  |
+| `add_goal_contribution`               | goal ID, amount text, currency, date, idempotency key → contribution ID                                                                | Positive, same currency, valid date, unique retry; contributions retained; no ledger transaction under proposed default.                                                                                                                         |
+| `add_debt_payment`                    | debt ID, amount text, currency, date, idempotency key → payment ID                                                                     | Positive, same currency, lock debt, duplicate/overpayment checks only if those provisional semantics are approved; no ledger transaction under proposed default.                                                                                 |
+| `record_asset_value` / `record_trade` | asset/trade values and date/source → record IDs                                                                                        | Validate exact money/quantity syntax, currency, owner, dates, source; never accept floating-point money.                                                                                                                                         |
 
 Map SQL failures into the existing domain-style `{ code, field?, details? }` envelope. Examples: `23505` → `DUPLICATE_PAYMENT` or `IDEMPOTENCY_KEY_REUSED`; `23503` → `ACCOUNT_NOT_FOUND`/`CROSS_USER_REFERENCE`; checks → `INVALID_AMOUNT`, `CURRENCY_MISMATCH`, `OVERPAYMENT`, `ALREADY_VOID`, `PLAN_CANCELLED`, `SCHEDULE_LOCKED_AFTER_PAYMENT`, `INSUFFICIENT_FUNDS`. Do not expose raw SQL text to users. For expected business errors, raise a stable custom SQLSTATE and put the machine code/field in structured `DETAIL`; map it in the server repository.
 
@@ -581,17 +601,17 @@ CI follow-up: install/use Supabase CLI in a dedicated job/container only after P
 
 ## 12. Mapping from current mock types
 
-| Current type / source | Proposed table(s) and mapping | Non-1:1 changes / domain work |
-|---|---|---|
-| `Account` — `src/features/accounts/types.ts` | `accounts`: `id`, `name`, `type→account_type`, `institution`, `openingBalance.amount→opening_balance_minor`, currency→`currency_code` | IDs become UUIDs; Money amount crosses as decimal text; add ownership/timestamps; no cached `balance` column (selector derives it). |
-| `Category` — `src/features/categories/types.ts` | `categories`: `id`, `name`, `type→category_type`, `icon→icon_key`, `colorToken→color_token` | User ownership must be added; decide whether defaults are copied per user or globally shared. |
-| `Transaction` union — `src/features/transactions/types.ts` | `transactions`: type/status/date/amount/description and either `account_id+category_id` or `from_account_id+to_account_id` | IDs become UUIDs; use date-only; add idempotency and void metadata. `status` changes only through RPC; transfers have no category and never count as income/expense. |
-| `Goal` / `GoalContribution` — `src/features/goals/types.ts` | `goals` + `goal_contributions` | Progress/remaining/status are derived; icon/gradient may be UI-only; contributions have a stable idempotency key and a single currency. |
-| `InstallmentPlan`, `Installment`, `InstallmentPayment` — `src/features/installments/types.ts` | `installment_plans`, `installments`, `installment_payments`, plus `transactions` | Plan schedule becomes persisted child rows; `installmentCount` is count of schedule rows; paid amount/status are derived from payment rows and today. `prepaymentTransactionId` and plan prepayment amount are derived from one `kind='prepayment'` payment row; do not duplicate. Payment ID links to a unique expense transaction. Legacy `active/waiting` status maps to derived canonical statuses plus `cancelled_at`. |
-| `Debt`, `DebtPayment` — `src/features/debts/types.ts` | `debts` + `debt_payments` | Status and totals are derived; current principal-minus-payments semantics are provisional and require owner approval. Default proposal has no account/transaction link. |
-| `Asset`, `AssetHistoryPoint` — `src/features/assets/types.ts` | `assets` + `asset_value_history` | `quantityLabel` is presentation-only; use exact quantity/unit columns if quantity is product data. History is separate append-only points. Cash value should be derived from accounts unless owner approves a separate cash asset. |
-| `Trade` / `PortfolioSummary` — `src/features/portfolio/types.ts` | `portfolio_trades`; summary/positions/chart are selector outputs, not tables | Legacy `quantity` is numeric thousandths; convert to exact decimal text and define scale. Store trade inputs/void metadata; derive P&L, win rate, positions, sparkline. Portfolio trade `status` open/closed is distinct from transaction active/void. |
-| Notes, links, notifications, trading journal, market/rate data | No current persisted feature types; proposed tables in §§5 | These are product scope/storage proposals only. Field semantics, workflow, provider, retention, and access still require review. |
+| Current type / source                                                                         | Proposed table(s) and mapping                                                                                                         | Non-1:1 changes / domain work                                                                                                                                                                                                                                                                                                                                                                                               |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Account` — `src/features/accounts/types.ts`                                                  | `accounts`: `id`, `name`, `type→account_type`, `institution`, `openingBalance.amount→opening_balance_minor`, currency→`currency_code` | IDs become UUIDs; Money amount crosses as decimal text; add ownership/timestamps; no cached `balance` column (selector derives it).                                                                                                                                                                                                                                                                                         |
+| `Category` — `src/features/categories/types.ts`                                               | `categories`: `id`, `name`, `type→category_type`, `icon→icon_key`, `colorToken→color_token`                                           | User ownership must be added; decide whether defaults are copied per user or globally shared.                                                                                                                                                                                                                                                                                                                               |
+| `Transaction` union — `src/features/transactions/types.ts`                                    | `transactions`: type/status/date/amount/description and either `account_id+category_id` or `from_account_id+to_account_id`            | IDs become UUIDs; use date-only; add idempotency and void metadata. `status` changes only through RPC; transfers have no category and never count as income/expense.                                                                                                                                                                                                                                                        |
+| `Goal` / `GoalContribution` — `src/features/goals/types.ts`                                   | `goals` + `goal_contributions`                                                                                                        | Progress/remaining/status are derived; icon/gradient may be UI-only; contributions have a stable idempotency key and a single currency.                                                                                                                                                                                                                                                                                     |
+| `InstallmentPlan`, `Installment`, `InstallmentPayment` — `src/features/installments/types.ts` | `installment_plans`, `installments`, `installment_payments`, plus `transactions`                                                      | Plan schedule becomes persisted child rows; `installmentCount` is count of schedule rows; paid amount/status are derived from payment rows and today. `prepaymentTransactionId` and plan prepayment amount are derived from one `kind='prepayment'` payment row; do not duplicate. Payment ID links to a unique expense transaction. Legacy `active/waiting` status maps to derived canonical statuses plus `cancelled_at`. |
+| `Debt`, `DebtPayment` — `src/features/debts/types.ts`                                         | `debts` + `debt_payments`                                                                                                             | Status and totals are derived; current principal-minus-payments semantics are provisional and require owner approval. Default proposal has no account/transaction link.                                                                                                                                                                                                                                                     |
+| `Asset`, `AssetHistoryPoint` — `src/features/assets/types.ts`                                 | `assets` + `asset_value_history`                                                                                                      | `quantityLabel` is presentation-only; use exact quantity/unit columns if quantity is product data. History is separate append-only points. Cash value should be derived from accounts unless owner approves a separate cash asset.                                                                                                                                                                                          |
+| `Trade` / `PortfolioSummary` — `src/features/portfolio/types.ts`                              | `portfolio_trades`; summary/positions/chart are selector outputs, not tables                                                          | Legacy `quantity` is numeric thousandths; convert to exact decimal text and define scale. Store trade inputs/void metadata; derive P&L, win rate, positions, sparkline. Portfolio trade `status` open/closed is distinct from transaction active/void.                                                                                                                                                                      |
+| Notes, links, notifications, trading journal, market/rate data                                | No current persisted feature types; proposed tables in §§5                                                                            | These are product scope/storage proposals only. Field semantics, workflow, provider, retention, and access still require review.                                                                                                                                                                                                                                                                                            |
 
 ## 13. Risks, trade-offs, and owner questions
 
@@ -618,3 +638,19 @@ CI follow-up: install/use Supabase CLI in a dedicated job/container only after P
 7. Confirm profile fields, account/user deletion/anonymization policy, and who may access admin data; never weaken per-user RLS to implement admin access.
 8. Confirm quantity decimal scale and market price/provider freshness rules before portfolio/market migrations; those domains should remain later-phase work until defined.
 9. Confirm notification and trading-journal behavior/fields; no delivery triggers or mental-state taxonomy is assumed here.
+
+## 15. Phase 6-B applied status
+
+The earlier proposal and SQL draft are historical. The applied Phase 6-B core is documented in detail in [`supabase/README.md`](../supabase/README.md); this section records the execution status and owner decisions for the design history.
+
+**Target check:** before DDL, the connected project was verified as **Dara**, ref `ubukhwyfqomoniicmrht`, region `eu-central-1`. No other project was touched. Ten additive migration names appear in the remote migration ledger. Supabase assigned recorded timestamps different from the original human-readable labels for the first nine; repository filenames now match the recorded timestamp prefixes, while their remote names retain the original labels. The tenth migration is `20261213201252_optional_transaction_categories.sql`, recorded as version `20261213201252`, name `20261207001000_optional_transaction_categories`.
+
+**Scope and final owner decisions:** only `profiles`, `accounts`, `categories`, `transactions`, helpers/RPCs, RLS, grants, and rollback tests were implemented. No later-phase tables or app-code changes were made. Money is exact integer minor-unit `numeric` with `<10^38` bounds and text transport; currency codes are `IRT`, `USD`, `EUR`, `AED`, `USDT`, `BTC`, `ETH`. Opening balances are nonnegative; balances derive from active ledger rows; expense/transfer overdrafts reject; categories are per-user copies of the reviewed defaults; income/expense category is optional; transfers are uncategorized and have distinct same-currency endpoints; transaction history is voided, not directly deleted. Auth-user deletion cascades the user's profile and core rows, but no user-facing transaction deletion path exists.
+
+**Observed final inventory:** `accounts` 0 rows, RLS enabled+forced, 4 policies; `categories` 0, enabled+forced, 4; `profiles` 0, enabled+forced, 4; `transactions` 0, enabled+forced, 3. Transactions have no DELETE policy. Read-only privilege checks found no `anon` app access and no `service_role` public-schema usage, app-table SELECT, or listed helper/RPC execute privileges. Authenticated has explicit limited access. The Auth provisioning trigger and function configuration were inspected; listed ledger functions use empty `search_path`, with authenticated execution on the eight public RPCs but not the private balance helper. Project health reported listed services `ACTIVE_HEALTHY`. Final read-only row counts were zero in all four tables and fixture users.
+
+**Rollback test evidence:** all test scripts in `supabase/tests/` use synthetic fixtures, the supported `request.jwt.claims` mechanism, and end in `ROLLBACK`. Individually observed: anon permissions 12/12; owner isolation 14/14; composite owner FKs 2/2; provisioning 4/4; constraints 11/11; expanded ledger RPC logic 23/23; mass assignment 11/11; money precision 2/2; delete/history rules 4/4; Auth-user cascade 1/1; optional categories 2/2. The earlier nine-group run was reported as 80 checks before the additional assertions. The full eleven-file suite has not been rerun as one final pass; no new single-run aggregate is claimed.
+
+**Deviations from the proposal:** (1) Auth-user deletion cascades all core data instead of restricting it, an explicit owner decision verified with a rollback cascade assertion; this is not direct client history deletion. (2) The applied profile columns and category default key reflect implemented migration structure, not every proposed sketch detail. (3) Income/expense categories are nullable, finalized in migration 10. (4) `service_role` is explicitly denied application-object access rather than retained as a server grant path. (5) migration service timestamps differ from initial labels for the first nine migrations; only repository filename prefixes were aligned, and the mapping is listed in `supabase/README.md`.
+
+Local `lint`, `typecheck`, unit tests (28 files / 146 tests), production build, markdown formatting, and `git diff --check` passed. Still pending: a fresh complete eleven-file SQL suite run, CI `verify` and `e2e`, final review, commit, push, and the requested PR.
