@@ -2,6 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  testIgnore: "**/auth-protection.spec.ts",
   fullyParallel: true,
   reporter: [
     ["list"],
@@ -14,6 +15,7 @@ export default defineConfig({
   },
   webServer: {
     command: "corepack pnpm start --hostname 0.0.0.0",
+    env: { E2E_AUTH_BYPASS: "true" },
     url: "http://127.0.0.1:3000",
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

@@ -1,10 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
-import { z } from "zod";
-import { toast } from "sonner";
+import { useActionState, useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 import {
   AlertTriangle,
@@ -27,71 +23,139 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { EmptyState, PageHeader } from "@/components/dara";
-import { profileFormSchema } from "./selectors";
-import type { Profile, ProfileFormValues } from "./types";
+import { PageHeader } from "@/components/dara";
+import { changePasswordAction, updateProfileAction } from "@/app/actions/auth";
+import type {
+  AuthActionState,
+  AuthServerAction,
+} from "@/lib/auth/action-state";
+import type { Profile } from "./types";
 
-export type ProfileFormPayload = z.infer<typeof profileFormSchema>;
+const subscribeToHydration = () => () => {};
+const getClientHydrated = () => true;
+const getServerHydrated = () => false;
 
-// Validates local profile edits but leaves the mock identity unchanged.
+function ActionMessage({ state }: { state: AuthActionState | undefined }) {
+  if (!state?.message) return null;
+  return (
+    <p
+      role={
+        state.kind === "auth-error" || state.kind === "validation"
+          ? "alert"
+          : "status"
+      }
+      aria-live="polite"
+      className={
+        state.kind === "auth-error"
+          ? "text-danger text-sm"
+          : "text-muted-foreground text-sm"
+      }
+    >
+      {state.message}
+    </p>
+  );
+}
+
 export function ProfileForm({
   profile,
-  onPreview,
+  action = updateProfileAction,
 }: {
   profile: Profile;
-  onPreview?: (values: ProfileFormPayload) => void;
+  action?: AuthServerAction;
 }) {
-  const form = useForm<ProfileFormValues>({
-    resolver: zodResolver(profileFormSchema),
-    defaultValues: { fullName: profile.fullName, phone: profile.phone },
-  });
-  const submit = form.handleSubmit((values) => {
-    onPreview?.(values);
-    toast.info("نمایشی: ذخیره نشد", {
-      description: "تغییرات پروفایل در این نسخه ذخیره نمی‌شوند.",
-    });
-  });
-
+  const [state, formAction, pending] = useActionState(action, undefined);
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form action={formAction} noValidate className="space-y-4">
       <div className="space-y-2">
         <Label htmlFor="profile-name">نام و نام خانوادگی</Label>
-        <Input id="profile-name" {...form.register("fullName")} />
-        {form.formState.errors.fullName && (
-          <p role="alert" className="text-danger text-caption">
-            {form.formState.errors.fullName.message}
+        <Input
+          id="profile-name"
+          name="fullName"
+          defaultValue={profile.fullName}
+          aria-invalid={Boolean(state?.fieldErrors?.fullName)}
+          aria-describedby={
+            state?.fieldErrors?.fullName?.length
+              ? "profile-name-error"
+              : undefined
+          }
+        />
+        {state?.fieldErrors?.fullName?.[0] ? (
+          <p
+            id="profile-name-error"
+            role="alert"
+            aria-live="polite"
+            className="text-danger text-caption"
+          >
+            {state.fieldErrors.fullName[0]}
           </p>
-        )}
+        ) : null}
       </div>
       <div className="space-y-2">
         <Label htmlFor="profile-email">ایمیل</Label>
         <Input
           id="profile-email"
+          type="email"
           value={profile.email}
           readOnly
           aria-readonly="true"
         />
         <p className="text-caption text-muted-foreground">
-          ایمیل نمونه و فقط‌خواندنی است.
+          ایمیل حساب فقط‌خواندنی است و توسط Supabase Auth مدیریت می‌شود.
         </p>
       </div>
-      <div className="space-y-2">
-        <Label htmlFor="profile-phone">شمارهٔ تلفن</Label>
-        <Input id="profile-phone" inputMode="tel" {...form.register("phone")} />
-        {form.formState.errors.phone && (
-          <p role="alert" className="text-danger text-caption">
-            {form.formState.errors.phone.message}
-          </p>
-        )}
-      </div>
-      <Button type="submit">ثبت نمایشی</Button>
+      <ActionMessage state={state} />
+      <Button type="submit" disabled={pending}>
+        {pending ? "در حال ذخیره…" : "ذخیرهٔ نام"}
+      </Button>
     </form>
   );
 }
 
-const subscribeToHydration = () => () => {};
-const getClientHydrated = () => true;
-const getServerHydrated = () => false;
+function ChangePasswordForm({
+  action = changePasswordAction,
+}: {
+  action?: AuthServerAction;
+}) {
+  const [state, formAction, pending] = useActionState(action, undefined);
+  return (
+    <form action={formAction} noValidate className="space-y-4">
+      <div className="space-y-2">
+        <Label htmlFor="profile-new-password">رمز عبور جدید</Label>
+        <Input
+          id="profile-new-password"
+          name="password"
+          type="password"
+          autoComplete="new-password"
+          aria-invalid={Boolean(state?.fieldErrors?.password)}
+        />
+        {state?.fieldErrors?.password?.[0] ? (
+          <p role="alert" className="text-danger text-caption">
+            {state.fieldErrors.password[0]}
+          </p>
+        ) : null}
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="profile-confirm-password">تکرار رمز عبور جدید</Label>
+        <Input
+          id="profile-confirm-password"
+          name="passwordConfirmation"
+          type="password"
+          autoComplete="new-password"
+          aria-invalid={Boolean(state?.fieldErrors?.passwordConfirmation)}
+        />
+        {state?.fieldErrors?.passwordConfirmation?.[0] ? (
+          <p role="alert" className="text-danger text-caption">
+            {state.fieldErrors.passwordConfirmation[0]}
+          </p>
+        ) : null}
+      </div>
+      <ActionMessage state={state} />
+      <Button type="submit" disabled={pending}>
+        {pending ? "در حال تغییر…" : "تغییر رمز عبور"}
+      </Button>
+    </form>
+  );
+}
 
 function ThemePreferences() {
   const { theme, setTheme } = useTheme();
@@ -155,7 +219,7 @@ function ThemePreferences() {
         </div>
       </div>
       <p className="text-caption text-muted-foreground">
-        انتخاب پوسته فقط از طریق فراهم‌کنندهٔ فعلی تم انجام می‌شود.
+        ترجیحات مالی در این فاز به داده‌های حساب متصل نیستند.
       </p>
     </div>
   );
@@ -164,9 +228,11 @@ function ThemePreferences() {
 function DisabledFeature({
   icon: Icon,
   title,
+  note,
 }: {
   icon: LucideIcon;
   title: string;
+  note: string;
 }) {
   return (
     <div className="border-border flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
@@ -174,48 +240,37 @@ function DisabledFeature({
         <span className="bg-muted text-muted-foreground grid size-10 shrink-0 place-items-center rounded-xl">
           <Icon className="size-5" aria-hidden="true" />
         </span>
-        <span className="font-medium">{title}</span>
+        <div>
+          <p className="font-medium">{title}</p>
+          <p className="text-caption text-muted-foreground">{note}</p>
+        </div>
       </div>
       <Button type="button" variant="outline" disabled>
-        غیرفعال
+        بعداً
       </Button>
     </div>
   );
 }
 
-// Shows mock contact details, theme preferences, and future-only security UI.
 export function ProfilePageClient({ profile }: { profile: Profile }) {
-  if (!profile.fullName.trim() && !profile.email.trim()) {
-    return (
-      <main className="mx-auto w-full max-w-[1200px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-        <PageHeader
-          title="پروفایل کاربر"
-          subtitle="اطلاعات و ترجیحات نمایشی"
-          icon={UserRound}
-        />
-        <Badge variant="info">داده نمایشی</Badge>
-        <EmptyState title="اطلاعات پروفایلی برای نمایش نیست" />
-      </main>
-    );
-  }
   return (
     <main className="mx-auto w-full max-w-[1200px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
       <PageHeader
         title="پروفایل کاربر"
-        subtitle="اطلاعات و ترجیحات نمایشی"
+        subtitle="اطلاعات حساب و ترجیحات"
         icon={UserRound}
       />
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Badge variant="info">داده نمایشی</Badge>
         <span className="text-caption text-muted-foreground">
-          این هویت نمونه است و حساب کاربری واقعی وجود ندارد.
+          اطلاعات حساب واقعی است؛ داده‌های مالی هنوز نمایشی هستند.
         </span>
       </div>
       <section className="grid min-w-0 gap-5 lg:grid-cols-2">
         <Card className="min-w-0 p-5">
           <div className="mb-5 flex items-center gap-3">
             <span className="bg-primary/10 text-primary grid size-12 shrink-0 place-items-center rounded-full text-lg font-bold">
-              {profile.fullName.trim().slice(0, 1)}
+              {profile.fullName.slice(0, 1)}
             </span>
             <div className="min-w-0">
               <h2 className="text-section-title font-semibold">اطلاعات شخصی</h2>
@@ -240,11 +295,15 @@ export function ProfilePageClient({ profile }: { profile: Profile }) {
               امنیت
             </h2>
             <p className="text-caption text-muted-foreground mt-2">
-              این بخش با ورود به حساب در فاز ۷ فعال می‌شود.
+              تغییر رمز عبور به Supabase Auth متصل است.
             </p>
           </div>
-          <DisabledFeature icon={KeyRound} title="تغییر رمز عبور" />
-          <DisabledFeature icon={UserRound} title="نشست‌های فعال" />
+          <ChangePasswordForm />
+          <DisabledFeature
+            icon={Monitor}
+            title="نشست‌های فعال"
+            note="مدیریت نشست‌ها در فاز بعدی اضافه می‌شود."
+          />
         </Card>
         <Card className="border-danger/30 min-w-0 space-y-4 p-5">
           <div>
@@ -253,20 +312,14 @@ export function ProfilePageClient({ profile }: { profile: Profile }) {
               ناحیهٔ پرخطر
             </h2>
             <p className="text-caption text-muted-foreground mt-2">
-              این بخش با ورود به حساب در فاز ۷ فعال می‌شود.
+              حذف حساب در این فاز در دسترس نیست.
             </p>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="font-medium">حذف حساب</p>
-              <p className="text-caption text-muted-foreground">
-                حساب نمونه‌ای برای حذف وجود ندارد.
-              </p>
-            </div>
-            <Button type="button" variant="danger" disabled>
-              حذف حساب
-            </Button>
-          </div>
+          <DisabledFeature
+            icon={AlertTriangle}
+            title="حذف حساب"
+            note="سیاست حذف و نگه‌داری داده باید پیش از فعال‌سازی تعریف شود."
+          />
         </Card>
       </section>
     </main>

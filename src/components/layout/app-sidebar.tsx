@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/dara";
 import { APP_VERSION } from "@/config/app";
 import { SidebarNavigation } from "./sidebar-navigation";
+import { signOutAction } from "@/app/actions/auth";
 
 // Provides the shared logo, navigation, and account footer for both sidebars.
 export function AppSidebar({ onNavigate }: { onNavigate?: () => void }) {
@@ -13,15 +14,16 @@ export function AppSidebar({ onNavigate }: { onNavigate?: () => void }) {
       </div>
       <SidebarNavigation onNavigate={onNavigate} />
       <div className="border-border shrink-0 border-t px-3 py-3">
-        {/* TODO(Phase 7): connect this placeholder to the authenticated logout flow. */}
-        <Button
-          type="button"
-          variant="ghost"
-          className="text-muted-foreground w-full justify-start"
-        >
-          <LogOut className="size-4" aria-hidden="true" />
-          خروج از حساب
-        </Button>
+        <form action={signOutAction}>
+          <Button
+            type="submit"
+            variant="ghost"
+            className="text-muted-foreground w-full justify-start"
+          >
+            <LogOut className="size-4" aria-hidden="true" />
+            خروج از حساب
+          </Button>
+        </form>
         <p className="text-caption text-muted-foreground px-3 pt-2">
           نسخه {APP_VERSION}
         </p>

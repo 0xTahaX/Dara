@@ -16,7 +16,10 @@ export default function DesignSystemPage() {
         className="border-warning/30 bg-warning/10 text-warning flex items-center gap-2 rounded-xl border px-4 py-3 text-sm"
       >
         <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
-        <span>Internal page - remove or protect before production</span>
+        <span>
+          Phase 12 reminder: remove or protect this internal page before
+          production
+        </span>
       </div>
       <PageHeader
         title="سیستم طراحی دارا"

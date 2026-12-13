@@ -1,5 +1,5 @@
 import { formatJalaliDate, getJalaliMonthKey } from "@/lib/format/dates";
-import { currentUser } from "@/lib/mock/current-user";
+import { getAuthenticatedContext } from "@/lib/auth/server-user";
 import { accountsRepository } from "@/features/accounts/repository";
 import { getAccountOverview } from "@/features/accounts/selectors";
 import { categoriesRepository } from "@/features/categories/repository";
@@ -13,11 +13,16 @@ import { transactionsRepository } from "@/features/transactions/repository";
 import { DashboardClient } from "@/features/dashboard/dashboard-client";
 
 export default async function DashboardPage() {
-  const [accounts, transactions, categories] = await Promise.all([
-    accountsRepository.list(),
-    transactionsRepository.list(),
-    categoriesRepository.list(),
-  ]);
+  const [{ appUser }, [accounts, transactions, categories]] = await Promise.all(
+    [
+      getAuthenticatedContext(),
+      Promise.all([
+        accountsRepository.list(),
+        transactionsRepository.list(),
+        categoriesRepository.list(),
+      ]),
+    ],
+  );
   const accountOverview = getAccountOverview(accounts, transactions);
   const monthKey = getJalaliMonthKey(new Date());
   const period = { startDate: `${monthKey}-01`, endDate: `${monthKey}-31` };
@@ -28,7 +33,7 @@ export default async function DashboardPage() {
 
   return (
     <DashboardClient
-      userName={currentUser.name}
+      userName={appUser?.name ?? "کاربر"}
       today={formatJalaliDate(new Date(), "long")}
       totalBalance={accountOverview.total}
       monthTotals={getPeriodTotals(transactions, period)}

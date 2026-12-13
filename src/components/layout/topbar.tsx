@@ -13,11 +13,18 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { ThemeToggle } from "@/components/dara";
-import { currentUser } from "@/lib/mock/current-user";
 import { getNavigationHref } from "@/config/navigation";
+import { signOutAction } from "@/app/actions/auth";
+import type { AppUser } from "@/lib/auth/server-user";
 
 // Keeps global, display-only controls in the app header.
-export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
+export function Topbar({
+  onMenuClick,
+  user,
+}: {
+  onMenuClick: () => void;
+  user: AppUser;
+}) {
   const profileHref = getNavigationHref("profile");
 
   return (
@@ -72,18 +79,18 @@ export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
             type="button"
             variant="ghost"
             className="h-10 shrink-0 gap-2 rounded-full px-1.5 sm:px-2"
-            aria-label={`منوی کاربر: ${currentUser.name}`}
+            aria-label={`منوی کاربر: ${user.name}`}
           >
             <span className="bg-primary/10 text-primary grid size-8 place-items-center rounded-full text-sm font-semibold">
-              {currentUser.initials}
+              {user.initials}
             </span>
             <span className="hidden items-center gap-2 text-start sm:flex">
-              <span className="text-sm font-medium">{currentUser.name}</span>
+              <span className="text-sm font-medium">{user.name}</span>
               <Badge
                 variant="neutral"
                 className="border-primary/20 bg-primary/10 text-primary"
               >
-                {currentUser.role}
+                {user.role}
               </Badge>
             </span>
             <UserRound
@@ -94,12 +101,12 @@ export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-48">
           <div className="px-2 py-2 sm:hidden">
-            <p className="text-sm font-medium">{currentUser.name}</p>
+            <p className="text-sm font-medium">{user.name}</p>
             <Badge
               variant="neutral"
               className="border-primary/20 bg-primary/10 text-primary mt-1"
             >
-              {currentUser.role}
+              {user.role}
             </Badge>
           </div>
           <DropdownMenuSeparator className="sm:hidden" />
@@ -109,13 +116,17 @@ export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
               پروفایل
             </Link>
           </DropdownMenuItem>
-          {/* TODO(Phase 7): connect this menu item to sign-out. */}
-          <DropdownMenuItem>
-            <span className="flex items-center gap-2">
-              <LogOut aria-hidden="true" />
-              خروج از حساب
-            </span>
-          </DropdownMenuItem>
+          <form action={signOutAction}>
+            <DropdownMenuItem asChild>
+              <button
+                type="submit"
+                className="flex w-full items-center gap-2 text-start"
+              >
+                <LogOut aria-hidden="true" />
+                خروج از حساب
+              </button>
+            </DropdownMenuItem>
+          </form>
         </DropdownMenuContent>
       </DropdownMenu>
     </header>

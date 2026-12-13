@@ -4,9 +4,16 @@ import { useState, type ReactNode } from "react";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { Topbar } from "@/components/layout/topbar";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import type { AppUser } from "@/lib/auth/server-user";
 
 // Keeps the desktop sidebar fixed while the page content scrolls independently.
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({
+  children,
+  user,
+}: {
+  children: ReactNode;
+  user: AppUser;
+}) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   return (
@@ -26,7 +33,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="min-h-dvh lg:ps-72">
-        <Topbar onMenuClick={() => setIsMobileMenuOpen(true)} />
+        <Topbar onMenuClick={() => setIsMobileMenuOpen(true)} user={user} />
         <main
           id="main-content"
           tabIndex={-1}

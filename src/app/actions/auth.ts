@@ -1,0 +1,277 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { getSafeRedirectPath } from "@/lib/auth/redirect";
+import { mapSupabaseAuthError } from "@/lib/auth/errors";
+import type { AuthActionState } from "@/lib/auth/action-state";
+import {
+  forgotPasswordSchema,
+  loginSchema,
+  profileNameSchema,
+  resetPasswordSchema,
+  signupSchema,
+} from "@/lib/auth/schemas";
+import { getVerifiedAuthUser } from "@/lib/auth/server-user";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+const NOT_CONFIGURED = "احراز هویت هنوز پیکربندی نشده است.";
+
+function invalidState(error: {
+  flatten: () => { fieldErrors: Record<string, string[] | undefined> };
+}): AuthActionState {
+  return {
+    kind: "validation",
+    message: "لطفاً موارد مشخص‌شده را اصلاح کنید.",
+    fieldErrors: Object.fromEntries(
+      Object.entries(error.flatten().fieldErrors).filter(
+        (entry): entry is [string, string[]] => Boolean(entry[1]?.length),
+      ),
+    ),
+  };
+}
+
+async function callbackUrl(path: string): Promise<string | null> {
+  const configuredOrigin = process.env.NEXT_PUBLIC_SITE_URL;
+  if (configuredOrigin) {
+    try {
+      const origin = new URL(configuredOrigin);
+      if (origin.protocol !== "https:" && origin.hostname !== "localhost") {
+        return null;
+      }
+      return new URL(path, origin).toString();
+    } catch {
+      return null;
+    }
+  }
+  if (process.env.NODE_ENV === "development") {
+    return new URL(path, "http://localhost:3000").toString();
+  }
+  return null;
+}
+
+export async function loginAction(
+  _previous: AuthActionState | undefined,
+  formData: FormData,
+): Promise<AuthActionState> {
+  const parsed = loginSchema.safeParse({
+    email: formData.get("email"),
+    password: formData.get("password"),
+  });
+  if (!parsed.success) return invalidState(parsed.error);
+
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { kind: "message", message: NOT_CONFIGURED };
+
+  const { error } = await supabase.auth.signInWithPassword(parsed.data);
+  if (error) {
+    return {
+      kind: "auth-error",
+      message: mapSupabaseAuthError(error, "login"),
+    };
+  }
+
+  const next = getSafeRedirectPath(formData.get("next"));
+  redirect(next);
+}
+
+export async function signupAction(
+  _previous: AuthActionState | undefined,
+  formData: FormData,
+): Promise<AuthActionState> {
+  const parsed = signupSchema.safeParse({
+    fullName: formData.get("fullName"),
+    email: formData.get("email"),
+    password: formData.get("password"),
+    passwordConfirmation: formData.get("passwordConfirmation"),
+  });
+  if (!parsed.success) return invalidState(parsed.error);
+
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { kind: "message", message: NOT_CONFIGURED };
+
+  const emailRedirectTo = await callbackUrl("/auth/callback?next=%2Fdashboard");
+  if (!emailRedirectTo) {
+    return {
+      kind: "message",
+      message:
+        "برای ثبت‌نام، نشانی HTTPS سایت را در NEXT_PUBLIC_SITE_URL تنظیم کنید.",
+    };
+  }
+  const { data, error } = await supabase.auth.signUp({
+    email: parsed.data.email,
+    password: parsed.data.password,
+    options: {
+      data: { full_name: parsed.data.fullName },
+      emailRedirectTo,
+    },
+  });
+  if (error) {
+    return {
+      kind: "auth-error",
+      message: mapSupabaseAuthError(error, "signup"),
+    };
+  }
+
+  if (data.session && data.user) {
+    await supabase
+      .from("profiles")
+      .update({ display_name: parsed.data.fullName })
+      .eq("user_id", data.user.id);
+    redirect("/dashboard");
+  }
+
+  return {
+    kind: "confirmation",
+    message: "ایمیل خود را بررسی کنید و پیوند تأیید را باز کنید.",
+  };
+}
+
+export async function forgotPasswordAction(
+  _previous: AuthActionState | undefined,
+  formData: FormData,
+): Promise<AuthActionState> {
+  const parsed = forgotPasswordSchema.safeParse({
+    email: formData.get("email"),
+  });
+  if (!parsed.success) return invalidState(parsed.error);
+
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { kind: "message", message: NOT_CONFIGURED };
+
+  const callback = await callbackUrl(
+    "/auth/callback?flow=recovery&next=%2Freset-password%3Frecovery%3D1",
+  );
+  if (!callback) {
+    return {
+      kind: "message",
+      message:
+        "برای بازیابی رمز، نشانی HTTPS سایت را در NEXT_PUBLIC_SITE_URL تنظیم کنید.",
+    };
+  }
+  const { error } = await supabase.auth.resetPasswordForEmail(
+    parsed.data.email,
+    {
+      redirectTo: callback,
+    },
+  );
+
+  if (error) {
+    const combined = `${error.code ?? ""} ${error.message}`.toLowerCase();
+    if (/user_not_found|email_not_found|not found/.test(combined)) {
+      return {
+        kind: "success",
+        message:
+          "اگر حسابی با این ایمیل وجود داشته باشد، پیوند بازیابی ارسال می‌شود.",
+      };
+    }
+    return {
+      kind: "auth-error",
+      message: mapSupabaseAuthError(error, "default"),
+    };
+  }
+
+  return {
+    kind: "success",
+    message:
+      "اگر حسابی با این ایمیل وجود داشته باشد، پیوند بازیابی ارسال می‌شود.",
+  };
+}
+
+export async function resetPasswordAction(
+  _previous: AuthActionState | undefined,
+  formData: FormData,
+): Promise<AuthActionState> {
+  if (formData.get("recoveryFlow") !== "true") {
+    return {
+      kind: "auth-error",
+      message: "پیوند بازیابی معتبر نیست؛ درخواست تازه‌ای ثبت کنید.",
+    };
+  }
+
+  const user = await getVerifiedAuthUser();
+  if (!user) {
+    return {
+      kind: "auth-error",
+      message: "نشست بازیابی پیدا نشد؛ پیوند تازه‌ای درخواست کنید.",
+    };
+  }
+  const parsed = resetPasswordSchema.safeParse({
+    password: formData.get("password"),
+    passwordConfirmation: formData.get("passwordConfirmation"),
+    email: user.email ?? "",
+  });
+  if (!parsed.success) return invalidState(parsed.error);
+
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { kind: "message", message: NOT_CONFIGURED };
+  const { error } = await supabase.auth.updateUser({
+    password: parsed.data.password,
+  });
+  if (error) {
+    return {
+      kind: "auth-error",
+      message: mapSupabaseAuthError(error, "reset"),
+    };
+  }
+  await supabase.auth.signOut();
+  redirect("/login?passwordChanged=1");
+}
+
+export async function updateProfileAction(
+  _previous: AuthActionState | undefined,
+  formData: FormData,
+): Promise<AuthActionState> {
+  const parsed = profileNameSchema.safeParse({
+    fullName: formData.get("fullName"),
+  });
+  if (!parsed.success) return invalidState(parsed.error);
+
+  const user = await getVerifiedAuthUser();
+  if (!user) redirect("/login");
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { kind: "message", message: NOT_CONFIGURED };
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({ display_name: parsed.data.fullName })
+    .eq("user_id", user.id);
+  if (error)
+    return {
+      kind: "auth-error",
+      message: "ذخیرهٔ نام انجام نشد. دوباره تلاش کنید.",
+    };
+  return { kind: "success", message: "نام پروفایل ذخیره شد." };
+}
+
+// Re-authentication for sensitive profile changes is a future hardening step.
+export async function changePasswordAction(
+  _previous: AuthActionState | undefined,
+  formData: FormData,
+): Promise<AuthActionState> {
+  const user = await getVerifiedAuthUser();
+  if (!user) redirect("/login");
+  const parsed = resetPasswordSchema.safeParse({
+    password: formData.get("password"),
+    passwordConfirmation: formData.get("passwordConfirmation"),
+    email: user.email ?? "",
+  });
+  if (!parsed.success) return invalidState(parsed.error);
+
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { kind: "message", message: NOT_CONFIGURED };
+  const { error } = await supabase.auth.updateUser({
+    password: parsed.data.password,
+  });
+  if (error)
+    return {
+      kind: "auth-error",
+      message: mapSupabaseAuthError(error, "reset"),
+    };
+  return { kind: "success", message: "رمز عبور تغییر کرد." };
+}
+
+export async function signOutAction() {
+  const supabase = await createSupabaseServerClient();
+  if (supabase) await supabase.auth.signOut();
+  redirect("/login");
+}
