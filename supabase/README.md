@@ -40,3 +40,9 @@ Verified rollback results recorded during Phase 6-B: anon access 12/12; owner is
 ## Change discipline
 
 Only the Supabase connector's project inspection, health, migration listing, DDL migration submission, and read-only query/test tools were used. Before applying a migration, verify the project name and region. Compare local migration files with `list_migrations`, then verify the new database state using read-only catalog/data checks. Never include keys, JWTs, or secrets in logs, test output, repository files, or reports.
+
+## Phase 8-A application contract
+
+The live function signatures and return columns were inspected through the Supabase catalog on 2026-12-07 and matched against migration `20261207000700_ledger_rpcs`. `get_transactions(date,date)` accepts an optional _paired_ date range and returns every matching row; it has no server paging/type/category/account/search arguments. `get_account_balances()` and `get_period_totals(date,date)` return money as text. `void_transaction(uuid,text)` requires a reason; the app supplies a default when the UI omits one. No Phase 8-A migration or policy change was made.
+
+A fresh authenticated fake-user rollback contract run passed 6/6 checks for retry idempotency, derived balances on both sides of a transfer, transfer exclusion from period income/expense totals, row shape, and void exclusion. No rows were retained. The app's 25-row pagination and remaining filters are applied server-side after the existing RPC returns rows; the database response itself is not capped. See [`docs/DATA_ACCESS.md`](../docs/DATA_ACCESS.md) for end-to-end boundaries and limitations.

@@ -1,10 +1,10 @@
 # Dara
 
-Dara is a Persian-first, RTL personal finance web app. The repository contains the Phase 0 setup, Phase 1 design system, Phase 2 app shell, Phase 3 mock-only dashboard, transaction history, and accounts views, plus Phase 4-A mock-only reports, savings goals, and installment plans, Phase 4-B mock-only assets, portfolio, debts, and profile pages, and the pure Phase 5-A bigint money core and ledger logic.
+Dara is a Persian-first, RTL personal finance web app. Accounts, categories, transactions and ledger-derived dashboard widgets use authenticated Supabase access in Phase 8-A; reports, goals, installments, debts, assets, portfolio, notes and notifications remain labeled sample data. The app also includes the Phase 7 Supabase Auth flows and Phase 5 bigint money/ledger core.
 
 ## Stack
 
-Next.js App Router, React, strict TypeScript, Tailwind CSS v4, shadcn/ui, Radix UI, next-themes, Vazirmatn, Zod, React Hook Form, Recharts, Sonner, date-fns-jalali, Supabase Auth via `@supabase/ssr` and `@supabase/supabase-js`, Vitest, fast-check, Playwright, ESLint, and Prettier. Deployment is planned for Vercel. Phase 7 adds email/password authentication and the user's own profile; financial application data remains mock-backed through Phase 8.
+Next.js App Router, React, strict TypeScript, Tailwind CSS v4, shadcn/ui, Radix UI, next-themes, Vazirmatn, Zod, React Hook Form, Recharts, Sonner, date-fns-jalali, Supabase Auth via `@supabase/ssr` and `@supabase/supabase-js`, Vitest, fast-check, Playwright, ESLint, and Prettier. Deployment targets Vercel. Phase 7 adds email/password authentication and the user's own profile; Phase 8-A connects only ledger accounts, categories, transactions and their dashboard summaries.
 
 ## Run locally
 
@@ -29,7 +29,7 @@ Design tokens live in `src/app/globals.css` as Tailwind v4 theme variables and C
 
 ## App shell
 
-The app shell wraps product routes in the `(app)` route group. `/` routes authenticated users to `/dashboard` and signed-out users to `/login`; protected routes validate the Supabase user server-side. The mobile menu, active navigation state, topbar, and shared loading/error states are part of the shell. Dashboard, transactions, and accounts were implemented in Phase 3 against mock repositories; reports, goals, and installments are implemented in Phase 4-A against mock repositories, while remaining product UI is scheduled for later phases.
+The app shell wraps product routes in the `(app)` route group. `/` routes authenticated users to `/dashboard` and signed-out users to `/login`; protected routes validate the Supabase user server-side. The mobile menu, active navigation state, topbar, and shared loading/error states are part of the shell. Accounts, categories and transactions use Phase 8-A server repositories; selected dashboard widgets derive from the ledger. Reports, goals, installments, debts, assets, portfolio, notes and notifications remain sample data.
 
 - `src/app/(app)/layout.tsx` — shared app shell layout and route-group boundary.
 - `src/components/layout` — sidebar, topbar, responsive shell, and shared placeholder page.
@@ -37,11 +37,11 @@ The app shell wraps product routes in the `(app)` route group. `/` routes authen
 - `src/lib/auth` and `src/lib/supabase` — server-validated identity, safe redirect rules, schemas, error mapping, and SSR cookie/session helpers.
 - `src/app/(app)/loading.tsx` and `error.tsx` — shell loading and recovery states; `src/app/not-found.tsx` — Persian 404.
 
-Search and notifications remain UI-only. Logout uses Supabase Auth; create/transfer submissions remain preview-only. Phase 3 calculations and filters operate on invented in-memory sample data, with no real financial data persistence.
+Search and notifications remain UI-only. Logout uses Supabase Auth. Account, transaction and transfer submissions use authenticated Server Actions; transaction rows are immutable and can only be voided. The CI-only auth bypass continues to use labeled in-memory fixtures.
 
 ### Mock data layer
 
-Accounts, categories, and transactions are read through domain repository interfaces backed by in-memory mock implementations. Selectors calculate IRT integer totals, exclude void entries, and treat transfers separately from income and expenses. Replace the mock repositories with the planned Supabase implementation in Phase 8; Phase 3 forms deliberately do not persist.
+Domain repository interfaces preserve mock fixtures for tests and the CI-only auth bypass. In normal authenticated requests, Phase 8-A uses the owner's SSR Supabase client for accounts, categories and transactions; Server Actions call the approved ledger RPCs. Selectors exclude void entries and keep transfers out of income/expense totals. See [`docs/DATA_ACCESS.md`](docs/DATA_ACCESS.md) for filtering, pagination and IRT limitations.
 
 ### Phase 4-B mock data
 
@@ -65,7 +65,11 @@ Phase 5-B completes the bigint goal, installment, debt, asset, and portfolio dom
 
 Dara's Supabase project has the additive core migration set for `profiles`, `accounts`, `categories`, and `transactions`, plus owner-scoped ledger RPCs, forced RLS, and explicit grants. The migrations and rollback SQL tests are versioned in `supabase/`; see [`supabase/README.md`](supabase/README.md) for the recorded migration-version mapping and detailed security/data invariants. Amounts are exact integer minor units in PostgreSQL `numeric` and cross the RPC boundary as decimal `TEXT`; balances are derived from active ledger rows; categories are per-user copies of defaults, and income/expense categories are optional. There are no direct transaction delete rights.
 
-This is database groundwork only; Phase 7 Auth is implemented separately and Phase 8 application integration remains deferred. No credentials are checked into source. Financial screens continue to read mock data. The recorded remote checks found healthy project services and empty core tables after rollback tests. See `PROJECT_STATUS.md` for the precise verification state and unfinished release checks.
+This is the database foundation for Phase 8-A. No credentials are checked into source. See `PROJECT_STATUS.md` for the precise verification state and unfinished release checks.
+
+### Phase 8-A ledger integration
+
+The owner-scoped accounts/categories/transactions repositories use server-validated Supabase Auth and the already-applied ledger RPCs. IRT account creation, income/expense, transfers, voiding and derived account balances are live; transaction filters are URL-synced and paginated at 25 rows in the server-rendered application. The dashboard uses period-total and account-balance RPCs for its ledger cards. Existing non-ledger widgets keep their individual sample labels. No schema/policy changes or dependencies were added. See [`docs/DATA_ACCESS.md`](docs/DATA_ACCESS.md) for verified contracts, current filter/query constraints, and the owner browser checklist.
 
 ## Structure
 
