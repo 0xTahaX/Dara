@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
@@ -116,6 +117,7 @@ export function AccountsPageClient({
     banks: Money[];
   };
 }) {
+  const router = useRouter();
   const [addOpen, setAddOpen] = useState(false);
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const transferForm = useForm<TransferInput, unknown, TransferValues>({
@@ -181,18 +183,23 @@ export function AccountsPageClient({
       setAddOpen(false);
       return;
     }
-    const result = await createAccountAction({
-      name: values.name,
-      type: values.type,
-      openingBalanceMinor: String(toIntegerBigInt(values.openingBalance)),
-    });
-    if (!result.ok) {
-      toast.error(result.message);
-      return;
+    try {
+      const result = await createAccountAction({
+        name: values.name,
+        type: values.type,
+        openingBalanceMinor: String(toIntegerBigInt(values.openingBalance)),
+      });
+      if (!result.ok) {
+        toast.error(result.message);
+        return;
+      }
+      toast.success("حساب ثبت شد.");
+      addForm.reset();
+      setAddOpen(false);
+      router.refresh();
+    } catch {
+      toast.error("ثبت حساب انجام نشد. اتصال را بررسی و دوباره تلاش کنید.");
     }
-    toast.success("حساب ثبت شد.");
-    addForm.reset();
-    setAddOpen(false);
   });
 
   return (
@@ -497,7 +504,10 @@ export function AccountsPageClient({
                 </p>
               )}
             </div>
-            <Button type="submit" disabled={transferForm.formState.isSubmitting}>
+            <Button
+              type="submit"
+              disabled={transferForm.formState.isSubmitting}
+            >
               <ArrowLeftRight className="me-2 size-4" />
               ثبت انتقال
             </Button>
