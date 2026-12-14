@@ -526,7 +526,7 @@ describe("real form picker entry points", () => {
       />,
     );
     const paymentDate = screen.getByRole("button", {
-      name: "تاریخ نمایشی پرداخت",
+      name: "تاریخ پرداخت",
     });
     await user.click(paymentDate);
     expect(await screen.findByRole("grid")).toBeInTheDocument();

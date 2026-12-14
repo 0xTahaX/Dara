@@ -38,6 +38,7 @@ function toDomainPlan(
     if (
       payment.planId === plan.id &&
       payment.kind === "installment" &&
+      payment.status !== "void" &&
       payment.installmentId &&
       !unique.has(payment.id)
     )
@@ -47,7 +48,10 @@ function toDomainPlan(
     title: plan.title,
     store: plan.store,
     total: toDomainMoney(plan.totalAmount),
-    prepayment: toDomainMoney(plan.prepayment),
+    prepayment:
+      plan.prepaymentActive === false
+        ? { amount: 0n, currency: plan.prepayment.currency }
+        : toDomainMoney(plan.prepayment),
     prepaymentTransactionId: plan.prepaymentTransactionId,
     firstDueDate: schedule[0]?.dueDate ?? plan.startDate.slice(0, 10),
     intervalMonths: 1,
@@ -81,6 +85,7 @@ function planForInstallment(
     if (
       payment.installmentId === installment.id &&
       payment.kind === "installment" &&
+      payment.status !== "void" &&
       !unique.has(payment.id)
     )
       unique.set(payment.id, payment);

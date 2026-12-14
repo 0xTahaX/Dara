@@ -1,10 +1,10 @@
 # Dara
 
-Dara is a Persian-first, RTL personal finance web app. Accounts, categories, transactions, dashboard ledger widgets, and the `/reports` financial summaries use authenticated Supabase access. The goals card on `/reports` remains explicitly marked as sample data. Goals, installments, debts, assets, portfolio, notes, and notifications remain mock-backed in the application. Phase 9-A adds a database-only installment schema and RPC boundary; the `/installments` UI and repositories are not integrated and remain preview-only. The app also includes Supabase Auth and the bigint money/ledger core.
+Dara is a Persian-first, RTL personal finance web app. Accounts, categories, transactions, dashboard ledger widgets, `/reports`, and `/installments` use authenticated Supabase access through the signed-in SSR session. The goals card on `/reports` remains explicitly marked as sample data. Goals, debts, assets, portfolio, notes, and notifications remain mock-backed. The app also includes Supabase Auth and the bigint money/ledger core.
 
 ## Stack
 
-Next.js App Router, React, strict TypeScript, Tailwind CSS v4, shadcn/ui, Radix UI, next-themes, Vazirmatn, Zod, React Hook Form, Recharts, Sonner, date-fns-jalali, Supabase Auth via `@supabase/ssr` and `@supabase/supabase-js`, Vitest, fast-check, Playwright, ESLint, and Prettier. Deployment targets Vercel. Phase 7 adds email/password authentication and the user's own profile; Phase 8-A connects only ledger accounts, categories, transactions and their dashboard summaries.
+Next.js App Router, React, strict TypeScript, Tailwind CSS v4, shadcn/ui, Radix UI, next-themes, Vazirmatn, Zod, React Hook Form, Recharts, Sonner, date-fns-jalali, Supabase Auth via `@supabase/ssr` and `@supabase/supabase-js`, Vitest, fast-check, Playwright, ESLint, and Prettier. Deployment targets Vercel. Phase 7 adds email/password authentication and the user's own profile; Phase 8 connects ledger accounts, categories, transactions, reports, and dashboard summaries; Phase 9-B connects installment plans and payments to that ledger.
 
 ## Run locally
 
@@ -29,7 +29,7 @@ Design tokens live in `src/app/globals.css` as Tailwind v4 theme variables and C
 
 ## App shell
 
-The app shell wraps product routes in the `(app)` route group. `/` routes authenticated users to `/dashboard` and signed-out users to `/login`; protected routes validate the Supabase user server-side. The mobile menu, active navigation state, topbar, and shared loading/error states are part of the shell. Accounts, categories and transactions use Phase 8-A server repositories; selected dashboard widgets derive from the ledger. Reports, goals, installments, debts, assets, portfolio, notes and notifications remain sample data.
+The app shell wraps product routes in the `(app)` route group. `/` routes authenticated users to `/dashboard` and signed-out users to `/login`; protected routes validate the Supabase user server-side. The mobile menu, active navigation state, topbar, and shared loading/error states are part of the shell. Accounts, categories, transactions, reports, and installments use authenticated server repositories; dashboard ledger widgets derive from the same data. Goals, debts, assets, portfolio, notes, and notifications remain sample data.
 
 - `src/app/(app)/layout.tsx` — shared app shell layout and route-group boundary.
 - `src/components/layout` — sidebar, topbar, responsive shell, and shared placeholder page.
@@ -37,11 +37,11 @@ The app shell wraps product routes in the `(app)` route group. `/` routes authen
 - `src/lib/auth` and `src/lib/supabase` — server-validated identity, safe redirect rules, schemas, error mapping, and SSR cookie/session helpers.
 - `src/app/(app)/loading.tsx` and `error.tsx` — shell loading and recovery states; `src/app/not-found.tsx` — Persian 404.
 
-Search and notifications remain UI-only. Logout uses Supabase Auth. Account, transaction and transfer submissions use authenticated Server Actions; transaction rows are immutable and can only be voided. `/reports` loads IRT period aggregates, balances and transactions through owner-scoped server repositories; the goals card remains marked `نمونه`. The CI-only auth bypass continues to use deterministic in-memory fixtures.
+Search and notifications remain UI-only. Logout uses Supabase Auth. Account, transaction, transfer, and installment submissions use authenticated Server Actions; transaction rows are immutable and financial events use paired void RPCs where required. `/reports` and `/installments` load owner-scoped IRT ledger data; the goals card remains marked `نمونه`. The CI-only auth bypass continues to use deterministic in-memory fixtures and does not verify real sign-in.
 
 ### Mock data layer
 
-Domain repository interfaces preserve mock fixtures for tests and the CI-only auth bypass. In normal authenticated requests, Phase 8-A uses the owner's SSR Supabase client for accounts, categories and transactions; Server Actions call the approved ledger RPCs. Selectors exclude void entries and keep transfers out of income/expense totals. See [`docs/DATA_ACCESS.md`](docs/DATA_ACCESS.md) for filtering, pagination and IRT limitations.
+Domain repository interfaces preserve mock fixtures for tests and the CI-only auth bypass. In normal authenticated requests, phases 8 and 9-B use the owner's SSR Supabase client for accounts, categories, transactions, reports, and installments; Server Actions call the approved ledger/installment RPCs. Selectors exclude void entries and keep transfers out of income/expense totals. See [`docs/DATA_ACCESS.md`](docs/DATA_ACCESS.md) for contracts, scale limits, and the owner checklist.
 
 ### Phase 4-B mock data
 
@@ -51,7 +51,7 @@ Debt and receivable semantics are provisional pending product-owner approval: on
 
 ### Phase 4-A mock data
 
-`/reports`, `/goals`, and `/installments` read through feature repository interfaces backed only by deterministic in-memory sample data. Domain selectors calculate report periods, goal progress and contribution summaries, installment schedules, and partial/full payment validation. Forms are preview-only: they validate and show a Persian notice such as «نمایشی: ذخیره نشد» but never mutate the sample records, account balances, or transaction ledger. Sample insight copy is explicitly illustrative and is not financial advice. This phase introduces no database connection, authentication, server mutation, or persistence; empty, loading, and shared route error states are presentation states over the mock repositories.
+Historically, `/reports`, `/goals`, and `/installments` began on deterministic sample repositories. Reports were connected in Phase 8-B and installments in Phase 9-B; only goals remain mock-backed in this group. Pure selectors continue to calculate goal progress and financial summaries. The live installment forms now use the approved authenticated RPCs; preview data remains confined to the CI bypass.
 
 Transactions include deterministic sample coverage for the twelve recent Jalali months; account totals reconcile against the existing mock ledger. Monetary values remain integer IRT amounts; percentages stay precise in selectors and are rounded only for display, and money display helpers preserve complete values with bidi-safe formatting.
 
@@ -75,9 +75,9 @@ The owner-scoped accounts/categories/transactions repositories use server-valida
 
 The `/reports` route reads period totals, balances, and transaction rows through authenticated server repositories. Jalali month-to-date ranges are URL-shareable (`?period=1m|3m|6m|12m`); trend and category analysis use the bigint ledger functions, with a 5,000-row analysis cap and an explicit cap notice. Period totals remain complete database aggregates. The page is IRT-only and flags other currencies; the goals card is the sole remaining sample card on this route. See [`docs/DATA_ACCESS.md`](docs/DATA_ACCESS.md) for exact range semantics, contract-test evidence, scale limits, and the owner checklist. This phase adds no schema, migration, policy, or package changes.
 
-### Phase 9-A installment database (application remains mock-only)
+### Phase 9-B installment integration
 
-Dara's database now contains normalized installment plans, due rows, linked payments, forced owner-only RLS, restricted grants, and authenticated RPCs for create/pay/void/cancel/edit/read. Real prepayments and payments pair one expense transaction with one payment atomically; balances and statuses follow the reviewed ledger contract. The `/installments` route, quick-pay forms, repositories, and browser flows were **not** connected: every application surface remains preview-only. SQL tests run with synthetic Auth users inside transactions ending in `ROLLBACK`; see [`supabase/README.md`](supabase/README.md) for remote migration versions, per-file results and the future Phase 9-B RPC contract. No application code or UI changed in Phase 9-A.
+`/installments` now reads plans, schedules, payments, and IRT account metadata for the signed-in SSR user using `get_installment_plans` and `get_installments_due`. Create, payment, paired void, cancellation, details edit, and schedule edit call the Phase 9-A RPCs through validated Server Actions; real payments update the existing ledger, account balances, transactions, reports, and dashboard. `getTodayIso()` derives date-only values using `Asia/Tehran`. The CI auth bypass is mock-only and read-only for this feature. No schema, migration, policy, grant, or dependency was changed. The sandbox did not sign in through a real browser; see [`docs/DATA_ACCESS.md`](docs/DATA_ACCESS.md) for tested RPC contracts, limitations, and the Persian owner checklist.
 
 ## Structure
 

@@ -1,6 +1,6 @@
-# Dara Supabase database — Phases 6-B and 9-A
+# Dara Supabase database — Phases 6-B, 9-A, and 9-B
 
-The Supabase schema now includes the core ledger and an installment-purchase ledger. The live project is Dara (`ubukhwyfqomoniicmrht`, `eu-central-1`). Phase 9-A is database-only: `/installments` and its form/repository remain mock-backed; no application code or persistence wiring was changed.
+The Supabase schema includes the core ledger and the installment-purchase ledger. The live project is Dara (`ubukhwyfqomoniicmrht`, `eu-central-1`). Phase 9-A added the database boundary; Phase 9-B connects `/installments` through the approved authenticated RPCs without schema or policy changes.
 
 ## Remote migration ledger
 
@@ -68,17 +68,20 @@ The final read-only inventory observed `installment_plans=0`, `installments=0`, 
 
 Core amounts are exact integer minor units in `numeric` and are exposed as decimal `TEXT`. Balances derive from active transactions. Transfers are not income/expenses; void entries remain in history but do not affect balances/totals. Core categories are user-owned copies of nine defaults, with income/expense category optional. See [`docs/MONEY.md`](../docs/MONEY.md) and [`docs/DATABASE_DESIGN.md`](../docs/DATABASE_DESIGN.md).
 
-## Phase 9-B RPC contract for future app integration
+## Phase 9-B application integration and fresh contract probes
 
-No repository, server action, page, or UI calls these functions yet. Any future integration must use only the reviewed authenticated RPC boundary:
+The app now calls the existing RPC boundary through `src/features/installments/supabase-repository.ts` and signed-in SSR session validation. The repository validates every RPC result with Zod and keeps money as minor-unit text until checked mapping to the existing IRT presentation types. Server Actions derive identity from `auth.getUser()`, accept no user ID, rebuild create/schedule-edit JSON from bigint domain values, map known SQL errors to Persian copy, and invalidate installments plus the affected ledger routes. The CI-only auth bypass gets the read-only mock repository; there is no privileged app client or direct table write.
 
-- `create_installment_plan(text,text,text,text,text,integer,integer,date,uuid,jsonb,text,date)` — plan details, total/prepayment minor-unit text, count/interval, first due date, optional prepayment account, validated schedule JSON, idempotency key, and optional paid-on date; returns plan UUID, optional prepayment payment/transaction UUIDs, and installment UUID array.
-- `pay_installment(uuid,text,uuid,date,text)` — installment UUID, amount text, account UUID, paid date, idempotency key; returns payment and transaction UUIDs.
-- `void_installment_payment(uuid,text)` — payment UUID and reason; returns paired IDs after atomic linked void.
-- `cancel_installment_plan(uuid,text)` — plan UUID and reason; retains history.
-- `update_installment_plan_details(uuid,text,text,text)` — plan UUID, title, store, note.
-- `update_installment_plan_schedule(uuid,text,integer,integer,date,jsonb)` — plan UUID, total text, count, interval, first date, schedule; active payments lock it.
-- `get_installment_plans(date)` — optional `p_today`; returns derived status, totals as text, and schedule/payment JSON.
-- `get_installments_due(date,date,date)` — date window and optional `p_today`; returns unsettled due rows, derived status, and text money values.
+Fresh live catalog inspection on Dara returned these exact signatures/results:
 
-The connector catalog confirms these signatures, but client repositories, validation/error mapping, user/browser testing, and Phase 9-B integration remain future work. Do not send numeric money through JavaScript numbers.
+- `create_installment_plan(text,text,text,text,text,integer,integer,date,uuid,jsonb,text,date)` returns `TABLE(plan_id uuid, prepayment_payment_id uuid, prepayment_transaction_id uuid, installment_ids uuid[])`.
+- `pay_installment(uuid,text,uuid,date,text)` and `void_installment_payment(uuid,text)` return `TABLE(payment_id uuid, transaction_id uuid)`.
+- `cancel_installment_plan(uuid,text)`, `update_installment_plan_details(uuid,text,text,text)`, and `update_installment_plan_schedule(uuid,text,integer,integer,date,jsonb)` return `uuid`.
+- `get_installment_plans(date)` returns plan-level status `completed|overdue|in_progress|pending|cancelled`, amount columns as `text`, nested installment JSON status `paid|overdue|partial|upcoming`, and nested payment `active|void` history.
+- `get_installments_due(date,date,date)` returns unsettled items with status `overdue|partial|upcoming`; the due-on-today boundary is not overdue because the SQL compares `due_date < p_today`.
+
+Live rollback-only behavior probes used synthetic Auth user/account UUIDs and the supported `request.jwt.claims` claims. A create/prepayment + partial installment payment + paired void read returned the expected linked IDs, text amounts, in-progress/partial state, then retained void history and restored zero-active-paid on the installment. A second rollback probe created plans, updated descriptive and schedule fields, made two full payments, cancelled a separate unpaid plan, and read both status results. For the fake account, two 4000 expenses from a 1000000 opening balance yielded balance 992000, two active expense transaction rows, and period totals income 0 / expense 8000 / net -8000. This validates the ledger consistency of the database RPCs for the synthetic owner, not a real browser session.
+
+The first test attempt omitted the fake `auth.users` record and was rejected by the expected FK; the whole transaction rolled back. Subsequent probes inserted fake Auth/account rows inside each `BEGIN` transaction, set the fake authenticated claims, executed calls, and ended in `ROLLBACK`. No schema, migration, policy, grants, or persistent fixture was altered. Final read-only fixture inventory is recorded in `PROJECT_STATUS.md`.
+
+The checked-in code has unit tests for response schemas/mapping, decimal TEXT preservation, known error messages, resolver mode, action schedule validation, and Tehran date boundaries. CI E2E runs with the test-only bypass and mocked data; neither the live RPC probes nor CI E2E prove real account login in a browser. Run the owner checklist in [`docs/DATA_ACCESS.md`](../docs/DATA_ACCESS.md) after deployment.
