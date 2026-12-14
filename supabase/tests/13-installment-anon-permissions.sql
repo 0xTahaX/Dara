@@ -1,0 +1,33 @@
+BEGIN;
+SET LOCAL ROLE anon;
+DO $$
+DECLARE v_checks integer:=0;
+BEGIN
+  BEGIN EXECUTE 'SELECT id FROM public.installment_plans'; RAISE EXCEPTION 'anonymous plans read succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN EXECUTE 'SELECT id FROM public.installments'; RAISE EXCEPTION 'anonymous installments read succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN EXECUTE 'SELECT id FROM public.installment_payments'; RAISE EXCEPTION 'anonymous payments read succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN PERFORM public.create_installment_plan(NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL); RAISE EXCEPTION 'anonymous create plan succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN PERFORM public.pay_installment(NULL,NULL,NULL,NULL,NULL); RAISE EXCEPTION 'anonymous pay succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN PERFORM public.void_installment_payment(NULL,NULL); RAISE EXCEPTION 'anonymous void payment succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN PERFORM public.cancel_installment_plan(NULL,NULL); RAISE EXCEPTION 'anonymous cancel succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN PERFORM public.update_installment_plan_details(NULL,NULL,NULL,NULL); RAISE EXCEPTION 'anonymous details edit succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN PERFORM public.update_installment_plan_schedule(NULL,NULL,NULL,NULL,NULL,NULL); RAISE EXCEPTION 'anonymous schedule edit succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN PERFORM * FROM public.get_installment_plans(CURRENT_DATE); RAISE EXCEPTION 'anonymous plan RPC succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN PERFORM * FROM public.get_installments_due(CURRENT_DATE,CURRENT_DATE,CURRENT_DATE); RAISE EXCEPTION 'anonymous due RPC succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  IF v_checks<>11 THEN RAISE EXCEPTION 'expected 11 anonymous denials; got %',v_checks; END IF;
+END;
+$$;
+RESET ROLE;
+SELECT 11 AS checks,11 AS passed,0 AS failed;
+ROLLBACK;

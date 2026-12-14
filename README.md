@@ -1,6 +1,6 @@
 # Dara
 
-Dara is a Persian-first, RTL personal finance web app. Accounts, categories, transactions, dashboard ledger widgets, and the `/reports` financial summaries use authenticated Supabase access. The goals card on `/reports` remains explicitly marked as sample data; goals, installments, debts, assets, portfolio, notes and notifications are not yet connected to database tables. The app also includes Supabase Auth and the bigint money/ledger core.
+Dara is a Persian-first, RTL personal finance web app. Accounts, categories, transactions, dashboard ledger widgets, and the `/reports` financial summaries use authenticated Supabase access. The goals card on `/reports` remains explicitly marked as sample data. Goals, installments, debts, assets, portfolio, notes, and notifications remain mock-backed in the application. Phase 9-A adds a database-only installment schema and RPC boundary; the `/installments` UI and repositories are not integrated and remain preview-only. The app also includes Supabase Auth and the bigint money/ledger core.
 
 ## Stack
 
@@ -75,6 +75,10 @@ The owner-scoped accounts/categories/transactions repositories use server-valida
 
 The `/reports` route reads period totals, balances, and transaction rows through authenticated server repositories. Jalali month-to-date ranges are URL-shareable (`?period=1m|3m|6m|12m`); trend and category analysis use the bigint ledger functions, with a 5,000-row analysis cap and an explicit cap notice. Period totals remain complete database aggregates. The page is IRT-only and flags other currencies; the goals card is the sole remaining sample card on this route. See [`docs/DATA_ACCESS.md`](docs/DATA_ACCESS.md) for exact range semantics, contract-test evidence, scale limits, and the owner checklist. This phase adds no schema, migration, policy, or package changes.
 
+### Phase 9-A installment database (application remains mock-only)
+
+Dara's database now contains normalized installment plans, due rows, linked payments, forced owner-only RLS, restricted grants, and authenticated RPCs for create/pay/void/cancel/edit/read. Real prepayments and payments pair one expense transaction with one payment atomically; balances and statuses follow the reviewed ledger contract. The `/installments` route, quick-pay forms, repositories, and browser flows were **not** connected: every application surface remains preview-only. SQL tests run with synthetic Auth users inside transactions ending in `ROLLBACK`; see [`supabase/README.md`](supabase/README.md) for remote migration versions, per-file results and the future Phase 9-B RPC contract. No application code or UI changed in Phase 9-A.
+
 ## Structure
 
 - `src/app` — App Router layouts, styles, and routes.
@@ -85,7 +89,7 @@ The `/reports` route reads period totals, balances, and transaction rows through
 - `src/lib/format` — Persian number, Toman, and Jalali date display helpers.
 - `src/lib/money` and `src/lib/ledger` — pure bigint financial primitives and ledger/domain logic.
 - `tests/unit` and `tests/e2e` — Vitest/fast-check and Playwright tests.
-- `supabase/migrations` and `supabase/tests` — applied Phase 6-B core schema and rollback-only SQL tests; `supabase/README.md` maps them to the remote migration ledger.
+- `supabase/migrations` and `supabase/tests` — applied Phase 6-B core plus Phase 9-A installment schema/RPCs and rollback-only SQL tests; `supabase/README.md` maps exact repository filenames to remote migration versions.
 - `docs/PRODUCT.md` — source product specification; `PROJECT_STATUS.md` tracks implementation status.
 - `design/references` — supplied brand board and UI reference screenshots.
 

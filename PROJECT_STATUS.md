@@ -4,74 +4,77 @@ Statuses: Not started / Partial / Implemented & tested / Implemented but not ful
 
 Current browser status: calendar modal/touch coverage is verified in GitHub Actions run [49106837446](https://github.com/0xTahaX/Dara-/actions/runs/49106837446) (both `verify` and `e2e` passed; 10/10 Playwright tests passed). Older notes below describe earlier checkpoints and are superseded for this picker scope by the current result.
 
-| Feature                                                                                    | Status                                                    |
-| ------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
-| Project setup (Phase 0 tooling and placeholder)                                            | Implemented & tested                                      |
-| Vercel deployment                                                                          | Not started                                               |
-| Phase 1: design tokens, dark/light themes, typography, RTL                                 | Implemented & tested                                      |
-| Phase 1: theme provider and reusable theme toggle                                          | Implemented & tested                                      |
-| Phase 1: shadcn-style UI primitives                                                        | Implemented & tested                                      |
-| Phase 1: reusable Dara presentation components                                             | Implemented & tested                                      |
-| Phase 1: Persian number, Toman, and Jalali date display helpers                            | Implemented & tested                                      |
-| Phase 1: internal design-system showcase in both themes                                    | Implemented & tested                                      |
-| UI controls: Jalali single/range pickers and integer Toman input                           | Implemented & tested                                      |
-| Modal date-picker interaction, responsive breakpoints, Persian digits                      | Implemented & browser-verified                            |
-| Playwright calendar screenshots and independent CI e2e job                                 | Verified in CI (10/10)                                    |
-| Phase 12 reminder: remove or protect `/design-system` before production                    | Known issue                                               |
-| Phase 2: app route group, shell layout, and 11 product routes                              | Implemented & tested                                      |
-| Phase 2: single-source RTL navigation and active route state                               | Implemented & tested                                      |
-| Phase 2: responsive mobile navigation drawer and topbar                                    | Implemented but not fully tested                          |
-| Phase 2: loading, error, and not-found page states                                         | Implemented & tested                                      |
-| Phase 2: authenticated identity and real logout controls (Phase 7)                         | Implemented; live Supabase test pending                   |
-| Phase 2: search and notifications                                                          | UI-only placeholders                                      |
-| Phase 3: mock repository layer for accounts, categories, and transactions                  | Implemented & tested                                      |
-| Phase 3: integer IRT balance, period, category, and monthly trend selectors                | Implemented & tested                                      |
-| Phase 3: dashboard, transactions, and accounts mock-data pages                             | Implemented but not fully tested                          |
-| Phase 3: transaction creation, account creation, and transfers                             | UI-only; no persistence                                   |
-| Budget status and budgeting (awaiting product definition)                                  | Not started                                               |
-| Phase 4-A: deterministic mock transactions spanning 12 recent Jalali months                | Implemented & tested                                      |
-| Phase 4-A: reports, selectable periods, trends, expense categories, and best month         | Implemented & tested                                      |
-| Phase 4-A: goal repositories, progress, contributions, timeline, and selectors             | Implemented & tested                                      |
-| Phase 4-A: mock-only goals UI, form validation, detail, and illustrative insights          | Implemented & tested                                      |
-| Phase 4-A: installment repositories, schedules, and payment selectors/validation           | Implemented & tested                                      |
-| Phase 4-A: mock-only installment UI, partial/full quick-pay validation, and history        | Implemented & tested                                      |
-| Phase 4-A: all submissions are preview-only; no DB, auth, mutation, or persistence         | Implemented                                               |
-| Installment plan cancellation and archiving                                                | Deferred                                                  |
-| Phase 4-B: assets dashboard, ledger-reconciled cash, shares, history, growth, UI-only form | Implemented & tested                                      |
-| Phase 4-B: portfolio trades, P&L, return, fees, distribution, recent trades                | Implemented & tested                                      |
-| Phase 4-B: debt/receivable balances, dates, payments, preview-only forms                   | Implemented & tested                                      |
-| Phase 4-B: profile details, theme preference, read-only fields, disabled security UI       | Implemented & tested                                      |
-| Net worth and asset value history                                                          | Partial (mock-only asset value history)                   |
-| Trading journal: trades, strategy, and mental state                                        | Partial (mock trades; no strategy or mental-state fields) |
-| Trading tools: risk/return, stop loss, targets, performance analysis, statistics           | Partial (basic mock portfolio statistics only)            |
-| Notes: create, organize, search, pin, and link to supported records                        | Not started                                               |
-| Shared expenses                                                                            | Not started                                               |
-| Achievements and progress system                                                           | Not started                                               |
-| Notifications and reminders                                                                | Not started                                               |
-| Economic news and Fear & Greed index                                                       | Not started                                               |
-| Telegram integration                                                                       | Not started                                               |
-| Read-only blockchain integrations                                                          | Not started                                               |
-| AI financial assistant                                                                     | Not started                                               |
-| Phase 5-A: bigint money primitives, currencies, exact decimal parsing and serialization    | Implemented & tested                                      |
-| Phase 5-A: allocation, exact basis-point percentages and explicit exchange rates           | Implemented & tested                                      |
-| Phase 5-A: pure ledger balances, validation, transfer, void/amend and period selectors     | Implemented & tested                                      |
-| Phase 5-A: account/transaction/dashboard/report selector migration with golden coverage    | Implemented & tested                                      |
-| Phase 5-B: bigint domains/selectors for goals, installments, debts, assets, portfolio      | Implemented & tested (CI run 49129878617)                 |
-| Phase 5-B: ledger-backed reports/dashboard calculations and exact basis-point display      | Implemented & tested (CI run 49129878617)                 |
-| Money calculation core and financial rule coverage                                         | Implemented & tested for Phase 5-A and Phase 5-B          |
-| Phase 6-A: database design proposal (documentation only)                                   | Superseded by applied Phase 6-B core; history retained    |
-| Phase 6-B: core tables, additive migrations, RLS, grants, and ledger RPCs                  | Implemented & database-verified; app not integrated       |
-| Phase 6-B: rollback SQL coverage and final full rerun                                      | Individual groups verified; complete suite rerun pending  |
-| Repository/service data access layer                                                       | Partial (mock repositories only)                          |
-| Supabase PostgreSQL schema and incremental migrations                                      | Applied to Dara; 10 recorded migrations mapped            |
-| Row Level Security and ownership enforcement                                               | Implemented & database-verified for four core tables      |
-| Phase 7: Supabase Auth email/password, SSR sessions, callback and protected routes         | Implemented; real Supabase verification pending           |
-| Phase 7: auth forms, validation/error mapping, profile and logout                          | Implemented; unit/browser verification pending            |
-| Phase 7: CI-only E2E auth bypass and separate no-bypass browser configuration              | Implemented; CI result pending                            |
-| Phase 8-A: authenticated accounts, categories, and transactions                            | Implemented & tested; owner browser login pending         |
-| Phase 8-B: authenticated IRT reports, period filters, and ledger selectors                 | Implemented & tested; CI/browser and owner login pending  |
-| Market data providers, freshness, and error handling                                       | Not started                                               |
-| Security, accessibility, and full final E2E hardening                                      | Not started                                               |
+| Feature                                                                                    | Status                                                       |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| Project setup (Phase 0 tooling and placeholder)                                            | Implemented & tested                                         |
+| Vercel deployment                                                                          | Not started                                                  |
+| Phase 1: design tokens, dark/light themes, typography, RTL                                 | Implemented & tested                                         |
+| Phase 1: theme provider and reusable theme toggle                                          | Implemented & tested                                         |
+| Phase 1: shadcn-style UI primitives                                                        | Implemented & tested                                         |
+| Phase 1: reusable Dara presentation components                                             | Implemented & tested                                         |
+| Phase 1: Persian number, Toman, and Jalali date display helpers                            | Implemented & tested                                         |
+| Phase 1: internal design-system showcase in both themes                                    | Implemented & tested                                         |
+| UI controls: Jalali single/range pickers and integer Toman input                           | Implemented & tested                                         |
+| Modal date-picker interaction, responsive breakpoints, Persian digits                      | Implemented & browser-verified                               |
+| Playwright calendar screenshots and independent CI e2e job                                 | Verified in CI (10/10)                                       |
+| Phase 12 reminder: remove or protect `/design-system` before production                    | Known issue                                                  |
+| Phase 2: app route group, shell layout, and 11 product routes                              | Implemented & tested                                         |
+| Phase 2: single-source RTL navigation and active route state                               | Implemented & tested                                         |
+| Phase 2: responsive mobile navigation drawer and topbar                                    | Implemented but not fully tested                             |
+| Phase 2: loading, error, and not-found page states                                         | Implemented & tested                                         |
+| Phase 2: authenticated identity and real logout controls (Phase 7)                         | Implemented; live Supabase test pending                      |
+| Phase 2: search and notifications                                                          | UI-only placeholders                                         |
+| Phase 3: mock repository layer for accounts, categories, and transactions                  | Implemented & tested                                         |
+| Phase 3: integer IRT balance, period, category, and monthly trend selectors                | Implemented & tested                                         |
+| Phase 3: dashboard, transactions, and accounts mock-data pages                             | Implemented but not fully tested                             |
+| Phase 3: transaction creation, account creation, and transfers                             | UI-only; no persistence                                      |
+| Budget status and budgeting (awaiting product definition)                                  | Not started                                                  |
+| Phase 4-A: deterministic mock transactions spanning 12 recent Jalali months                | Implemented & tested                                         |
+| Phase 4-A: reports, selectable periods, trends, expense categories, and best month         | Implemented & tested                                         |
+| Phase 4-A: goal repositories, progress, contributions, timeline, and selectors             | Implemented & tested                                         |
+| Phase 4-A: mock-only goals UI, form validation, detail, and illustrative insights          | Implemented & tested                                         |
+| Phase 4-A: installment repositories, schedules, and payment selectors/validation           | Implemented & tested                                         |
+| Phase 4-A: mock-only installment UI, partial/full quick-pay validation, and history        | Implemented & tested                                         |
+| Phase 4-A: all submissions are preview-only; no DB, auth, mutation, or persistence         | Implemented                                                  |
+| Installment plan cancellation and archiving (application UI)                               | Deferred; database cancellation RPC is Phase 9-A             |
+| Phase 4-B: assets dashboard, ledger-reconciled cash, shares, history, growth, UI-only form | Implemented & tested                                         |
+| Phase 4-B: portfolio trades, P&L, return, fees, distribution, recent trades                | Implemented & tested                                         |
+| Phase 4-B: debt/receivable balances, dates, payments, preview-only forms                   | Implemented & tested                                         |
+| Phase 4-B: profile details, theme preference, read-only fields, disabled security UI       | Implemented & tested                                         |
+| Net worth and asset value history                                                          | Partial (mock-only asset value history)                      |
+| Trading journal: trades, strategy, and mental state                                        | Partial (mock trades; no strategy or mental-state fields)    |
+| Trading tools: risk/return, stop loss, targets, performance analysis, statistics           | Partial (basic mock portfolio statistics only)               |
+| Notes: create, organize, search, pin, and link to supported records                        | Not started                                                  |
+| Shared expenses                                                                            | Not started                                                  |
+| Achievements and progress system                                                           | Not started                                                  |
+| Notifications and reminders                                                                | Not started                                                  |
+| Economic news and Fear & Greed index                                                       | Not started                                                  |
+| Telegram integration                                                                       | Not started                                                  |
+| Read-only blockchain integrations                                                          | Not started                                                  |
+| AI financial assistant                                                                     | Not started                                                  |
+| Phase 5-A: bigint money primitives, currencies, exact decimal parsing and serialization    | Implemented & tested                                         |
+| Phase 5-A: allocation, exact basis-point percentages and explicit exchange rates           | Implemented & tested                                         |
+| Phase 5-A: pure ledger balances, validation, transfer, void/amend and period selectors     | Implemented & tested                                         |
+| Phase 5-A: account/transaction/dashboard/report selector migration with golden coverage    | Implemented & tested                                         |
+| Phase 5-B: bigint domains/selectors for goals, installments, debts, assets, portfolio      | Implemented & tested (CI run 49129878617)                    |
+| Phase 5-B: ledger-backed reports/dashboard calculations and exact basis-point display      | Implemented & tested (CI run 49129878617)                    |
+| Money calculation core and financial rule coverage                                         | Implemented & tested for Phase 5-A and Phase 5-B             |
+| Phase 6-A: database design proposal (documentation only)                                   | Superseded by applied Phase 6-B core; history retained       |
+| Phase 6-B: core tables, additive migrations, RLS, grants, and ledger RPCs                  | Implemented & database-verified; app not integrated          |
+| Phase 6-B: core rollback SQL suite (`01`–`12`)                                             | All 12 files individually passed; each ended in ROLLBACK     |
+| Repository/service data access layer                                                       | Partial (mock repositories only)                             |
+| Supabase PostgreSQL schema and incremental migrations                                      | Applied to Dara; 15 recorded migrations mapped               |
+| Row Level Security and ownership enforcement                                               | Database-verified for four core + three installment tables   |
+| Phase 7: Supabase Auth email/password, SSR sessions, callback and protected routes         | Implemented; real Supabase verification pending              |
+| Phase 7: auth forms, validation/error mapping, profile and logout                          | Implemented; unit/browser verification pending               |
+| Phase 7: CI-only E2E auth bypass and separate no-bypass browser configuration              | Implemented; CI result pending                               |
+| Phase 8-A: authenticated accounts, categories, and transactions                            | Implemented & tested; owner browser login pending            |
+| Phase 8-B: authenticated IRT reports, period filters, and ledger selectors                 | Implemented & tested; CI/browser and owner login pending     |
+| Phase 9-A: installment schema, integrity, forced RLS, grants, and RPCs                     | Applied to Dara; catalog-verified; SQL rollback tests passed |
+| Phase 9-A: installment app integration                                                     | Not implemented; `/installments` remains mock/preview-only   |
+| Phase 9-B: authenticated installment repositories, server actions, and UI                  | Not started; use documented RPC contract only                |
+| Market data providers, freshness, and error handling                                       | Not started                                                  |
+| Security, accessibility, and full final E2E hardening                                      | Not started                                                  |
 
 ## Phase 7 authentication (2026-12-07)
 
@@ -173,8 +176,8 @@ Current browser status: calendar modal/touch coverage is verified in GitHub Acti
 - Project identity was checked before DDL: **Dara**, `ubukhwyfqomoniicmrht`, region **eu-central-1**. Ten additive migrations are recorded in Supabase and represented by matching repository filenames. The first nine filenames were aligned to the actual recorded timestamps; the recorded names differ and are mapped in `supabase/README.md`.
 - Scope is limited to `profiles`, `accounts`, `categories`, `transactions`, helper/RPCs, RLS, grants, and rollback-only tests. No later-phase tables or app-code changes were made. The final optional-category migration was applied as version `20261213201252` / `20261207001000_optional_transaction_categories` and verified by catalog inspection and a rollback RPC test.
 - Database-verified: RLS enabled and forced on all four tables; policy counts are profiles 4, accounts 4, categories 4, transactions 3; transactions have no DELETE policy. `anon` has no app access. `service_role` has no public schema usage, application-table SELECT, or listed function EXECUTE; authenticated access is explicit and limited. Provisioning trigger and security-definer/search-path settings were inspected. Listed ledger functions use empty `search_path`; authenticated can execute the eight public RPCs, not the private balance helper.
-- Rollback tests use synthetic Auth users and the supported `request.jwt.claims` mechanism and end in `ROLLBACK`. Individually observed results: anon permissions 12/12, RLS owner isolation 14/14, composite owner FKs 2/2, user provisioning 4/4, constraints 11/11, updated ledger logic 23/23, mass assignment 11/11, money precision 2/2, delete/history rules 4/4, Auth-user cascade 1/1, optional categories 2/2. The earlier full run's reported aggregate was 80 before additional assertions; the current eleven-file suite has not been executed as one fresh full pass, so no new all-suite aggregate is claimed.
-- Read-only inventory found zero synthetic users and zero rows in `profiles`, `accounts`, `categories`, and `transactions`; project health reported listed services `ACTIVE_HEALTHY`. These are observed remote results, not assumptions.
+- Rollback tests use synthetic Auth users and the supported `request.jwt.claims` mechanism and end in `ROLLBACK`. Individually observed results: anon permissions 12/12, RLS owner isolation 14/14, composite owner FKs 2/2, user provisioning 4/4, constraints 11/11, updated ledger logic 23/23, mass assignment 11/11, money precision 2/2, delete/history rules 4/4, Auth-user cascade 1/1, optional categories 2/2. At the Phase 6-B checkpoint, the earlier full run's reported aggregate was 80 before additional assertions and that checkpoint had not rerun the whole suite. The subsequently executed Phase 9-A verification reran core files `01`–`12` individually; see the Phase 9-A section below.
+- At the Phase 6-B checkpoint, a read-only inventory observed no synthetic users and zero rows in the four core tables. These historical counts predate later authenticated app activity; current counts are listed in the Phase 9-A inventory below.
 - Docs updated: `supabase/README.md`, `docs/DATABASE_DESIGN.md`, `docs/MONEY.md`, `README.md`, and this status file. The app remains mock-backed; Auth rollout is Phase 7 and repository integration Phase 8.
 - Local quality gates passed on 2026-12-07: `corepack pnpm lint`, `typecheck`, `test` (28 files / 146 tests), and `build`. Markdown formatting and `git diff --check` also passed. CI run [49158759901](https://github.com/0xTahaX/Dara-/actions/runs/49158759901) passed both `verify` and `e2e` (1m9s each). A fresh full eleven-file SQL suite run remains pending; the migration/file review, Conventional Commit, push, and PR are complete (PR [#14](https://github.com/0xTahaX/Dara-/pull/14)).
 
@@ -202,3 +205,15 @@ Current browser status: calendar modal/touch coverage is verified in GitHub Acti
 - Regression coverage includes invalid/repeated URL states, Jalali/leap-year month boundaries, totals/balance/RPC consistency, currency exclusion, 5,000-row cap, missing-category handling, empty/transfer/void histories, tied best months, URL interaction, display of sample/cap notices, and mobile E2E source coverage. The SQL RPC contract script was run earlier wholly inside a transaction ending with `ROLLBACK` using a synthetic authenticated identity: 6/6 assertions passed; it did not test app login/browser.
 - Local final checks: `corepack pnpm lint` and `corepack pnpm typecheck` pass; `corepack pnpm test` passes (44 files / 239 tests); `corepack pnpm build` succeeds and `/reports` is dynamic. Targeted reports/ledger tests pass (6 files / 34 tests). `git diff --check` passed. Local `corepack pnpm test:e2e` was attempted but all 17 tests could not launch because this sandbox lacks the Playwright Chromium executable; no local browser success is claimed.
 - GitHub Actions run [49383743001](https://github.com/0xTahaX/Dara-/actions/runs/49383743001) passed both required jobs: `verify` (lint, typecheck, full unit suite, production build) and `e2e` (Chromium install, Playwright suite, and no-bypass auth protection tests). The CI E2E job uses the test auth bypass and deterministic mocks; this does not establish an owner login or live Supabase browser test. CI job log retrieval was unavailable from this sandbox, so no Playwright pass count is claimed. PR #21 is open: [Phase 8-B: real reports](https://github.com/0xTahaX/Dara-/pull/21). Owner login and the manual checklist in `docs/DATA_ACCESS.md` remain outstanding.
+
+## Phase 9-A installment database (2026-12-07)
+
+- Scope remained SQL and documentation only. Five additive migrations were submitted through the Supabase connector for Dara (`ubukhwyfqomoniicmrht`, region `eu-central-1`) and are present in `list_migrations`: `20261214210000_installment_tables` → `20261214203330`; `20261214210100_installment_rls_grants` → `20261214203350`; `20261214210200_installment_write_rpcs` → `20261214203647`; `20261214210300_installment_read_rpcs` → `20261214203727`; `20261214210400_block_generic_installment_void` → `20261214203741`. Repository filenames and recorded versions intentionally differ; see `supabase/README.md`.
+- Added `installment_plans`, `installments`, and `installment_payments` with bounded integer-minor-unit `numeric`, IRT checks, unique idempotency/sequence/transaction links, same-owner/currency composite references, forced RLS, owner-only SELECT, and selected non-money column grants. No direct DML, hard-delete RPC, anon access, or service-role access is intended. RPCs use `auth.uid()`, empty `search_path`, ownership filters, and restricted grants.
+- Added create-plan, pay, paired-void, cancellation, plan-detail/schedule edit, plan-status, and due-row RPCs. Actual payment/prepayment creates one expense transaction and one linked payment atomically; unpaid plans do not create ledger rows. Active payments lock schedule changes; voiding all active payments unlocks the schedule. The generic core `void_transaction` rejects installment-linked transaction IDs.
+- Catalog verification observed all three tables with RLS enabled and forced; owner-only SELECT policies; authenticated SELECT only on specified non-money columns; no direct authenticated DML; no anon/service_role table, column or RPC grants; no execute grant for private validation helpers. Public RPC signatures and definer/search-path settings were read from the catalog. The final repository/remote mapping is documented in `supabase/README.md`.
+- SQL rollback results: core suite `01`–`12` all passed individually — 12/12, 14/14, 2/2, 4/4, 11/11, 23/23, 11/11, 2/2, 4/4, 1/1, 2/2, and 6/6, respectively. New tests: `13-installment-anon-permissions.sql` 11/11; `13-installment-rls-grants.sql` 12/12; `13-installment-crud-contract.sql` 26/26. Synthetic Auth fixtures and fake claims were used only inside rollback transactions. One preliminary CRUD test attempt failed because its revised first due date disagreed with the submitted schedule; that test was corrected, the failed transaction rolled back, and the final run passed.
+- - Final read-only inventory observed `installment_plans=0`, `installments=0`, `installment_payments=0`; no synthetic test Auth users or test rows remain in core tables. Existing current core row counts were `profiles=2`, `accounts=2`, `categories=18`, `transactions=1`; these were not used or changed by the rollback tests. No browser test or authenticated app integration was run for Phase 9-A. `/installments`, forms, repositories, quick-pay, and UI remain mock/preview-only. Phase 9-B is not implemented; use the catalog-confirmed contract in `supabase/README.md` and `docs/DATA_ACCESS.md`.
+- Local app quality gates after the SQL/docs edits: `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm test` (44 files / 239 tests), and `corepack pnpm build` all passed. Prettier check passed for the six Markdown files; `git diff --check` and new-SQL trailing-whitespace checks passed. An initial plain `pnpm` invocation could not find the binary and was rerun successfully via Corepack. Prettier has no SQL parser configured, so SQL files were not claimed to be Prettier-formatted; their submitted migrations executed and the rollback tests verified the database behavior.
+- Commit `54c3228 feat(db): add installment schema and RPCs` and follow-up `da94cbb docs: record Phase 9-A verification` were pushed to the required branch `arena/2f1b08c4-dara`. New PR [#22](https://github.com/0xTahaX/Dara-/pull/22) is open against `main`.
+- CI run [49389315599](https://github.com/0xTahaX/Dara-/actions/runs/49389315599) passed for the feature commit. PR run [49389796040](https://github.com/0xTahaX/Dara-/actions/runs/49389796040) passed on commit `da94cbb`, which contains the implementation and its verification record. Both required jobs passed: `verify` (lint, typecheck, unit tests, production build) and `e2e` (Chromium install, Playwright browser suite, no-bypass auth protection/configuration checks, artifact upload). The subsequent commit `2531fd3` only corrects the documented CI references; it changes no SQL or application code. This is CI E2E evidence, not a live authenticated browser test against Dara; no such app integration was included.
