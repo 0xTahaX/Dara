@@ -22,6 +22,15 @@ import type {
   TransactionPage,
 } from "@/features/transactions/repository";
 import { paginateTransactionRows } from "@/features/transactions/pagination";
+import { MockReportsRepository } from "@/features/reports/mock-repository";
+import type {
+  ReportsRepository,
+  ReportPeriodTotalsRow,
+  ReportAccountBalanceRow,
+  ReportTransactionBatch,
+} from "@/features/reports/repository";
+import type { LedgerTransaction } from "@/lib/ledger";
+import { isIsoDate } from "@/lib/format/jalali-date";
 
 const uuid = z.string().uuid();
 const moneyText = z.string().regex(/^(0|[1-9][0-9]*)$/);
@@ -70,7 +79,10 @@ const transactionRowSchema = z
     id: uuid,
     type: z.enum(["income", "expense", "transfer"]),
     status: z.enum(["active", "void"]),
-    transaction_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    transaction_date: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .refine(isIsoDate),
     amount_minor: moneyText,
     currency_code: currency,
     description: z.string().nullable(),
@@ -95,7 +107,6 @@ const transactionRowSchema = z
           )
         : Boolean(
             row.account_id &&
-            row.category_id &&
             row.from_account_id === null &&
             row.to_account_id === null,
           );
@@ -168,13 +179,42 @@ export function mapTransactionRow(
       toAccountId: row.to_account_id,
     };
   }
-  if (!row.account_id || !row.category_id)
-    throw new Error("Invalid transaction response.");
+  if (!row.account_id) throw new Error("Invalid transaction response.");
   return {
     ...common,
     type: row.type,
     accountId: row.account_id,
-    categoryId: row.category_id,
+    ...(row.category_id ? { categoryId: row.category_id } : {}),
+  };
+}
+
+function mapLedgerTransactionRow(
+  row: z.infer<typeof transactionRowSchema>,
+): LedgerTransaction {
+  const common = {
+    id: row.id,
+    status: row.status,
+    date: row.transaction_date,
+    amount: { amount: BigInt(row.amount_minor), currency: row.currency_code },
+    description: row.description ?? "",
+    ...(row.voided_at ? { voidedAt: row.voided_at } : {}),
+  };
+  if (row.type === "transfer") {
+    if (!row.from_account_id || !row.to_account_id)
+      throw new Error("Invalid transfer response.");
+    return {
+      ...common,
+      type: "transfer",
+      fromAccountId: row.from_account_id,
+      toAccountId: row.to_account_id,
+    };
+  }
+  if (!row.account_id) throw new Error("Invalid transaction response.");
+  return {
+    ...common,
+    type: row.type,
+    accountId: row.account_id,
+    ...(row.category_id ? { categoryId: row.category_id } : {}),
   };
 }
 
@@ -310,7 +350,7 @@ class SupabaseTransactionsRepository implements TransactionsRepository {
               ]
             : [
                 accountNames.get(tx.accountId),
-                categoryNames.get(tx.categoryId),
+                tx.categoryId ? categoryNames.get(tx.categoryId) : undefined,
               ];
         if (
           ![tx.description, ...relatedNames]
@@ -397,11 +437,67 @@ class SupabaseTransactionsRepository implements TransactionsRepository {
   }
 }
 
+class SupabaseReportsRepository implements ReportsRepository {
+  async periodTotals(
+    from: string,
+    to: string,
+  ): Promise<ReportPeriodTotalsRow[]> {
+    const supabase = await ownerClient();
+    const { data, error } = await supabase.rpc("get_period_totals", {
+      p_from_date: from,
+      p_to_date: to,
+    });
+    if (error) throw new Error("خواندن جمع گزارش انجام نشد.");
+    return periodTotalsSchema.parse(data);
+  }
+
+  async accountBalances(): Promise<ReportAccountBalanceRow[]> {
+    const supabase = await ownerClient();
+    const { data, error } = await supabase.rpc("get_account_balances");
+    if (error) throw new Error("خواندن موجودی گزارش انجام نشد.");
+    return accountBalanceSchema.parse(data);
+  }
+
+  async transactions(
+    from: string,
+    to: string,
+  ): Promise<ReportTransactionBatch> {
+    const supabase = await ownerClient();
+    const { data, error } = await supabase.rpc("get_transactions", {
+      p_from_date: from,
+      p_to_date: to,
+    });
+    if (error) throw new Error("خواندن تراکنش‌های گزارش انجام نشد.");
+    const rows = z.array(transactionRowSchema).parse(data);
+    if (
+      rows.some(
+        (row) => row.transaction_date < from || row.transaction_date > to,
+      )
+    )
+      throw new Error("پاسخ تراکنش‌ها خارج از بازهٔ درخواستی است.");
+    const reportRows = rows.filter(
+      (row) =>
+        row.currency_code === "IRT" &&
+        row.status === "active" &&
+        row.type !== "transfer",
+    );
+    return {
+      rows: reportRows.map(mapLedgerTransactionRow),
+      rowsFetched: reportRows.length,
+      hasNonIrtTransactions: rows.some((row) => row.currency_code !== "IRT"),
+      hasActiveIrtTransactions: rows.some(
+        (row) => row.currency_code === "IRT" && row.status === "active",
+      ),
+    };
+  }
+}
+
 export type DaraRepositories = {
   isMockData: boolean;
   accounts: AccountsRepository;
   categories: CategoriesRepository;
   transactions: TransactionsRepository;
+  reports: ReportsRepository;
   assets: typeof assetsRepository;
   debts: typeof debtsRepository;
   goals: typeof goalsRepository;
@@ -417,6 +513,7 @@ export async function getRepositories(): Promise<DaraRepositories> {
       accounts: new MockAccountsRepository(),
       categories: new MockCategoriesRepository(),
       transactions: new MockTransactionsRepository(),
+      reports: new MockReportsRepository(),
       assets: assetsRepository,
       debts: debtsRepository,
       goals: goalsRepository,
@@ -429,6 +526,7 @@ export async function getRepositories(): Promise<DaraRepositories> {
     accounts: new SupabaseAccountsRepository(),
     categories: new SupabaseCategoriesRepository(),
     transactions: new SupabaseTransactionsRepository(),
+    reports: new SupabaseReportsRepository(),
     assets: assetsRepository,
     debts: debtsRepository,
     goals: goalsRepository,

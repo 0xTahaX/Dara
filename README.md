@@ -1,6 +1,6 @@
 # Dara
 
-Dara is a Persian-first, RTL personal finance web app. Accounts, categories, transactions and ledger-derived dashboard widgets use authenticated Supabase access in Phase 8-A; reports, goals, installments, debts, assets, portfolio, notes and notifications remain labeled sample data. The app also includes the Phase 7 Supabase Auth flows and Phase 5 bigint money/ledger core.
+Dara is a Persian-first, RTL personal finance web app. Accounts, categories, transactions, dashboard ledger widgets, and the `/reports` financial summaries use authenticated Supabase access. The goals card on `/reports` remains explicitly marked as sample data; goals, installments, debts, assets, portfolio, notes and notifications are not yet connected to database tables. The app also includes Supabase Auth and the bigint money/ledger core.
 
 ## Stack
 
@@ -37,7 +37,7 @@ The app shell wraps product routes in the `(app)` route group. `/` routes authen
 - `src/lib/auth` and `src/lib/supabase` — server-validated identity, safe redirect rules, schemas, error mapping, and SSR cookie/session helpers.
 - `src/app/(app)/loading.tsx` and `error.tsx` — shell loading and recovery states; `src/app/not-found.tsx` — Persian 404.
 
-Search and notifications remain UI-only. Logout uses Supabase Auth. Account, transaction and transfer submissions use authenticated Server Actions; transaction rows are immutable and can only be voided. The CI-only auth bypass continues to use labeled in-memory fixtures.
+Search and notifications remain UI-only. Logout uses Supabase Auth. Account, transaction and transfer submissions use authenticated Server Actions; transaction rows are immutable and can only be voided. `/reports` loads IRT period aggregates, balances and transactions through owner-scoped server repositories; the goals card remains marked `نمونه`. The CI-only auth bypass continues to use deterministic in-memory fixtures.
 
 ### Mock data layer
 
@@ -70,6 +70,10 @@ This is the database foundation for Phase 8-A. No credentials are checked into s
 ### Phase 8-A ledger integration
 
 The owner-scoped accounts/categories/transactions repositories use server-validated Supabase Auth and the already-applied ledger RPCs. IRT account creation, income/expense, transfers, voiding and derived account balances are live; transaction filters are URL-synced and paginated at 25 rows in the server-rendered application. The dashboard uses period-total and account-balance RPCs for its ledger cards. Existing non-ledger widgets keep their individual sample labels. No schema/policy changes or dependencies were added. See [`docs/DATA_ACCESS.md`](docs/DATA_ACCESS.md) for verified contracts, current filter/query constraints, and the owner browser checklist.
+
+### Phase 8-B reports
+
+The `/reports` route reads period totals, balances, and transaction rows through authenticated server repositories. Jalali month-to-date ranges are URL-shareable (`?period=1m|3m|6m|12m`); trend and category analysis use the bigint ledger functions, with a 5,000-row analysis cap and an explicit cap notice. Period totals remain complete database aggregates. The page is IRT-only and flags other currencies; the goals card is the sole remaining sample card on this route. See [`docs/DATA_ACCESS.md`](docs/DATA_ACCESS.md) for exact range semantics, contract-test evidence, scale limits, and the owner checklist. This phase adds no schema, migration, policy, or package changes.
 
 ## Structure
 

@@ -93,8 +93,15 @@ export function getExpenseBreakdownByCategory(
       : relevantItems.map((item) => ({ ...item, percentageBp: 0n }));
   const items = shares
     .map((item) => {
-      const category = categoryById.get(item.categoryId);
-      if (!category) throw new Error(`Missing category: ${item.categoryId}`);
+      const category =
+        categoryById.get(item.categoryId) ??
+        ({
+          id: item.categoryId,
+          name: "بدون دسته‌بندی",
+          type: "expense",
+          icon: "credit-card",
+          colorToken: "--chart-6",
+        } satisfies Category);
       return {
         category,
         amount: toLegacyMoney(item.amount),

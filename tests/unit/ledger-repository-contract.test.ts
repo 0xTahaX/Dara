@@ -69,7 +69,7 @@ describe("Supabase ledger row validation", () => {
         currency_code: "IRT",
         description: "test",
         account_id: id,
-        category_id: "b8000000-1111-4111-8111-111111111111",
+        category_id: null,
         from_account_id: null,
         to_account_id: null,
         voided_at: null,
@@ -79,6 +79,7 @@ describe("Supabase ledger row validation", () => {
       }),
     );
     expect(transaction.amount).toEqual({ amount: 987, currency: "IRT" });
+    expect(transaction).not.toHaveProperty("categoryId");
   });
 
   it("rejects JSON numeric money, unknown currencies, and malformed relationships", () => {
