@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
@@ -444,6 +445,7 @@ describe("real form picker entry points", () => {
       <NewTransactionDialog
         accounts={MOCK_ACCOUNTS}
         categories={MOCK_CATEGORIES}
+        isMockData
       />,
     );
     await user.click(screen.getByRole("button", { name: "ثبت تراکنش جدید" }));
@@ -483,6 +485,7 @@ describe("real form picker entry points", () => {
       <NewTransactionDialog
         accounts={MOCK_ACCOUNTS}
         categories={MOCK_CATEGORIES}
+        isMockData
       />,
     );
     await user.click(screen.getByRole("button", { name: "ثبت تراکنش جدید" }));
@@ -539,6 +542,16 @@ describe("real form picker entry points", () => {
         accounts={MOCK_ACCOUNTS}
         categories={MOCK_CATEGORIES}
         period={{ startDate: "1405-09-01", endDate: "1405-09-30" }}
+        aggregateTransactions={[]}
+        pageInfo={{ page: 1, pageSize: 25, total: 0 }}
+        initialFilters={{
+          dateRange: {},
+          type: "all",
+          categoryId: "all",
+          accountId: "all",
+          query: "",
+        }}
+        isMockData
       />,
     );
     await user.click(
@@ -556,12 +569,13 @@ describe("real form picker entry points", () => {
       <AccountsPageClient
         accounts={overview.balances}
         transactions={[]}
+        isMockData
         recentMovements={[]}
         summary={{
-          total: overview.total,
-          cash: overview.cash,
-          wallets: overview.wallets,
-          banks: overview.banks,
+          total: [overview.total],
+          cash: [overview.cash],
+          wallets: [overview.wallets],
+          banks: [overview.banks],
         }}
       />,
     );

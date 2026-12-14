@@ -1,6 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { voidTransactionAction } from "@/app/actions/ledger";
 import { ArrowLeftRight, Ellipsis, FilterX, Search } from "lucide-react";
 import {
   Cell,
@@ -106,7 +109,13 @@ function typeBadge(type: TransactionType) {
   return <Badge variant={variant}>{transactionKindLabel(type)}</Badge>;
 }
 
-function TransactionActions({ description }: { description: string }) {
+export function TransactionActions({
+  transaction,
+  isMockData,
+}: {
+  transaction: Transaction;
+  isMockData: boolean;
+}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -114,15 +123,27 @@ function TransactionActions({ description }: { description: string }) {
           type="button"
           variant="ghost"
           size="icon"
-          aria-label={`گزینه‌های ${description}`}
+          aria-label={`گزینه‌های ${transaction.description}`}
           className="size-8"
         >
           <Ellipsis className="size-4" aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
-        <DropdownMenuItem>جزئیات نمایشی</DropdownMenuItem>
-        <DropdownMenuItem>ویرایش (به‌زودی)</DropdownMenuItem>
+        {!isMockData && transaction.status === "active" && (
+          <DropdownMenuItem
+            onSelect={async (event) => {
+              event.preventDefault();
+              const result = await voidTransactionAction({
+                transactionId: transaction.id,
+              });
+              if (result.ok) toast.success("تراکنش باطل شد.");
+              else toast.error(result.message);
+            }}
+          >
+            ابطال تراکنش
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -134,26 +155,36 @@ function transactionCategory(transaction: Transaction, categories: Category[]) {
     : categories.find((category) => category.id === transaction.categoryId);
 }
 
-// Filters all mock rows in the browser; it never writes back to the repository.
+// Renders the server-filtered transaction page and keeps its filters URL-synced.
 export function TransactionsPageClient({
   transactions,
+  aggregateTransactions,
+  pageInfo,
+  initialFilters,
+  isMockData,
   accounts,
   categories,
   period,
 }: {
   transactions: Transaction[];
+  aggregateTransactions: Transaction[];
+  pageInfo: { page: number; pageSize: number; total: number };
+  initialFilters: Filters;
+  isMockData: boolean;
   accounts: Account[];
   categories: Category[];
   period: PeriodRange;
 }) {
-  const [filters, setFilters] = useState<Filters>(emptyFilters);
+  const router = useRouter();
+  const [filters, setFilters] = useState<Filters>(initialFilters);
   const totals = useMemo(
-    () => getPeriodTotals(transactions, period),
-    [transactions, period],
+    () => getPeriodTotals(aggregateTransactions, period),
+    [aggregateTransactions, period],
   );
   const expenseBreakdown = useMemo(
-    () => getExpenseBreakdownByCategory(transactions, categories, period),
-    [transactions, categories, period],
+    () =>
+      getExpenseBreakdownByCategory(aggregateTransactions, categories, period),
+    [aggregateTransactions, categories, period],
   );
   const filteredTransactions = useMemo(() => {
     const { from, to } = filters.dateRange;
@@ -205,20 +236,40 @@ export function TransactionsPageClient({
     color: `var(${item.category.colorToken})`,
   }));
 
-  const updateFilter = <K extends keyof Filters>(key: K, value: Filters[K]) => {
-    setFilters((current) => ({ ...current, [key]: value }));
+  const syncFilters = (next: Filters, page = 1) => {
+    setFilters(next);
+    const params = new URLSearchParams();
+    if (next.dateRange.from) params.set("from", next.dateRange.from);
+    if (next.dateRange.to) params.set("to", next.dateRange.to);
+    if (next.type !== "all") params.set("type", next.type);
+    if (next.categoryId !== "all") params.set("category", next.categoryId);
+    if (next.accountId !== "all") params.set("account", next.accountId);
+    if (next.query.trim()) params.set("q", next.query.trim());
+    if (page > 1) params.set("page", String(page));
+    router.replace(
+      `/transactions${params.size ? `?${params.toString()}` : ""}`,
+    );
   };
+  const updateFilter = <K extends keyof Filters>(key: K, value: Filters[K]) => {
+    syncFilters({ ...filters, [key]: value });
+  };
+  const clearFilters = () => syncFilters(emptyFilters);
+  const changePage = (page: number) => syncFilters(filters, page);
 
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
       <PageHeader
         title="تراکنش‌ها"
-        subtitle="مرور نمونهٔ درآمدها، هزینه‌ها و انتقال‌ها"
+        subtitle="مرور تراکنش‌های ثبت‌شده در دفتر مالی"
         icon={ArrowLeftRight}
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="info">داده نمایشی</Badge>
-            <NewTransactionDialog accounts={accounts} categories={categories} />
+            {isMockData && <Badge variant="info">داده نمایشی</Badge>}
+            <NewTransactionDialog
+              accounts={accounts}
+              categories={categories}
+              isMockData={isMockData}
+            />
           </div>
         }
       />
@@ -331,6 +382,7 @@ export function TransactionsPageClient({
             <Input
               id="filter-query"
               type="search"
+              maxLength={100}
               value={filters.query}
               onChange={(event) => updateFilter("query", event.target.value)}
               placeholder="شرح تراکنش..."
@@ -343,7 +395,7 @@ export function TransactionsPageClient({
             type="button"
             variant="ghost"
             size="sm"
-            onClick={() => setFilters(emptyFilters)}
+            onClick={clearFilters}
           >
             <FilterX className="size-4" aria-hidden="true" />
             پاک‌کردن فیلترها
@@ -353,7 +405,7 @@ export function TransactionsPageClient({
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_21rem]">
         <SectionCard
-          title={`تراکنش‌ها (${formatNumberFa(filteredTransactions.length)})`}
+          title={`تراکنش‌ها (${formatNumberFa(pageInfo.total)})`}
           contentClassName="p-0"
         >
           {filteredTransactions.length ? (
@@ -440,7 +492,8 @@ export function TransactionsPageClient({
                           </TableCell>
                           <TableCell>
                             <TransactionActions
-                              description={transaction.description}
+                              transaction={transaction}
+                              isMockData={isMockData}
                             />
                           </TableCell>
                         </TableRow>
@@ -514,16 +567,39 @@ export function TransactionsPageClient({
                 title="تراکنشی با این فیلترها پیدا نشد"
                 description="بازهٔ تاریخ یا گزینه‌های فیلتر را تغییر دهید."
                 action={
-                  <Button
-                    variant="outline"
-                    onClick={() => setFilters(emptyFilters)}
-                  >
+                  <Button variant="outline" onClick={clearFilters}>
                     پاک‌کردن فیلترها
                   </Button>
                 }
               />
             </div>
           )}
+          <div className="flex items-center justify-between gap-3 border-t px-4 py-3">
+            <span className="text-caption text-muted-foreground">
+              صفحهٔ {formatNumberFa(pageInfo.page)} از{" "}
+              {formatNumberFa(
+                Math.max(1, Math.ceil(pageInfo.total / pageInfo.pageSize)),
+              )}
+            </span>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={pageInfo.page <= 1}
+                onClick={() => changePage(pageInfo.page - 1)}
+              >
+                قبلی
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={pageInfo.page * pageInfo.pageSize >= pageInfo.total}
+                onClick={() => changePage(pageInfo.page + 1)}
+              >
+                بعدی
+              </Button>
+            </div>
+          </div>
         </SectionCard>
 
         <div className="space-y-5">
@@ -628,10 +704,10 @@ export function TransactionsPageClient({
                 <EmptyState title="هزینه‌ای برای دسته‌بندی نیست" />
               )}
               <div className="border-border bg-muted/50 rounded-xl border p-3">
-                <Badge variant="warning">نکتهٔ نمونه</Badge>
+                <Badge variant="neutral">محاسبهٔ دفتر</Badge>
                 <p className="text-caption text-muted-foreground mt-2 leading-6">
-                  انتقال‌ها در جمع درآمد و هزینه محاسبه نمی‌شوند؛ این خلاصه فقط
-                  از داده‌های نمایشی ساخته شده است.
+                  انتقال‌ها و تراکنش‌های باطل‌شده در جمع درآمد و هزینه محاسبه
+                  نمی‌شوند.
                 </p>
               </div>
             </div>
