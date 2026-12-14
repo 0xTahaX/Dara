@@ -1,18 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowDownLeft,
-  ArrowUpLeft,
-  Award,
-  CalendarDays,
-  CircleDollarSign,
-  FileChartColumnIncreasing,
-  Lightbulb,
-  Target,
-  WalletCards,
-} from "lucide-react";
+import { useRouter } from "next/navigation";
 import {
   Area,
   AreaChart,
@@ -27,6 +16,18 @@ import {
   XAxis,
   YAxis,
 } from "@/components/ui/chart";
+import {
+  AlertTriangle,
+  ArrowDownLeft,
+  ArrowUpLeft,
+  Award,
+  CalendarDays,
+  CircleDollarSign,
+  FileChartColumnIncreasing,
+  Lightbulb,
+  Target,
+  WalletCards,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -37,42 +38,44 @@ import {
   SectionCard,
   StatCard,
 } from "@/components/dara";
-import type { AccountSummary } from "@/features/accounts/types";
-import type { Money } from "@/features/shared/types";
 import { MoneyText } from "@/features/shared/money-text";
-import type { Category } from "@/features/categories/types";
+import type { ReportPageData } from "@/features/reports/loader";
+import { reportPeriods } from "@/features/reports/report-period";
+import type { ReportPeriod } from "@/features/reports/report-period";
 import type { Goal } from "@/features/goals/types";
 import {
   getGoalCurrentAmount,
   getGoalProgressPercent,
 } from "@/features/goals/selectors";
-import {
-  getExpenseBreakdownByCategory,
-  getMonthlyTrend,
-  getPeriodTotals,
-  getRecentJalaliMonthKeys,
-} from "@/features/transactions/selectors";
-import type { Transaction } from "@/features/transactions/types";
-import {
-  getBestMonth,
-  getBestMonthNet,
-  getSavingsRateBp,
-} from "@/features/reports/selectors";
 import { formatJalaliYear } from "@/lib/format/dates";
+import { formatBasisPointsForDisplay } from "@/lib/money/display";
 import { formatNumberFa } from "@/lib/format/numbers";
 import { cn } from "@/lib/utils";
 
-type ReportPeriod = "1" | "3" | "6" | "12";
+type TrendChartPoint = ReportPageData["trend"][number] & {
+  income: number;
+  expense: number;
+};
+
 const periodOptions: Array<{ value: ReportPeriod; label: string }> = [
-  { value: "1", label: "ماه اخیر" },
-  { value: "3", label: "۳ ماه" },
-  { value: "6", label: "۶ ماه" },
-  { value: "12", label: "سالانه" },
+  { value: "1m", label: "ماه اخیر" },
+  { value: "3m", label: "۳ ماه" },
+  { value: "6m", label: "۶ ماه" },
+  { value: "12m", label: "سالانه" },
 ];
 
-function roundedSavingsPercent(basisPoints: bigint): bigint {
-  if (basisPoints >= 0n) return (basisPoints + 5_000n) / 10_000n;
-  return -((-basisPoints + 4_999n) / 10_000n);
+function chartScale(values: string[]) {
+  const max = values.reduce((current, value) => {
+    const amount = BigInt(value);
+    return amount > current ? amount : current;
+  }, 0n);
+  const digits = max === 0n ? 1 : max.toString().length;
+  const power = Math.max(0, Math.floor((digits - 10) / 3) * 3);
+  const divisor = 10n ** BigInt(power);
+  return {
+    power,
+    value: (amount: string) => Number(BigInt(amount) / divisor),
+  };
 }
 
 function monthLabel(month: string) {
@@ -80,53 +83,45 @@ function monthLabel(month: string) {
   return `${formatNumberFa(Number(monthNumber))}/${formatJalaliYear(year)}`;
 }
 
-// Applies one period selection to every report metric and chart.
-export function ReportsPageClient({
-  transactions,
-  categories,
-  goals,
-  currentMonth,
-  accountSummaries,
-  accountBalance,
-}: {
-  transactions: Transaction[];
-  categories: Category[];
-  goals: Goal[];
-  currentMonth: string;
-  accountSummaries: AccountSummary[];
-  accountBalance: Money;
-}) {
-  const [period, setPeriod] = useState<ReportPeriod>("3");
-  const monthKeys = useMemo(
-    () => getRecentJalaliMonthKeys(currentMonth, Number(period)),
-    [currentMonth, period],
+// Renders exact signed IRT text without converting database amounts to number.
+function ReportMoney({ amountMinor }: { amountMinor: string }) {
+  return (
+    <span
+      className="inline-flex max-w-full flex-wrap items-baseline gap-x-1"
+      dir="rtl"
+    >
+      <bdi className="font-financial whitespace-nowrap" dir="ltr">
+        {formatNumberFa(amountMinor)}
+      </bdi>
+      <span className="text-[0.78em] whitespace-nowrap">تومان</span>
+    </span>
   );
-  const range = useMemo(
-    () => ({
-      startDate: `${monthKeys[0]}-01`,
-      endDate: `${monthKeys[monthKeys.length - 1]}-31`,
-    }),
-    [monthKeys],
-  );
-  const totals = useMemo(
-    () => getPeriodTotals(transactions, range),
-    [transactions, range],
-  );
-  const trend = useMemo(
-    () => getMonthlyTrend(transactions, monthKeys),
-    [transactions, monthKeys],
-  );
-  const breakdown = useMemo(
-    () => getExpenseBreakdownByCategory(transactions, categories, range),
-    [transactions, categories, range],
-  );
-  const savingsRateBp = getSavingsRateBp(totals.income, totals.expense);
-  const bestMonth = getBestMonth(trend);
-  const chartItems = breakdown.items.map((item) => ({
-    label: item.category.name,
-    amount: item.amount.amount,
-    color: `var(${item.category.colorToken})`,
-  }));
+}
+
+function roundedSavingsPercent(basisPoints: bigint): bigint {
+  if (basisPoints >= 0n) return (basisPoints + 5_000n) / 10_000n;
+  return -((-basisPoints + 4_999n) / 10_000n);
+}
+
+function percentLabel(basisPoints: string) {
+  return `${formatNumberFa(formatBasisPointsForDisplay(BigInt(basisPoints)))}٪`;
+}
+
+function chartUnit(power: number) {
+  const units: Record<number, string> = {
+    0: "تومان",
+    3: "هزار تومان",
+    6: "میلیون تومان",
+    9: "میلیارد تومان",
+    12: "هزار میلیارد تومان",
+  };
+  return units[power] ?? `تومان × ۱۰^${formatNumberFa(power)}`;
+}
+
+// Renders real ledger summaries and explicitly isolates the remaining mock goal card.
+export function ReportsPageClient({ data }: { data: ReportPageData }) {
+  const router = useRouter();
+  const goals = data.goals as Goal[];
   const goalHighlights = goals
     .map((goal) => ({
       goal,
@@ -135,29 +130,47 @@ export function ReportsPageClient({
     }))
     .sort((left, right) => right.progress - left.progress)
     .slice(0, 2);
+  const scale = chartScale(
+    data.trend.flatMap((point) => [point.incomeMinor, point.expenseMinor]),
+  );
+  const trend: TrendChartPoint[] = data.trend.map((point) => ({
+    ...point,
+    income: scale.value(point.incomeMinor),
+    expense: scale.value(point.expenseMinor),
+  }));
+  const pieData = data.breakdown.map((item) => ({
+    ...item,
+    share: Number(BigInt(item.percentageBp)),
+  }));
+  const savingsRate =
+    data.savingsRateBp === null
+      ? null
+      : roundedSavingsPercent(BigInt(data.savingsRateBp));
 
   return (
     <main className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
       <PageHeader
         title="گزارش‌ها و تحلیل مالی"
-        subtitle="مروری نمایشی بر جریان‌های مالی و پس‌انداز"
+        subtitle="خلاصهٔ دفتر مالی شما بر پایهٔ تراکنش‌های واقعی"
         icon={FileChartColumnIncreasing}
-        action={<Badge variant="info">داده نمایشی</Badge>}
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
         <div className="text-caption text-muted-foreground flex items-center gap-2">
           <CalendarDays className="text-primary size-4" aria-hidden="true" />
           <span>بازهٔ گزارش</span>
         </div>
         <Tabs
-          value={period}
-          onValueChange={(value) => setPeriod(value as ReportPeriod)}
+          value={data.period}
+          onValueChange={(value) => {
+            if (reportPeriods.some((period) => period === value))
+              router.push(`/reports?period=${value}`, { scroll: false });
+          }}
         >
           <TabsList
             variant="pills"
             aria-label="بازه گزارش"
-            className="flex-wrap"
+            className="max-w-full flex-wrap"
           >
             {periodOptions.map((option) => (
               <TabsTrigger
@@ -172,252 +185,288 @@ export function ReportsPageClient({
         </Tabs>
       </div>
 
+      {data.hasOtherCurrencies && (
+        <div className="border-info/25 bg-info/5 text-caption flex items-start gap-2 rounded-xl border p-3">
+          <AlertTriangle
+            className="text-info mt-0.5 size-4 shrink-0"
+            aria-hidden="true"
+          />
+          <p>
+            این صفحه فقط گزارش‌های تومانی را نشان می‌دهد؛ تراکنش‌ها و موجودی‌های
+            ارزهای دیگر با تومان جمع نشده‌اند.
+          </p>
+        </div>
+      )}
+      {data.transactionCapHit && (
+        <div className="border-warning/30 bg-warning/5 text-caption flex items-start gap-2 rounded-xl border p-3">
+          <AlertTriangle
+            className="text-warning mt-0.5 size-4 shrink-0"
+            aria-hidden="true"
+          />
+          <p>
+            برای حفظ سرعت، تحلیل نمودار و دسته‌بندی به ۵٬۰۰۰ تراکنش اخیر محدود
+            شده است؛ کارت‌های جمع دوره از محاسبهٔ کامل پایگاه داده استفاده
+            می‌کنند.
+          </p>
+        </div>
+      )}
+
+      {!data.hasTransactions && (
+        <EmptyState
+          title="هنوز تراکنشی در این بازه ثبت نشده است"
+          description="پس از ثبت تراکنش، روند درآمد و هزینه و تفکیک دسته‌ها در اینجا نمایش داده می‌شود."
+          action={
+            <Link
+              href="/transactions"
+              className={cn(buttonVariants({ variant: "default", size: "sm" }))}
+            >
+              رفتن به ثبت تراکنش
+            </Link>
+          }
+        />
+      )}
+
       <section
         aria-label="خلاصه گزارش"
-        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-4"
       >
         <StatCard
           title="کل درآمد"
-          value={<MoneyText value={totals.income} />}
+          value={<ReportMoney amountMinor={data.totals.incomeMinor} />}
           icon={ArrowDownLeft}
           changeTone="success"
-          className="surface-glow"
+          className="surface-glow min-w-0"
         />
         <StatCard
           title="کل هزینه"
-          value={<MoneyText value={totals.expense} />}
+          value={<ReportMoney amountMinor={data.totals.expenseMinor} />}
           icon={ArrowUpLeft}
           changeTone="danger"
-          className="surface-glow"
+          className="surface-glow min-w-0"
         />
         <StatCard
           title="سود / زیان"
-          value={<MoneyText value={totals.net} />}
+          value={<ReportMoney amountMinor={data.totals.netMinor} />}
           icon={CircleDollarSign}
-          changeTone={totals.net.amount >= 0 ? "success" : "danger"}
-          className="surface-glow"
+          changeTone={BigInt(data.totals.netMinor) >= 0n ? "success" : "danger"}
+          className="surface-glow min-w-0"
         />
         <StatCard
           title="نرخ پس‌انداز"
           value={
-            savingsRateBp === null ? (
+            savingsRate === null ? (
               "—"
             ) : (
-              <bdi dir="ltr">
-                {formatNumberFa(roundedSavingsPercent(savingsRateBp))}٪
-              </bdi>
+              <bdi dir="ltr">{formatNumberFa(savingsRate)}٪</bdi>
             )
           }
           unit="محاسبه‌شده از درآمد و هزینهٔ همین بازه"
           icon={Target}
-          className="surface-glow"
+          className="surface-glow min-w-0"
         />
       </section>
 
-      <section className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(20rem,1fr)]">
+      <section className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         <SectionCard
           title="روند درآمد و هزینه"
           icon={FileChartColumnIncreasing}
+          className="min-w-0"
         >
-          {trend.length ? (
-            <ChartContainer
-              config={{
-                income: { label: "درآمد", color: "--chart-1" },
-                expense: { label: "هزینه", color: "--chart-6" },
-              }}
-              label="نمودار روند ماهانه درآمد و هزینه به تومان"
-              className="h-72 w-full"
-            >
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart
-                  data={trend}
-                  margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
-                >
-                  <CartesianGrid
-                    stroke="var(--border)"
-                    strokeDasharray="3 5"
-                    vertical={false}
-                  />
-                  <XAxis
-                    dataKey="month"
-                    tickFormatter={monthLabel}
-                    tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-                    axisLine={{ stroke: "var(--border)" }}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    width={52}
-                    tickFormatter={(value: number) =>
-                      `${formatNumberFa(Math.trunc(value / 1_000_000))} م`
-                    }
-                    tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <ChartTooltip
-                    formatter={(value, name) => [
-                      <span dir="rtl" key="value">
-                        <MoneyText
-                          value={{
-                            amount: Number(value ?? 0),
-                            currency: "IRT",
-                          }}
-                        />
-                      </span>,
-                      name === "income" ? "درآمد" : "هزینه",
-                    ]}
-                    labelFormatter={(label) => monthLabel(String(label))}
-                    contentStyle={{
-                      borderRadius: 12,
-                      borderColor: "var(--border)",
-                      backgroundColor: "var(--card)",
-                      color: "var(--foreground)",
-                      direction: "rtl",
-                    }}
-                  />
-                  <Legend
-                    formatter={(value) =>
-                      value === "income" ? "درآمد" : "هزینه"
-                    }
-                    wrapperStyle={{
-                      color: "var(--muted-foreground)",
-                      fontSize: 12,
-                    }}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="income"
-                    stroke="var(--color-income)"
-                    fill="var(--color-income)"
-                    fillOpacity={0.12}
-                    strokeWidth={2.5}
-                    activeDot={{ r: 4 }}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="expense"
-                    stroke="var(--color-expense)"
-                    fill="var(--color-expense)"
-                    fillOpacity={0.08}
-                    strokeWidth={2.5}
-                    activeDot={{ r: 4 }}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </ChartContainer>
-          ) : (
-            <EmptyState title="داده‌ای برای این بازه نیست" />
-          )}
+          <p className="text-caption text-muted-foreground mb-2">
+            محور نمودار: {chartUnit(scale.power)}
+          </p>
+          <ChartContainer
+            config={{
+              income: { label: "درآمد", color: "--chart-1" },
+              expense: { label: "هزینه", color: "--chart-6" },
+            }}
+            label="نمودار روند ماهانه درآمد و هزینه به تومان"
+            className="h-72 max-w-full min-w-0"
+          >
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart
+                data={trend}
+                margin={{ top: 8, right: 2, left: -18, bottom: 0 }}
+              >
+                <CartesianGrid
+                  stroke="var(--border)"
+                  strokeDasharray="3 5"
+                  vertical={false}
+                />
+                <XAxis
+                  dataKey="month"
+                  tickFormatter={monthLabel}
+                  tick={{ fill: "var(--muted-foreground)", fontSize: 9 }}
+                  axisLine={{ stroke: "var(--border)" }}
+                  tickLine={false}
+                  interval="preserveStartEnd"
+                  minTickGap={8}
+                />
+                <YAxis
+                  width={42}
+                  tickFormatter={(value: number) =>
+                    formatNumberFa(Math.round(value))
+                  }
+                  tick={{ fill: "var(--muted-foreground)", fontSize: 9 }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <ChartTooltip
+                  content={({ active, payload, label }) => {
+                    const item = payload?.[0]?.payload as
+                      TrendChartPoint | undefined;
+                    if (!active || !item) return null;
+                    return (
+                      <div className="bg-popover text-popover-foreground border-border space-y-1 rounded-lg border p-3 text-xs shadow-lg">
+                        <p className="mb-2 font-semibold">
+                          {monthLabel(String(label))}
+                        </p>
+                        <p className="text-chart-1 flex items-center justify-between gap-4">
+                          <span>درآمد</span>
+                          <ReportMoney amountMinor={item.incomeMinor} />
+                        </p>
+                        <p className="text-chart-6 flex items-center justify-between gap-4">
+                          <span>هزینه</span>
+                          <ReportMoney amountMinor={item.expenseMinor} />
+                        </p>
+                      </div>
+                    );
+                  }}
+                />
+                <Legend
+                  formatter={(value) =>
+                    value === "income" ? "درآمد" : "هزینه"
+                  }
+                  wrapperStyle={{
+                    color: "var(--muted-foreground)",
+                    fontSize: 12,
+                  }}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="income"
+                  stroke="var(--color-income)"
+                  fill="var(--color-income)"
+                  fillOpacity={0.12}
+                  strokeWidth={2.5}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="expense"
+                  stroke="var(--color-expense)"
+                  fill="var(--color-expense)"
+                  fillOpacity={0.08}
+                  strokeWidth={2.5}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </ChartContainer>
         </SectionCard>
 
-        <SectionCard title="ترکیب هزینه‌ها" icon={WalletCards}>
-          {breakdown.items.length ? (
+        <SectionCard
+          title="ترکیب هزینه‌ها"
+          icon={WalletCards}
+          className="min-w-0"
+        >
+          {data.breakdown.length ? (
             <>
               <ChartContainer
                 config={Object.fromEntries(
-                  breakdown.items.map((item, index) => [
+                  data.breakdown.map((item, index) => [
                     `cat${index}`,
-                    {
-                      label: item.category.name,
-                      color: item.category.colorToken,
-                    },
+                    { label: item.name, color: item.colorToken },
                   ]),
                 )}
-                label="نمودار حلقه‌ای هزینه‌ها بر اساس دسته‌بندی"
-                className="h-56 w-full"
+                label="نمودار سهم دسته‌بندی‌های هزینه"
+                className="mx-auto h-56 max-w-full min-w-0"
               >
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
-                      data={chartItems}
-                      dataKey="amount"
-                      nameKey="label"
+                      data={pieData}
+                      dataKey="share"
+                      nameKey="name"
                       innerRadius={52}
                       outerRadius={82}
                       paddingAngle={2}
                       stroke="none"
                     >
-                      {breakdown.items.map((item) => (
+                      {data.breakdown.map((item) => (
                         <Cell
-                          key={item.category.id}
-                          fill={`var(${item.category.colorToken})`}
+                          key={item.categoryId}
+                          fill={`var(${item.colorToken})`}
                         />
                       ))}
                     </Pie>
                     <ChartTooltip
-                      formatter={(value) => [
-                        `${formatNumberFa(Number(value ?? 0))} تومان`,
-                        "هزینه",
-                      ]}
+                      formatter={(_, name) => [String(name), "دستهٔ هزینه"]}
                     />
                   </PieChart>
                 </ResponsiveContainer>
               </ChartContainer>
-              <ul className="space-y-2">
-                {breakdown.items.map((item) => (
+              <ul className="mt-3 space-y-2">
+                {data.breakdown.map((item) => (
                   <li
-                    key={item.category.id}
-                    className="flex items-start justify-between gap-3 text-sm"
+                    key={item.categoryId}
+                    className="flex min-w-0 items-start justify-between gap-3 text-sm"
                   >
-                    <span className="min-w-0 break-words">
-                      {item.category.name}
-                    </span>
-                    <span className="text-muted-foreground shrink-0">
-                      {formatNumberFa(item.percentage)}٪
+                    <span className="min-w-0 break-words">{item.name}</span>
+                    <span className="shrink-0 text-end">
+                      <span className="text-muted-foreground">
+                        {percentLabel(item.percentageBp)}
+                      </span>
+                      <span
+                        className="text-muted-foreground mx-1"
+                        aria-hidden="true"
+                      >
+                        ·
+                      </span>
+                      <ReportMoney amountMinor={item.amountMinor} />
                     </span>
                   </li>
                 ))}
               </ul>
               <div className="border-border mt-4 border-t pt-3 font-semibold">
-                جمع هزینه: <MoneyText value={breakdown.total} />
+                جمع هزینه:{" "}
+                <ReportMoney amountMinor={data.totals.expenseMinor} />
               </div>
             </>
           ) : (
-            <EmptyState title="هزینه‌ای برای این بازه ثبت نشده" />
+            <EmptyState title="هزینه‌ای برای این بازه ثبت نشده است" />
           )}
         </SectionCard>
       </section>
 
-      <section className="grid gap-5 lg:grid-cols-3">
-        <SectionCard title="خلاصه مالی" icon={WalletCards}>
+      <section className="grid min-w-0 gap-5 lg:grid-cols-3">
+        <SectionCard title="خلاصه مالی" icon={WalletCards} className="min-w-0">
           <p className="text-caption text-muted-foreground">
-            موجودی خالص حساب‌ها
+            موجودی خالص حساب‌های تومانی
           </p>
           <p className="mt-2 text-[clamp(1.1rem,2vw,1.65rem)] font-bold">
-            <MoneyText value={accountBalance} />
+            <ReportMoney amountMinor={data.netBalanceMinor} />
           </p>
-          <p className="text-caption text-muted-foreground mt-2">
-            این عدد از selector حساب‌ها می‌آید و مربوط به ماندهٔ فعلی داده‌های
-            نمایشی است.
-          </p>
-          {accountSummaries.length ? (
+          {data.accountBalances.length ? (
             <ul className="divide-border mt-4 divide-y">
-              {accountSummaries.map(({ account, balance }) => (
+              {data.accountBalances.map((account) => (
                 <li
-                  key={account.id}
-                  className="flex flex-wrap items-start justify-between gap-2 py-2"
+                  key={account.accountId}
+                  className="flex min-w-0 flex-wrap items-start justify-between gap-2 py-2"
                 >
                   <span className="min-w-0 break-words">{account.name}</span>
-                  <MoneyText value={balance} />
+                  <ReportMoney amountMinor={account.balanceMinor} />
                 </li>
               ))}
             </ul>
           ) : (
-            <EmptyState title="حسابی برای نمایش نیست" />
+            <EmptyState title="حساب تومانی برای نمایش نیست" />
           )}
         </SectionCard>
 
         <SectionCard
           title="وضعیت اهداف"
           icon={Target}
-          action={
-            <Link
-              href="/goals"
-              className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}
-            >
-              همهٔ اهداف
-            </Link>
-          }
+          action={<Badge variant="info">نمونه</Badge>}
+          className="min-w-0"
         >
           {goalHighlights.length ? (
             <ul className="space-y-4">
@@ -444,15 +493,17 @@ export function ReportsPageClient({
           )}
         </SectionCard>
 
-        <SectionCard title="بهترین ماه" icon={Award}>
-          {bestMonth ? (
+        <SectionCard title="بهترین ماه" icon={Award} className="min-w-0">
+          {data.bestMonth ? (
             <div className="space-y-3">
-              <Badge variant="success">{monthLabel(bestMonth.month)}</Badge>
+              <Badge variant="success">
+                {monthLabel(data.bestMonth.month)}
+              </Badge>
               <p className="text-caption text-muted-foreground">
                 بیشترین خالص درآمد در بازهٔ انتخاب‌شده
               </p>
               <p className="text-[clamp(1.1rem,2vw,1.65rem)] font-bold">
-                <MoneyText value={getBestMonthNet(bestMonth)} />
+                <ReportMoney amountMinor={data.bestMonth.netMinor} />
               </p>
             </div>
           ) : (
@@ -463,7 +514,8 @@ export function ReportsPageClient({
 
       <p className="text-caption text-muted-foreground flex items-center gap-2">
         <Lightbulb className="text-warning size-4" aria-hidden="true" />
-        گزارش‌ها فقط از داده‌های نمایشی ساخته شده‌اند و مبنای تصمیم مالی نیستند.
+        گزارش‌های مالی فقط تومانی‌اند؛ کارت اهداف نمونه است و دادهٔ آن به دفتر
+        مالی وصل نیست.
       </p>
     </main>
   );

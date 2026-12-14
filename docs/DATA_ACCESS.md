@@ -1,10 +1,14 @@
-# Phase 8-A: ledger data access
+# Phase 8: ledger and report data access
 
 ## Scope and repository selection
 
-`src/features/shared/data-repositories.ts` is the server-only resolver. In normal requests it exposes authenticated Supabase repositories for accounts, categories, and transactions, plus the existing mock repositories for assets, debts, goals, installments, and portfolio. The request-scoped Supabase client is created from the SSR cookie session and each repository validates `auth.getUser()` before a read or write. No service-role key or caller-provided `user_id` is used. The complete mock set is selected only when `E2E_AUTH_BYPASS=true` and `VERCEL` is absent.
+### Server Action module rule
 
-Server Components load data and pass only serializable legacy display money (`number` plus currency) to Client Components. Database money is parsed from decimal TEXT and checked against JavaScript's safe-integer display boundary; it is never rounded or truncated. If an amount is too large for the current UI's exact integer adapter, the read fails with a Persian-safe page error. The app writes only IRT in this phase. Account summaries group balances by currency and never sum different currencies. Transaction and dashboard ledger lists intentionally select IRT rows only; no FX conversion or mixed-currency chart is performed.
+A file with `'use server'` may export only async functions. Keep shared constants, objects, and types in a separate ordinary module; do not export values or types from Server Action modules. This prevents Next.js from rejecting the module at runtime.
+
+`src/features/shared/data-repositories.ts` is the server-only resolver. In normal requests it exposes authenticated Supabase repositories for accounts, categories, transactions, and reports, plus the existing mock repositories for debts, goals, installments, assets, and portfolio. The request-scoped Supabase client is created from the SSR cookie session and each repository validates `auth.getUser()` before a read or write. No service-role key or caller-provided `user_id` is used. The complete mock set is selected only when `E2E_AUTH_BYPASS=true` and `VERCEL` is absent.
+
+Server Components load data and pass serializable props to Client Components. Database money is parsed from decimal TEXT and retained as integer text in reports; report amounts are not converted to floating point. Legacy number-based ledger views still use the checked safe-integer adapter and fail closed rather than rounding or truncating. The app writes only IRT. Account summaries group balances by currency and never sum different currencies. Transaction, dashboard, and report ledger views intentionally select IRT rows only; no FX conversion or mixed-currency chart is performed.
 
 ## Applied RPC contract
 
@@ -35,6 +39,15 @@ A fresh rollback-only contract run on the live project used a synthetic Auth use
 - The UI supports exact safe-integer IRT input/display only for transaction create, transfer and opening balances. Database currencies remain grouped in account summaries, but non-IRT transactions are outside Phase 8-A ledger views and are not included in IRT totals. Large values outside JavaScript's safe integer range fail closed instead of losing precision.
 - Search and pagination are over the rows returned by `get_transactions`; no full-text index or SQL-side filtering was added. Transfers and void rows remain visible in history; transfers and void rows are excluded from period income/expense totals. Transactions cannot be edited in place; the only row action is void.
 
+## Phase 8-B: reports loader (`/reports`)
+
+- `src/features/reports/loader.ts` is the server-side reports loader selected through the same resolver. It calls `get_period_totals(from,to)` and `get_account_balances()` once for each request, then requests `get_transactions` over non-overlapping Jalali-month date ranges. Responses are Zod-validated at the RPC boundary; money crosses and remains as signed/unsigned integer TEXT and becomes `bigint` only in pure ledger selectors.
+- `?period=1m|3m|6m|12m` is Zod-validated; an invalid or repeated value safely falls back to `3m`. The periods mean the current Jalali month-to-date, current plus two months, current plus five months, or current plus eleven months. Range start is the first day of the oldest included Jalali month and range end is explicit `today`; RPC date bounds are inclusive. Each trend point exists even when its month has no transactions.
+- IRT period totals use `get_period_totals`; trend, expense breakdown, and best month use the shared bigint ledger functions. Transfer and void rows do not affect these calculations. The app compares RPC totals with the same period selector when the transaction set is below the cap. Equal best-month net values choose the earlier month in chronological order. Expense shares use exact basis points summing to 10,000.
+- The page is IRT-only. Non-IRT totals, transaction rows, or account balances trigger an explanatory note and are never combined with IRT. Account net balance sums only the IRT rows from `get_account_balances()`. The goal-status card is still mock and carries its own `نمونه` badge.
+- Analysis transactions are capped at 5,000 IRT rows, fetched newest Jalali month first. The UI shows a notice when the cap is hit; the `get_period_totals` stat cards remain full database aggregates. **Scale limitation:** `get_transactions` has no limit/offset/cursor argument, so the database still returns every row in each requested month before the application applies its cap. A large individual month can therefore exceed the in-memory cap. A future additive SQL aggregate/pagination design should replace this approach; no schema, migration, or policy change was made in Phase 8-B.
+- The live read-only catalog confirmed both RPCs accept inclusive `BETWEEN` bounds. A synthetic authenticated contract test inserted only fake rows inside `BEGIN` and finished with `ROLLBACK`; six assertions passed for start/end inclusivity, out-of-range exclusion, transfer exclusion, void-aware totals, and history row visibility. No owner identity or persistent test data was used. This verifies RPC behavior, not a signed-in browser session.
+
 ## Owner's manual app checklist
 
 The following is not verified by the sandbox. After deploying with the canonical origin and an owner-controlled login:
@@ -44,6 +57,7 @@ The following is not verified by the sandbox. After deploying with the canonical
 3. Transfer between two IRT accounts, confirm both derived balances move and income/expense totals do not.
 4. Filter by dates (both endpoints and one-sided), type, category, account and Persian text; reload/bookmark the URL and verify the 25-row pagination.
 5. Void an active transaction and confirm its history remains, the status is visible, balances/totals update, and no edit/delete action exists.
-6. Verify no non-IRT amount is included in an IRT total and the out-of-scope goals, installments, debts, assets, portfolio, reports, notes and notifications remain marked `داده نمایشی`.
+6. Compare `/reports?period=1m` with the current Jalali month in `/transactions` and `/dashboard`: income, expense, profit/loss, savings rate, monthly trend and category shares should agree. Confirm the IRT account-balance sum matches `/accounts`; select `3m`, `6m`, and `12m`, reload/bookmark the URL, and verify every metric changes together. Check the sample badge is limited to the goals card and that negative amounts keep the sign before the digits.
+7. Verify no non-IRT amount is included in an IRT total. Goals, installments, debts, assets, portfolio, notes and notifications remain mock-backed and individually labeled where applicable; `/reports` itself is real except for the goals card.
 
 Successful live SQL contract tests do not substitute for this browser/deployment checklist.

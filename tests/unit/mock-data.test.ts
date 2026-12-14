@@ -42,7 +42,8 @@ describe("Phase 3 mock ledger consistency", () => {
         expect(accountIds.has(transaction.toAccountId)).toBe(true);
       } else {
         expect(accountIds.has(transaction.accountId)).toBe(true);
-        expect(categoryIds.has(transaction.categoryId)).toBe(true);
+        if (transaction.categoryId)
+          expect(categoryIds.has(transaction.categoryId)).toBe(true);
       }
     }
   });

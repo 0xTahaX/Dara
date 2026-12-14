@@ -14,7 +14,7 @@ type TransactionBase = {
 export type IncomeExpenseTransaction = TransactionBase & {
   type: "income" | "expense";
   accountId: string;
-  categoryId: string;
+  categoryId?: string;
 };
 
 export type Transfer = TransactionBase & {

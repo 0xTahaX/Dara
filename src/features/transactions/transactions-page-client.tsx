@@ -461,7 +461,10 @@ export function TransactionsPageClient({
                                 </span>
                               )}
                               <span className="text-caption truncate">
-                                {category?.name ?? "انتقال بین حساب‌ها"}
+                                {category?.name ??
+                                  (transaction.type === "transfer"
+                                    ? "انتقال بین حساب‌ها"
+                                    : "بدون دسته‌بندی")}
                               </span>
                             </div>
                           </TableCell>
@@ -530,8 +533,11 @@ export function TransactionsPageClient({
                           )}
                         </div>
                         <p className="text-caption text-muted-foreground mt-1 truncate">
-                          {category?.name ?? "انتقال"} ·{" "}
-                          {formatJalaliDate(transaction.date, "short")}
+                          {category?.name ??
+                            (transaction.type === "transfer"
+                              ? "انتقال"
+                              : "بدون دسته‌بندی")}{" "}
+                          · {formatJalaliDate(transaction.date, "short")}
                         </p>
                       </div>
                       <div className="shrink-0 text-end">

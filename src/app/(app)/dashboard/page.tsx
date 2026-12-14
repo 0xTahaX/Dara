@@ -1,4 +1,9 @@
-import { formatJalaliDate, getJalaliMonthKey } from "@/lib/format/dates";
+import {
+  formatJalaliDate,
+  getJalaliDateKey,
+  getJalaliMonthKey,
+} from "@/lib/format/dates";
+import { getTodayIsoDate } from "@/lib/format/jalali-date";
 import { getAuthenticatedContext } from "@/lib/auth/server-user";
 import { getRepositories } from "@/features/shared/data-repositories";
 import { getAccountOverview } from "@/features/accounts/selectors";
@@ -81,13 +86,16 @@ export default async function DashboardPage() {
           amount: safeIrtNumber(totalIrtMinor.toString()),
           currency: "IRT" as const,
         };
-  const monthKey = getJalaliMonthKey(new Date());
-  const period = { startDate: `${monthKey}-01`, endDate: `${monthKey}-31` };
+  const now = new Date();
+  const today = getTodayIsoDate(now);
+  const todayJalali = getJalaliDateKey(today);
+  const monthKey = getJalaliMonthKey(today);
+  const period = { startDate: `${monthKey}-01`, endDate: todayJalali };
   const currentRange = toLedgerRange(period);
   const monthKeys = getRecentJalaliMonthKeys(monthKey, 12);
   const yearPeriod = {
     startDate: `${monthKeys[0]}-01`,
-    endDate: `${monthKeys[11]}-31`,
+    endDate: todayJalali,
   };
   const yearRange = toLedgerRange(yearPeriod);
   // Chart selectors intentionally cap the RPC result before domain aggregation/rendering.
@@ -109,7 +117,7 @@ export default async function DashboardPage() {
   return (
     <DashboardClient
       userName={appUser?.name ?? "کاربر"}
-      today={formatJalaliDate(new Date(), "long")}
+      today={formatJalaliDate(now, "long")}
       totalBalance={totalBalance}
       monthTotals={
         rpcTotals

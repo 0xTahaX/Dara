@@ -1,3 +1,7 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -17,6 +21,18 @@ import * as ledgerActions from "@/app/actions/ledger";
 import { ledgerErrorMessages } from "@/lib/ledger/error-messages";
 
 const id = "a8000000-1111-4111-8111-111111111111";
+const sourceRoot = fileURLToPath(new URL("../../src", import.meta.url));
+
+function sourceFiles(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name);
+    return entry.isDirectory()
+      ? sourceFiles(path)
+      : /\.tsx?$/.test(entry.name)
+        ? [path]
+        : [];
+  });
+}
 
 describe("Supabase ledger row validation", () => {
   it("accepts text money and known currency columns", () => {
@@ -53,7 +69,7 @@ describe("Supabase ledger row validation", () => {
         currency_code: "IRT",
         description: "test",
         account_id: id,
-        category_id: "b8000000-1111-4111-8111-111111111111",
+        category_id: null,
         from_account_id: null,
         to_account_id: null,
         voided_at: null,
@@ -63,6 +79,7 @@ describe("Supabase ledger row validation", () => {
       }),
     );
     expect(transaction.amount).toEqual({ amount: 987, currency: "IRT" });
+    expect(transaction).not.toHaveProperty("categoryId");
   });
 
   it("rejects JSON numeric money, unknown currencies, and malformed relationships", () => {
@@ -94,6 +111,55 @@ describe("Supabase ledger row validation", () => {
 });
 
 describe("ledger error mapping", () => {
+  it("limits every use-server file under src to exported async functions", () => {
+    const files = sourceFiles(sourceRoot);
+    const serverFiles = files.filter((file) => {
+      const source = ts.createSourceFile(
+        file,
+        readFileSync(file, "utf8"),
+        ts.ScriptTarget.Latest,
+        true,
+      );
+      return source.statements.some(
+        (statement) =>
+          ts.isExpressionStatement(statement) &&
+          ts.isStringLiteral(statement.expression) &&
+          statement.expression.text === "use server",
+      );
+    });
+
+    expect(serverFiles.length).toBeGreaterThan(0);
+    for (const file of serverFiles) {
+      const source = ts.createSourceFile(
+        file,
+        readFileSync(file, "utf8"),
+        ts.ScriptTarget.Latest,
+        true,
+      );
+      const exportedStatements = source.statements.filter((statement) =>
+        ts.canHaveModifiers(statement)
+          ? (ts.getModifiers(statement) ?? []).some(
+              (modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword,
+            )
+          : false,
+      );
+
+      expect(exportedStatements.length, file).toBeGreaterThan(0);
+      expect(
+        exportedStatements.every(
+          (statement) =>
+            ts.isFunctionDeclaration(statement) &&
+            Boolean(
+              statement.modifiers?.some(
+                (modifier) => modifier.kind === ts.SyntaxKind.AsyncKeyword,
+              ),
+            ),
+        ),
+        file,
+      ).toBe(true);
+    }
+  });
+
   it("exports only functions from the use-server action module", () => {
     expect(
       Object.values(ledgerActions).every(
