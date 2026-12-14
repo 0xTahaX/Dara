@@ -34,7 +34,7 @@ Applied migrations are immutable. Add a new migration for any correction. Preser
 - Payment retries are keyed/idempotent. Void through `void_installment_payment` changes both payment and linked transaction in one transaction. The generic `void_transaction(uuid,text)` rejects linked installment transactions with `INSTALLMENT_PAYMENT_REQUIRES_DEDICATED_VOID`.
 - An active payment locks schedule changes with `SCHEDULE_LOCKED_AFTER_PAYMENT`; title/store/note remain editable. Voiding all active payments reopens schedule editing. A schedule edit that would discard payment-linked history is rejected.
 - All three tables have RLS enabled and forced, each with one owner-only authenticated SELECT policy. Authenticated receives selected non-money columns only; direct table DML, amount columns, and idempotency keys are not granted. RPC execution is granted only to `authenticated`. Catalog privilege checks observed no `anon` or `service_role` table/column or RPC access, including private schedule-validation helpers.
-- SECURITY DEFINER RPCs use `auth.uid()`, empty `search_path`, qualified objects, ownership predicates, and restricted execution grants. Client-supplied `user_id` is not part of any RPC contract.
+- SECURITY DEFINER is necessary at the RPC boundary: mutation RPCs need atomic DML while direct table writes are revoked; read RPCs must read exact numeric amount columns intentionally withheld from direct SELECT and serialize them as text/JSON text. Every public definer RPC checks `auth.uid()` and owner scope, uses an empty `search_path`, qualifies objects, and has a restricted execute grant. Private trigger/validation helpers have no application-role execute grants. Client-supplied `user_id` is not part of any RPC contract.
 
 ## SQL verification
 
