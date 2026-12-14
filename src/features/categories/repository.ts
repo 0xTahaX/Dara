@@ -5,7 +5,7 @@ export interface CategoriesRepository {
   list(): Promise<Category[]>;
 }
 
-// Supplies categories behind the interface used by app pages.
+// Supplies preview categories while the other feature repositories use Supabase.
 export class MockCategoriesRepository implements CategoriesRepository {
   async list() {
     return MOCK_CATEGORIES.map((category) => ({ ...category }));

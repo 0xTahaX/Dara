@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { toast } from "sonner";
+import { createTransactionAction } from "@/app/actions/ledger";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -43,13 +44,15 @@ const transactionFormSchema = z.object({
 
 type TransactionFormValues = z.infer<typeof transactionFormSchema>;
 
-// Collects a valid mock transaction request and deliberately does not persist it.
+// Validates the form in the browser; the server action repeats every boundary check.
 export function NewTransactionDialog({
   accounts,
   categories,
+  isMockData = false,
 }: {
   accounts: Account[];
   categories: Category[];
+  isMockData?: boolean;
 }) {
   const form = useForm<TransactionFormValues>({
     resolver: zodResolver(transactionFormSchema),
@@ -67,11 +70,24 @@ export function NewTransactionDialog({
     (category) => category.type === type,
   );
 
-  const onSubmit = form.handleSubmit(() => {
-    toast.info("نمایشی: ذخیره نشد", {
-      description:
-        "این نسخه فقط برای پیش‌نمایش فرم است و اطلاعات را نگه نمی‌دارد.",
+  const onSubmit = form.handleSubmit(async (values) => {
+    if (isMockData) {
+      toast.info("دادهٔ نمایشی: تراکنش ذخیره نشد.");
+      form.reset();
+      return;
+    }
+    if (values.amount === undefined) return;
+    const result = await createTransactionAction({
+      ...values,
+      amountMinor: String(BigInt(values.amount)),
+      description: values.description || null,
+      idempotencyKey: crypto.randomUUID(),
     });
+    if (!result.ok) {
+      toast.error(result.message);
+      return;
+    }
+    toast.success("تراکنش ثبت شد.");
     form.reset();
   });
 
@@ -84,7 +100,9 @@ export function NewTransactionDialog({
         <DialogHeader>
           <DialogTitle>ثبت تراکنش جدید</DialogTitle>
           <DialogDescription>
-            فرم نمونه است؛ با ثبت، اطلاعات ذخیره نخواهد شد.
+            {isMockData
+              ? "فرم نمونه است؛ با ثبت، اطلاعات ذخیره نمی‌شود."
+              : "تراکنش به‌صورت امن در دفتر مالی ثبت می‌شود."}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={onSubmit} className="space-y-4">

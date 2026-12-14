@@ -1,10 +1,12 @@
 import type { LucideIcon } from "lucide-react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 export type StatCardProps = {
   title: string;
+  badge?: string;
   value: React.ReactNode;
   unit?: string;
   icon?: LucideIcon;
@@ -18,6 +20,7 @@ export type StatCardProps = {
 // Summarizes a display-only metric with an optional trend and sparkline slot.
 export function StatCard({
   title,
+  badge,
   value,
   unit,
   icon: Icon,
@@ -39,7 +42,10 @@ export function StatCard({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-caption text-muted-foreground">{title}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-caption text-muted-foreground">{title}</p>
+            {badge && <Badge variant="neutral">{badge}</Badge>}
+          </div>
           <p className="text-foreground mt-2 max-w-full text-[clamp(1rem,2.2vw,1.75rem)] leading-tight font-bold break-words">
             {value}
           </p>

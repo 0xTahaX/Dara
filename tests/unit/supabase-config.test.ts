@@ -15,6 +15,12 @@ describe("public Supabase configuration", () => {
     expect(isSupabaseConfigured()).toBe(false);
   });
 
+  it("refuses a URL with a path instead of silently stripping it", () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://project.example.test/path");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "public-key");
+    expect(getSupabasePublicConfig()).toBeNull();
+  });
+
   it("prefers the publishable key and falls back to the public anon key", () => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://project.example.test");
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", " publishable ");

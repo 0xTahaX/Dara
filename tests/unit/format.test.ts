@@ -33,6 +33,15 @@ describe("Persian display formatters", () => {
     expect(markup).toContain("−۸٬۰۰۰٬۰۰۰");
   });
 
+  it("formats currency minor units exactly without implying a Toman total", () => {
+    const markup = renderToStaticMarkup(
+      createElement(MoneyText, { value: { amount: -1234, currency: "USD" } }),
+    );
+    expect(markup).toContain("−۱۲٫۳۴");
+    expect(markup).toContain("USD");
+    expect(markup).not.toContain("تومان");
+  });
+
   it("appends the toman unit without modifying a positive value", () => {
     expect(formatToman("2500000")).toBe("۲٬۵۰۰٬۰۰۰ تومان");
   });

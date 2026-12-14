@@ -1,6 +1,8 @@
 import { cn } from "@/lib/utils";
 import type { Money } from "./types";
 import { formatNumberFa } from "@/lib/format/numbers";
+import { currencyDefinition } from "@/lib/money/currencies";
+import { toDecimalString } from "@/lib/money/decimal";
 
 // Displays the amount in an isolated LTR run and lets its unit wrap separately.
 export function MoneyText({
@@ -22,9 +24,16 @@ export function MoneyText({
     >
       <bdi dir="ltr" className="whitespace-nowrap">
         {showPositiveSign && value.amount > 0 ? "+" : ""}
-        {formatNumberFa(value.amount)}
+        {formatNumberFa(
+          toDecimalString({
+            amount: BigInt(value.amount),
+            currency: value.currency,
+          }),
+        )}
       </bdi>
-      <span className="text-[0.78em] whitespace-nowrap">تومان</span>
+      <span className="text-[0.78em] whitespace-nowrap">
+        {currencyDefinition(value.currency).symbol}
+      </span>
     </span>
   );
 }

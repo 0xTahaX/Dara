@@ -1,0 +1,448 @@
+import "server-only";
+
+import { z } from "zod";
+import { isE2eAuthBypassEnabled } from "@/lib/auth/e2e-bypass";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { MockAccountsRepository } from "@/features/accounts/repository";
+import type { Account } from "@/features/accounts/types";
+import { MockCategoriesRepository } from "@/features/categories/repository";
+import type { Category } from "@/features/categories/types";
+import { MockTransactionsRepository } from "@/features/transactions/repository";
+import type { Transaction } from "@/features/transactions/types";
+import { assetsRepository } from "@/features/assets/repository";
+import { debtsRepository } from "@/features/debts/repository";
+import { goalsRepository } from "@/features/goals/repository";
+import { installmentsRepository } from "@/features/installments/repository";
+import { portfolioRepository } from "@/features/portfolio/repository";
+import type { AccountsRepository } from "@/features/accounts/repository";
+import type { CategoriesRepository } from "@/features/categories/repository";
+import type {
+  TransactionsRepository,
+  TransactionListFilters,
+  TransactionPage,
+} from "@/features/transactions/repository";
+import { paginateTransactionRows } from "@/features/transactions/pagination";
+
+const uuid = z.string().uuid();
+const moneyText = z.string().regex(/^(0|[1-9][0-9]*)$/);
+const currencies = ["IRT", "USD", "EUR", "AED", "USDT", "BTC", "ETH"] as const;
+const currency = z.enum(currencies);
+const accountRowSchema = z.object({
+  id: uuid,
+  name: z.string(),
+  account_type: z.enum(["cash", "wallet", "bank"]),
+  institution: z.string().nullable(),
+  opening_balance_minor: moneyText,
+  currency_code: currency,
+});
+const accountBalanceSchema = z.array(
+  z.object({
+    account_id: uuid,
+    currency_code: currency,
+    balance_minor: moneyText,
+  }),
+);
+const categoryRowSchema = z.object({
+  id: uuid,
+  name: z.string(),
+  category_type: z.enum(["income", "expense"]),
+  icon_key: z.enum([
+    "briefcase",
+    "sparkles",
+    "coins",
+    "shopping-bag",
+    "home",
+    "car",
+    "heart",
+    "coffee",
+    "credit-card",
+  ]),
+  color_token: z.enum([
+    "--chart-1",
+    "--chart-2",
+    "--chart-3",
+    "--chart-4",
+    "--chart-5",
+    "--chart-6",
+  ]),
+});
+const transactionRowSchema = z
+  .object({
+    id: uuid,
+    type: z.enum(["income", "expense", "transfer"]),
+    status: z.enum(["active", "void"]),
+    transaction_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    amount_minor: moneyText,
+    currency_code: currency,
+    description: z.string().nullable(),
+    account_id: uuid.nullable(),
+    category_id: uuid.nullable(),
+    from_account_id: uuid.nullable(),
+    to_account_id: uuid.nullable(),
+    voided_at: z.string().nullable(),
+    void_reason: z.string().nullable(),
+    created_at: z.string(),
+    updated_at: z.string(),
+  })
+  .superRefine((row, context) => {
+    const validShape =
+      row.type === "transfer"
+        ? row.account_id === null &&
+          row.category_id === null &&
+          Boolean(
+            row.from_account_id &&
+            row.to_account_id &&
+            row.from_account_id !== row.to_account_id,
+          )
+        : Boolean(
+            row.account_id &&
+            row.category_id &&
+            row.from_account_id === null &&
+            row.to_account_id === null,
+          );
+    if (!validShape)
+      context.addIssue({
+        code: "custom",
+        message: "Invalid transaction relationship shape.",
+      });
+    const validVoidState =
+      row.status === "active"
+        ? row.voided_at === null && row.void_reason === null
+        : Boolean(row.voided_at && row.void_reason?.trim());
+    if (!validVoidState)
+      context.addIssue({
+        code: "custom",
+        message: "Invalid transaction status metadata.",
+      });
+  });
+const periodTotalsSchema = z.array(
+  z.object({
+    currency_code: currency,
+    income_minor: moneyText,
+    expense_minor: moneyText,
+    net_minor: z.string().regex(/^-?(0|[1-9][0-9]*)$/),
+  }),
+);
+
+function exactAmount(text: string): number {
+  const value = BigInt(text);
+  if (value > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new Error("مبلغ این رکورد از محدودهٔ نمایش امن این نسخه بیشتر است.");
+  }
+  return Number(value);
+}
+
+export function mapAccountRow(row: z.infer<typeof accountRowSchema>): Account {
+  return {
+    id: row.id,
+    name: row.name,
+    type: row.account_type,
+    ...(row.institution ? { institution: row.institution } : {}),
+    openingBalance: {
+      amount: exactAmount(row.opening_balance_minor),
+      currency: row.currency_code,
+    },
+  };
+}
+
+export function mapTransactionRow(
+  row: z.infer<typeof transactionRowSchema>,
+): Transaction {
+  if (row.currency_code !== "IRT") {
+    throw new TypeError("Non-IRT rows are excluded from the IRT transaction UI.");
+  }
+  const common = {
+    id: row.id,
+    description: row.description ?? "",
+    date: row.transaction_date,
+    amount: { amount: exactAmount(row.amount_minor), currency: "IRT" as const },
+    status: row.status,
+  };
+  if (row.type === "transfer") {
+    if (!row.from_account_id || !row.to_account_id)
+      throw new Error("Invalid transfer response.");
+    return {
+      ...common,
+      type: "transfer",
+      fromAccountId: row.from_account_id,
+      toAccountId: row.to_account_id,
+    };
+  }
+  if (!row.account_id || !row.category_id)
+    throw new Error("Invalid transaction response.");
+  return {
+    ...common,
+    type: row.type,
+    accountId: row.account_id,
+    categoryId: row.category_id,
+  };
+}
+
+async function ownerClient() {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) throw new Error("پیکربندی Supabase کامل نیست.");
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !data.user)
+    throw new Error("برای مشاهدهٔ دفتر مالی وارد حساب شوید.");
+  return supabase;
+}
+
+class SupabaseAccountsRepository implements AccountsRepository {
+  async list() {
+    const supabase = await ownerClient();
+    const { data, error } = await supabase
+      .from("accounts")
+      .select(
+        "id,name,account_type,institution,opening_balance_minor,currency_code",
+      )
+      .order("created_at");
+    if (error) throw new Error("خواندن حساب‌ها انجام نشد.");
+    return z.array(accountRowSchema).parse(data).map(mapAccountRow);
+  }
+
+  async create(input: {
+    name: string;
+    type: Account["type"];
+    openingBalanceMinor: string;
+    institution?: string;
+  }) {
+    const supabase = await ownerClient();
+    const { data, error } = await supabase.rpc("create_account", {
+      p_name: input.name,
+      p_account_type: input.type,
+      p_currency_code: "IRT",
+      p_opening_balance_minor: input.openingBalanceMinor,
+      p_institution: input.institution ?? null,
+    });
+    if (error) throw error;
+    return uuid.parse(data);
+  }
+
+  async getBalances() {
+    const supabase = await ownerClient();
+    const { data, error } = await supabase.rpc("get_account_balances");
+    if (error) throw new Error("خواندن موجودی حساب‌ها انجام نشد.");
+    return accountBalanceSchema.parse(data).map((row) => ({
+      accountId: row.account_id,
+      currency: row.currency_code,
+      balanceMinor: row.balance_minor,
+    }));
+  }
+}
+
+class SupabaseCategoriesRepository implements CategoriesRepository {
+  async list(): Promise<Category[]> {
+    const supabase = await ownerClient();
+    const { data, error } = await supabase
+      .from("categories")
+      .select("id,name,category_type,icon_key,color_token")
+      .order("created_at");
+    if (error) throw new Error("خواندن دسته‌بندی‌ها انجام نشد.");
+    return z
+      .array(categoryRowSchema)
+      .parse(data)
+      .map((row) => ({
+        id: row.id,
+        name: row.name,
+        type: row.category_type,
+        icon: row.icon_key,
+        colorToken: row.color_token,
+      }));
+  }
+}
+
+class SupabaseTransactionsRepository implements TransactionsRepository {
+  async list(filters: TransactionListFilters = {}) {
+    const supabase = await ownerClient();
+    const { data, error } = await supabase.rpc("get_transactions", {
+      p_from_date: filters.fromDate && filters.toDate ? filters.fromDate : null,
+      p_to_date: filters.fromDate && filters.toDate ? filters.toDate : null,
+    });
+    if (error) throw new Error("خواندن تراکنش‌ها انجام نشد.");
+    const rows = z
+      .array(transactionRowSchema)
+      .parse(data)
+      .filter((row) => row.currency_code === "IRT")
+      .map(mapTransactionRow);
+    const [accountResult, categoryResult] = await Promise.all([
+      supabase.from("accounts").select("id,name"),
+      supabase.from("categories").select("id,name"),
+    ]);
+    if (accountResult.error || categoryResult.error) {
+      throw new Error("خواندن نام حساب‌ها و دسته‌بندی‌ها انجام نشد.");
+    }
+    const accountData = accountResult.data;
+    const categoryData = categoryResult.data;
+    const accountNames = new Map(
+      z
+        .array(z.object({ id: uuid, name: z.string() }))
+        .parse(accountData)
+        .map((row) => [row.id, row.name]),
+    );
+    const categoryNames = new Map(
+      z
+        .array(z.object({ id: uuid, name: z.string() }))
+        .parse(categoryData)
+        .map((row) => [row.id, row.name]),
+    );
+    const query = filters.query?.trim().toLocaleLowerCase("fa-IR");
+    return rows.filter((tx) => {
+      if (filters.fromDate && tx.date < filters.fromDate) return false;
+      if (filters.toDate && tx.date > filters.toDate) return false;
+      if (filters.type && tx.type !== filters.type) return false;
+      if (
+        filters.categoryId &&
+        (tx.type === "transfer" || tx.categoryId !== filters.categoryId)
+      )
+        return false;
+      if (
+        filters.accountId &&
+        (tx.type === "transfer"
+          ? tx.fromAccountId !== filters.accountId &&
+            tx.toAccountId !== filters.accountId
+          : tx.accountId !== filters.accountId)
+      )
+        return false;
+      if (query) {
+        const relatedNames =
+          tx.type === "transfer"
+            ? [
+                accountNames.get(tx.fromAccountId),
+                accountNames.get(tx.toAccountId),
+              ]
+            : [
+                accountNames.get(tx.accountId),
+                categoryNames.get(tx.categoryId),
+              ];
+        if (
+          ![tx.description, ...relatedNames]
+            .filter(Boolean)
+            .join(" ")
+            .toLocaleLowerCase("fa-IR")
+            .includes(query)
+        )
+          return false;
+      }
+      return true;
+    });
+  }
+
+  async page(filters: TransactionListFilters = {}): Promise<TransactionPage> {
+    const filtered = await this.list(filters);
+    return paginateTransactionRows(filtered, filters.page);
+  }
+
+  async create(input: {
+    type: "income" | "expense";
+    date: string;
+    amountMinor: string;
+    accountId: string;
+    categoryId: string;
+    description: string | null;
+    idempotencyKey: string;
+  }) {
+    const supabase = await ownerClient();
+    const { data, error } = await supabase.rpc("create_transaction", {
+      p_type: input.type,
+      p_transaction_date: input.date,
+      p_amount_minor: input.amountMinor,
+      p_currency_code: "IRT",
+      p_account_id: input.accountId,
+      p_category_id: input.categoryId,
+      p_description: input.description,
+      p_idempotency_key: input.idempotencyKey,
+    });
+    if (error) throw error;
+    return uuid.parse(data);
+  }
+
+  async transfer(input: {
+    date: string;
+    amountMinor: string;
+    fromAccountId: string;
+    toAccountId: string;
+    description: string | null;
+    idempotencyKey: string;
+  }) {
+    const supabase = await ownerClient();
+    const { data, error } = await supabase.rpc("create_transfer", {
+      p_from_account_id: input.fromAccountId,
+      p_to_account_id: input.toAccountId,
+      p_amount_minor: input.amountMinor,
+      p_currency_code: "IRT",
+      p_transaction_date: input.date,
+      p_idempotency_key: input.idempotencyKey,
+      p_description: input.description,
+    });
+    if (error) throw error;
+    return uuid.parse(data);
+  }
+
+  async void(transactionId: string, reason = "ابطال به درخواست کاربر") {
+    const supabase = await ownerClient();
+    const { data, error } = await supabase.rpc("void_transaction", {
+      p_transaction_id: transactionId,
+      p_void_reason: reason,
+    });
+    if (error) throw error;
+    return uuid.parse(data);
+  }
+
+  async periodTotals(fromDate: string, toDate: string) {
+    const supabase = await ownerClient();
+    const { data, error } = await supabase.rpc("get_period_totals", {
+      p_from_date: fromDate,
+      p_to_date: toDate,
+    });
+    if (error) throw new Error("خواندن جمع دوره انجام نشد.");
+    return periodTotalsSchema.parse(data);
+  }
+}
+
+export type DaraRepositories = {
+  isMockData: boolean;
+  accounts: AccountsRepository;
+  categories: CategoriesRepository;
+  transactions: TransactionsRepository;
+  assets: typeof assetsRepository;
+  debts: typeof debtsRepository;
+  goals: typeof goalsRepository;
+  installments: typeof installmentsRepository;
+  portfolio: typeof portfolioRepository;
+};
+
+// Only the CI-only auth bypass receives mocks for every repository domain.
+export async function getRepositories(): Promise<DaraRepositories> {
+  if (isE2eAuthBypassEnabled()) {
+    return {
+      isMockData: true,
+      accounts: new MockAccountsRepository(),
+      categories: new MockCategoriesRepository(),
+      transactions: new MockTransactionsRepository(),
+      assets: assetsRepository,
+      debts: debtsRepository,
+      goals: goalsRepository,
+      installments: installmentsRepository,
+      portfolio: portfolioRepository,
+    };
+  }
+  return {
+    isMockData: false,
+    accounts: new SupabaseAccountsRepository(),
+    categories: new SupabaseCategoriesRepository(),
+    transactions: new SupabaseTransactionsRepository(),
+    assets: assetsRepository,
+    debts: debtsRepository,
+    goals: goalsRepository,
+    installments: installmentsRepository,
+    portfolio: portfolioRepository,
+  };
+}
+
+export const repositorySchemas = {
+  accountRowSchema,
+  accountBalanceSchema,
+  categoryRowSchema,
+  transactionRowSchema,
+  periodTotalsSchema,
+};

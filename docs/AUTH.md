@@ -79,3 +79,7 @@ The profile route reads the user's own profile row and falls back to the email l
 - [ ] Define and implement sessions/revocation, account deletion/data-retention policy, and admin recovery workflows.
 - [ ] Protect or remove `/design-system` before production; verify auth pages and callback on the real production domain.
 - [ ] Connect financial repositories only in Phase 8, after owner-approved data access and RLS verification.
+
+## Phase 8-A configuration and logging hardening
+
+`NEXT_PUBLIC_SUPABASE_URL` is accepted only as a strict origin: HTTPS, or HTTP on exactly `localhost`. Paths (including a trailing slash), query strings, fragments, credentials and surrounding whitespace are rejected rather than stripped; auth surfaces a clear Persian setup message. Auth action failures log only `{ action, code, status, name }`; provider messages, email addresses, passwords and tokens are not included.

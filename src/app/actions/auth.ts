@@ -13,8 +13,16 @@ import {
 } from "@/lib/auth/schemas";
 import { getVerifiedAuthUser } from "@/lib/auth/server-user";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { logAuthActionError } from "@/lib/auth/safe-auth-log";
+import { isSupabaseOrigin } from "@/lib/supabase/origin";
+import { SUPABASE_URL_CONFIGURATION_MESSAGE } from "@/lib/supabase/config";
 
-const NOT_CONFIGURED = "احراز هویت هنوز پیکربندی نشده است.";
+function notConfiguredMessage() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  return url && !isSupabaseOrigin(url)
+    ? SUPABASE_URL_CONFIGURATION_MESSAGE
+    : "احراز هویت هنوز پیکربندی نشده است.";
+}
 
 function invalidState(error: {
   flatten: () => { fieldErrors: Record<string, string[] | undefined> };
@@ -33,15 +41,8 @@ function invalidState(error: {
 async function callbackUrl(path: string): Promise<string | null> {
   const configuredOrigin = process.env.NEXT_PUBLIC_SITE_URL;
   if (configuredOrigin) {
-    try {
-      const origin = new URL(configuredOrigin);
-      if (origin.protocol !== "https:" && origin.hostname !== "localhost") {
-        return null;
-      }
-      return new URL(path, origin).toString();
-    } catch {
-      return null;
-    }
+    if (!isSupabaseOrigin(configuredOrigin)) return null;
+    return new URL(path, configuredOrigin).toString();
   }
   if (process.env.NODE_ENV === "development") {
     return new URL(path, "http://localhost:3000").toString();
@@ -60,10 +61,11 @@ export async function loginAction(
   if (!parsed.success) return invalidState(parsed.error);
 
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return { kind: "message", message: NOT_CONFIGURED };
+  if (!supabase) return { kind: "message", message: notConfiguredMessage() };
 
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) {
+    logAuthActionError("login", error);
     return {
       kind: "auth-error",
       message: mapSupabaseAuthError(error, "login"),
@@ -87,7 +89,7 @@ export async function signupAction(
   if (!parsed.success) return invalidState(parsed.error);
 
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return { kind: "message", message: NOT_CONFIGURED };
+  if (!supabase) return { kind: "message", message: notConfiguredMessage() };
 
   const emailRedirectTo = await callbackUrl("/auth/callback?next=%2Fdashboard");
   if (!emailRedirectTo) {
@@ -106,6 +108,7 @@ export async function signupAction(
     },
   });
   if (error) {
+    logAuthActionError("signup", error);
     return {
       kind: "auth-error",
       message: mapSupabaseAuthError(error, "signup"),
@@ -136,7 +139,7 @@ export async function forgotPasswordAction(
   if (!parsed.success) return invalidState(parsed.error);
 
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return { kind: "message", message: NOT_CONFIGURED };
+  if (!supabase) return { kind: "message", message: notConfiguredMessage() };
 
   const callback = await callbackUrl(
     "/auth/callback?flow=recovery&next=%2Freset-password%3Frecovery%3D1",
@@ -156,6 +159,7 @@ export async function forgotPasswordAction(
   );
 
   if (error) {
+    logAuthActionError("forgot-password", error);
     const combined = `${error.code ?? ""} ${error.message}`.toLowerCase();
     if (/user_not_found|email_not_found|not found/.test(combined)) {
       return {
@@ -203,17 +207,19 @@ export async function resetPasswordAction(
   if (!parsed.success) return invalidState(parsed.error);
 
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return { kind: "message", message: NOT_CONFIGURED };
+  if (!supabase) return { kind: "message", message: notConfiguredMessage() };
   const { error } = await supabase.auth.updateUser({
     password: parsed.data.password,
   });
   if (error) {
+    logAuthActionError("reset-password", error);
     return {
       kind: "auth-error",
       message: mapSupabaseAuthError(error, "reset"),
     };
   }
-  await supabase.auth.signOut();
+  const { error: signOutError } = await supabase.auth.signOut();
+  if (signOutError) logAuthActionError("sign-out", signOutError);
   redirect("/login?passwordChanged=1");
 }
 
@@ -229,7 +235,7 @@ export async function updateProfileAction(
   const user = await getVerifiedAuthUser();
   if (!user) redirect("/login");
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return { kind: "message", message: NOT_CONFIGURED };
+  if (!supabase) return { kind: "message", message: notConfiguredMessage() };
 
   const { error } = await supabase
     .from("profiles")
@@ -258,20 +264,25 @@ export async function changePasswordAction(
   if (!parsed.success) return invalidState(parsed.error);
 
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return { kind: "message", message: NOT_CONFIGURED };
+  if (!supabase) return { kind: "message", message: notConfiguredMessage() };
   const { error } = await supabase.auth.updateUser({
     password: parsed.data.password,
   });
-  if (error)
+  if (error) {
+    logAuthActionError("change-password", error);
     return {
       kind: "auth-error",
       message: mapSupabaseAuthError(error, "reset"),
     };
+  }
   return { kind: "success", message: "رمز عبور تغییر کرد." };
 }
 
 export async function signOutAction() {
   const supabase = await createSupabaseServerClient();
-  if (supabase) await supabase.auth.signOut();
+  if (supabase) {
+    const { error } = await supabase.auth.signOut();
+    if (error) logAuthActionError("sign-out", error);
+  }
   redirect("/login");
 }

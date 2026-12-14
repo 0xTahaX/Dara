@@ -1,0 +1,127 @@
+import { describe, expect, it, vi } from "vitest";
+vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("@/lib/auth/server-user", () => ({ getVerifiedAuthUser: vi.fn() }));
+vi.mock("@/features/shared/data-repositories", async () => {
+  const actual = await vi.importActual<
+    typeof import("@/features/shared/data-repositories")
+  >("@/features/shared/data-repositories");
+  return actual;
+});
+import {
+  mapAccountRow,
+  mapTransactionRow,
+  repositorySchemas,
+} from "@/features/shared/data-repositories";
+import { ledgerErrorMessages } from "@/app/actions/ledger";
+
+const id = "a8000000-1111-4111-8111-111111111111";
+
+describe("Supabase ledger row validation", () => {
+  it("accepts text money and known currency columns", () => {
+    expect(
+      repositorySchemas.accountBalanceSchema.parse([
+        {
+          account_id: id,
+          currency_code: "IRT",
+          balance_minor: "9007199254740991",
+        },
+      ]),
+    ).toHaveLength(1);
+  });
+
+  it("maps decimal TEXT to exact UI money without changing its currency", () => {
+    const account = mapAccountRow(
+      repositorySchemas.accountRowSchema.parse({
+        id,
+        name: "USD",
+        account_type: "bank",
+        institution: null,
+        opening_balance_minor: "1234",
+        currency_code: "USD",
+      }),
+    );
+    expect(account.openingBalance).toEqual({ amount: 1234, currency: "USD" });
+    const transaction = mapTransactionRow(
+      repositorySchemas.transactionRowSchema.parse({
+        id,
+        type: "expense",
+        status: "active",
+        transaction_date: "2026-01-01",
+        amount_minor: "987",
+        currency_code: "IRT",
+        description: "test",
+        account_id: id,
+        category_id: "b8000000-1111-4111-8111-111111111111",
+        from_account_id: null,
+        to_account_id: null,
+        voided_at: null,
+        void_reason: null,
+        created_at: "2026-01-01T00:00:00Z",
+        updated_at: "2026-01-01T00:00:00Z",
+      }),
+    );
+    expect(transaction.amount).toEqual({ amount: 987, currency: "IRT" });
+  });
+
+  it("rejects JSON numeric money, unknown currencies, and malformed relationships", () => {
+    expect(() =>
+      repositorySchemas.accountBalanceSchema.parse([
+        { account_id: id, currency_code: "IRT", balance_minor: 123 },
+      ]),
+    ).toThrow();
+    expect(() =>
+      repositorySchemas.transactionRowSchema.parse({
+        id,
+        type: "transfer",
+        status: "active",
+        transaction_date: "2026-01-01",
+        amount_minor: "10",
+        currency_code: "IRT",
+        description: null,
+        account_id: null,
+        category_id: null,
+        from_account_id: null,
+        to_account_id: id,
+        voided_at: null,
+        void_reason: null,
+        created_at: "2026-01-01T00:00:00Z",
+        updated_at: "2026-01-01T00:00:00Z",
+      }),
+    ).toThrow();
+  });
+});
+
+describe("ledger error mapping", () => {
+  it("has safe Persian copy for every supported RPC business code", () => {
+    const expected = [
+      "UNAUTHORIZED",
+      "INVALID_ACCOUNT",
+      "INVALID_CATEGORY",
+      "INVALID_AMOUNT",
+      "ACCOUNT_NOT_FOUND",
+      "CATEGORY_NOT_FOUND",
+      "CATEGORY_TYPE_MISMATCH",
+      "CURRENCY_MISMATCH",
+      "CROSS_CURRENCY_TRANSFER_UNSUPPORTED",
+      "TRANSFER_SAME_ACCOUNT",
+      "INSUFFICIENT_FUNDS",
+      "DUPLICATE_TRANSACTION_ID",
+      "ALREADY_VOID",
+      "INVALID_VOID_REASON",
+      "INVALID_DATE",
+      "INVALID_DATE_RANGE",
+      "INVALID_DESCRIPTION",
+      "INVALID_IDEMPOTENCY_KEY",
+      "INVALID_TRANSACTION_TYPE",
+      "TRANSACTION_NOT_FOUND",
+      "UNKNOWN_CURRENCY",
+    ];
+    expect(Object.keys(ledgerErrorMessages).sort()).toEqual(expected.sort());
+    expect(
+      Object.values(ledgerErrorMessages).every(
+        (copy) => !/P0001|SQL|postgres|exception/i.test(copy),
+      ),
+    ).toBe(true);
+  });
+});

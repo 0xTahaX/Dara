@@ -66,6 +66,7 @@ describe("auth server actions with mocked Supabase", () => {
   });
 
   it("maps login credential failures to the generic Persian response", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     mockedClient.mockResolvedValue(
       makeClient({
         signInWithPassword: vi.fn().mockResolvedValue({
@@ -85,6 +86,10 @@ describe("auth server actions with mocked Supabase", () => {
       message: "ایمیل یا رمز عبور اشتباه است.",
     });
     expect(JSON.stringify(result)).not.toContain("sensitive provider detail");
+    expect(warn).toHaveBeenCalledWith(
+      "Auth action failed",
+      { action: "login", code: "invalid_credentials", status: null, name: null },
+    );
     expect(mockedRedirect).not.toHaveBeenCalled();
   });
 
