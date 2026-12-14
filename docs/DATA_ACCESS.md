@@ -2,6 +2,10 @@
 
 ## Scope and repository selection
 
+### Server Action module rule
+
+A file with `'use server'` may export only async functions. Keep shared constants, objects, and types in a separate ordinary module; do not export values or types from Server Action modules. This prevents Next.js from rejecting the module at runtime.
+
 `src/features/shared/data-repositories.ts` is the server-only resolver. In normal requests it exposes authenticated Supabase repositories for accounts, categories, and transactions, plus the existing mock repositories for assets, debts, goals, installments, and portfolio. The request-scoped Supabase client is created from the SSR cookie session and each repository validates `auth.getUser()` before a read or write. No service-role key or caller-provided `user_id` is used. The complete mock set is selected only when `E2E_AUTH_BYPASS=true` and `VERCEL` is absent.
 
 Server Components load data and pass only serializable legacy display money (`number` plus currency) to Client Components. Database money is parsed from decimal TEXT and checked against JavaScript's safe-integer display boundary; it is never rounded or truncated. If an amount is too large for the current UI's exact integer adapter, the read fails with a Persian-safe page error. The app writes only IRT in this phase. Account summaries group balances by currency and never sum different currencies. Transaction and dashboard ledger lists intentionally select IRT rows only; no FX conversion or mixed-currency chart is performed.
