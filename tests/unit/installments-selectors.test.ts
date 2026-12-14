@@ -266,6 +266,47 @@ describe("installment selectors and rules", () => {
     }
   });
 
+  it("excludes void payments from active paid totals while retaining history records", () => {
+    const installment = {
+      id: "void-check-item",
+      planId: "void-check-plan",
+      dueDate: "2027-01-01",
+      amount: { amount: 500, currency: "IRT" as const },
+      paidAmount: { amount: 0, currency: "IRT" as const },
+      status: "pending" as const,
+    };
+    const voidPayment = {
+      id: "void-check-payment",
+      planId: installment.planId,
+      installmentId: installment.id,
+      transactionId: "void-check-transaction",
+      date: "2026-12-01",
+      kind: "installment" as const,
+      amount: { amount: 500, currency: "IRT" as const },
+      status: "void" as const,
+    };
+    expect(getInstallmentPaidAmount(installment, [voidPayment]).amount).toBe(0);
+    expect(getInstallmentRemaining(installment, [voidPayment]).amount).toBe(
+      500,
+    );
+    expect(getInstallmentStatus(installment, [voidPayment], "2026-12-07")).toBe(
+      "upcoming",
+    );
+    const plan = {
+      id: installment.planId,
+      title: "خرید",
+      store: "فروشگاه",
+      totalAmount: { amount: 1000, currency: "IRT" as const },
+      prepayment: { amount: 500, currency: "IRT" as const },
+      prepaymentTransactionId: "void-prepayment",
+      prepaymentActive: false,
+      installmentCount: 1,
+      startDate: "2027-01-01",
+      status: "active" as const,
+    };
+    expect(getPlanPaidTotal(plan, [installment], []).amount).toBe(0);
+  });
+
   it("serves cloned mock records from the repository interface", async () => {
     const plans = await installmentsRepository.listPlans();
     const items = await installmentsRepository.listInstallments();

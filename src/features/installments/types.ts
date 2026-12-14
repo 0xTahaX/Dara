@@ -4,6 +4,7 @@ export type InstallmentPlanStatus = "active" | "completed" | "cancelled";
 export type InstallmentItemStatus =
   "pending" | "due" | "overdue" | "partial" | "paid";
 export type InstallmentPaymentKind = "prepayment" | "installment";
+export type InstallmentPaymentStatus = "active" | "void";
 
 export type InstallmentPlan = {
   id: string;
@@ -12,9 +13,13 @@ export type InstallmentPlan = {
   totalAmount: Money;
   prepayment: Money;
   prepaymentTransactionId: string | null;
+  prepaymentActive?: boolean;
   installmentCount: number;
   startDate: string;
   status: InstallmentPlanStatus;
+  note?: string | null;
+  intervalMonths?: number;
+  cancelledAt?: string | null;
 };
 
 export type Installment = {
@@ -34,6 +39,9 @@ export type InstallmentPayment = {
   date: string;
   amount: Money;
   transactionId: string;
+  accountId?: string;
+  status?: InstallmentPaymentStatus;
+  voidReason?: string | null;
 };
 
 export type QuickPayCandidate = {

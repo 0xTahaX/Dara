@@ -2,6 +2,16 @@
 
 import { useMemo, useState } from "react";
 import { z } from "zod";
+import type { Account } from "@/features/accounts/types";
+import { buildSchedule } from "@/features/installments/domain";
+import {
+  createInstallmentPlanAction,
+  payInstallmentAction,
+  voidInstallmentPaymentAction,
+  cancelInstallmentPlanAction,
+  updateInstallmentDetailsAction,
+  updateInstallmentScheduleAction,
+} from "@/app/actions/installments";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
@@ -90,8 +100,15 @@ const addPlanSchema = z
     installmentCount: z.coerce
       .number()
       .int("تعداد اقساط باید عدد صحیح باشد.")
-      .positive("تعداد اقساط باید بیشتر از صفر باشد."),
-    startDate: z.string().refine(isIsoDate, "تاریخ شروع را انتخاب کنید."),
+      .positive("تعداد اقساط باید بیشتر از صفر باشد.")
+      .max(600, "تعداد اقساط بیش از حد مجاز است."),
+    intervalMonths: z.coerce
+      .number()
+      .int("فاصله باید ماه کامل باشد.")
+      .positive("فاصله باید بیشتر از صفر باشد.")
+      .max(120, "فاصلهٔ اقساط بیش از حد مجاز است."),
+    startDate: z.string().refine(isIsoDate, "سررسید قسط نخست را انتخاب کنید."),
+    prepaymentAccountId: z.string().uuid().nullable(),
   })
   .refine(
     (values) =>
@@ -102,7 +119,20 @@ const addPlanSchema = z
       path: ["prepayment"],
       message: "پیش‌پرداخت باید از مبلغ کل کمتر باشد.",
     },
-  );
+  )
+  .superRefine((values, context) => {
+    if (
+      values.prepayment !== undefined &&
+      toIntegerBigInt(values.prepayment) > 0n &&
+      !values.prepaymentAccountId
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["prepaymentAccountId"],
+        message: "برای پیش‌پرداخت حساب انتخاب کنید.",
+      });
+    }
+  });
 type AddPlanInput = z.input<typeof addPlanSchema>;
 type AddPlanValues = z.output<typeof addPlanSchema>;
 
@@ -151,7 +181,15 @@ const itemStatusVariant = (status: string) =>
         ? ("warning" as const)
         : ("neutral" as const);
 
-function AddPlanDialog() {
+function AddPlanDialog({
+  accounts,
+  today,
+  disabled,
+}: {
+  accounts: Account[];
+  today: string;
+  disabled: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const form = useForm<AddPlanInput, unknown, AddPlanValues>({
     resolver: zodResolver(addPlanSchema),
@@ -160,24 +198,70 @@ function AddPlanDialog() {
       store: "",
       totalAmount: undefined,
       prepayment: 0,
-      installmentCount: undefined,
-      startDate: "",
+      installmentCount: 1,
+      intervalMonths: 1,
+      startDate: today,
+      prepaymentAccountId: null,
     },
   });
-  const submit = form.handleSubmit(() => {
-    toast.info("نمایشی: خرید قسطی ذخیره نشد");
+  const watched = useWatch({ control: form.control });
+  const preview = useMemo(() => {
+    if (
+      watched.totalAmount === undefined ||
+      watched.prepayment === undefined ||
+      !watched.startDate ||
+      !watched.installmentCount ||
+      !watched.intervalMonths
+    )
+      return [];
+    const result = buildSchedule({
+      total: { amount: toIntegerBigInt(watched.totalAmount), currency: "IRT" },
+      prepayment: {
+        amount: toIntegerBigInt(watched.prepayment),
+        currency: "IRT",
+      },
+      count: Number(watched.installmentCount),
+      intervalMonths: Number(watched.intervalMonths),
+      firstDueDate: watched.startDate,
+    });
+    return result.ok ? result.value : [];
+  }, [watched]);
+  const submit = form.handleSubmit(async (values) => {
+    if (values.totalAmount === undefined || values.prepayment === undefined)
+      return;
+    if (disabled) {
+      toast.error("در حالت نمایشی امکان ذخیره وجود ندارد.");
+      return;
+    }
+    const result = await createInstallmentPlanAction({
+      title: values.title,
+      store: values.store,
+      note: null,
+      totalMinor: toIntegerBigInt(values.totalAmount).toString(),
+      prepaymentMinor: toIntegerBigInt(values.prepayment).toString(),
+      installmentCount: values.installmentCount,
+      intervalMonths: values.intervalMonths,
+      firstDueDate: values.startDate,
+      prepaymentAccountId:
+        toIntegerBigInt(values.prepayment) > 0n
+          ? values.prepaymentAccountId
+          : null,
+      prepaymentPaidOn: today,
+      idempotencyKey: crypto.randomUUID(),
+    });
+    if (!result.ok) {
+      toast.error(result.message);
+      return;
+    }
+    toast.success("طرح اقساط ثبت شد.");
     form.reset();
     setOpen(false);
-  });
-  const watchedTotalAmount = useWatch({
-    control: form.control,
-    name: "totalAmount",
   });
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button>
+        <Button disabled={disabled} className="min-h-10">
           <Plus className="me-2 size-4" />
           افزودن خرید قسطی
         </Button>
@@ -186,7 +270,7 @@ function AddPlanDialog() {
         <DialogHeader>
           <DialogTitle>افزودن خرید قسطی</DialogTitle>
           <DialogDescription>
-            اطلاعات فقط برای پیش‌نمایش اعتبارسنجی می‌شوند و ذخیره نمی‌شوند.
+            پیش‌نمایش برنامه پیش از ثبت نهایی نمایش داده می‌شود.
           </DialogDescription>
         </DialogHeader>
         <form className="space-y-4" onSubmit={submit}>
@@ -214,18 +298,14 @@ function AddPlanDialog() {
               <Controller
                 control={form.control}
                 name="totalAmount"
-                render={({ field, fieldState, formState }) => (
+                render={({ field, fieldState }) => (
                   <MoneyInput
                     id="plan-total"
                     value={field.value}
                     onChange={field.onChange}
                     onBlur={field.onBlur}
                     helperAmount
-                    error={
-                      fieldState.isTouched || formState.isSubmitted
-                        ? fieldState.error?.message
-                        : undefined
-                    }
+                    error={fieldState.error?.message}
                   />
                 )}
               />
@@ -235,19 +315,15 @@ function AddPlanDialog() {
               <Controller
                 control={form.control}
                 name="prepayment"
-                render={({ field, fieldState, formState }) => (
+                render={({ field, fieldState }) => (
                   <MoneyInput
                     id="plan-prepayment"
                     value={field.value}
                     onChange={field.onChange}
                     onBlur={field.onBlur}
-                    max={watchedTotalAmount}
+                    max={watched.totalAmount}
                     helperAmount
-                    error={
-                      fieldState.isTouched || formState.isSubmitted
-                        ? fieldState.error?.message
-                        : undefined
-                    }
+                    error={fieldState.error?.message}
                   />
                 )}
               />
@@ -268,33 +344,322 @@ function AddPlanDialog() {
               )}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="plan-start">تاریخ شروع</Label>
+              <Label htmlFor="plan-interval">فاصلهٔ ماهانه</Label>
+              <Input
+                id="plan-interval"
+                type="number"
+                min="1"
+                step="1"
+                {...form.register("intervalMonths", { valueAsNumber: true })}
+              />
+              {form.formState.errors.intervalMonths && (
+                <p role="alert" className="text-danger text-caption">
+                  {form.formState.errors.intervalMonths.message}
+                </p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="plan-start">سررسید نخستین قسط</Label>
               <Controller
                 control={form.control}
                 name="startDate"
-                render={({ field, fieldState, formState }) => (
+                render={({ field, fieldState }) => (
                   <JalaliDatePicker
                     id="plan-start"
                     value={field.value}
                     onChange={(value) => {
                       if (value) field.onChange(value);
-                      field.onBlur();
                     }}
                     label="تاریخ شروع طرح اقساط"
-                    error={
-                      fieldState.isTouched || formState.isSubmitted
-                        ? fieldState.error?.message
-                        : undefined
-                    }
+                    error={fieldState.error?.message}
                   />
                 )}
               />
             </div>
+            {toIntegerBigInt(watched.prepayment ?? 0) > 0n && (
+              <div className="space-y-2">
+                <Label>حساب پرداخت پیش‌پرداخت</Label>
+                <Controller
+                  control={form.control}
+                  name="prepaymentAccountId"
+                  render={({ field }) => (
+                    <Select
+                      value={field.value ?? undefined}
+                      onValueChange={field.onChange}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="انتخاب حساب تومانی" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {accounts.map((account) => (
+                          <SelectItem key={account.id} value={account.id}>
+                            {account.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                {form.formState.errors.prepaymentAccountId && (
+                  <p role="alert" className="text-danger text-caption">
+                    {form.formState.errors.prepaymentAccountId.message}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
+          {preview.length > 0 && (
+            <div className="border-border bg-muted/40 rounded-xl border p-3">
+              <p className="text-sm font-semibold">
+                پیش‌نمایش {formatNumberFa(preview.length)} قسط
+              </p>
+              <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+                {preview.map((item, index) => (
+                  <li
+                    key={item.id}
+                    className="text-caption flex items-center justify-between gap-2"
+                  >
+                    <span>
+                      {formatNumberFa(index + 1)} ·{" "}
+                      {formatJalaliDate(item.dueDate, "short")}
+                    </span>
+                    <span className="font-medium">
+                      {formatNumberFa(item.amount)} تومان
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <DialogFooter>
-            <Button type="submit">ثبت نمایشی</Button>
+            <Button
+              type="submit"
+              disabled={form.formState.isSubmitting || disabled}
+              className="min-h-10"
+            >
+              {form.formState.isSubmitting ? "در حال ثبت…" : "ثبت طرح اقساط"}
+            </Button>
           </DialogFooter>
         </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function EditPlanDialog({
+  plan,
+  payments,
+  disabled,
+}: {
+  plan: InstallmentPlan;
+  payments: InstallmentPayment[];
+  disabled: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const detailsSchema = z.object({
+    title: z.string().trim().min(1, "عنوان خرید را وارد کنید.").max(120),
+    store: z.string().trim().min(1, "نام فروشگاه را وارد کنید.").max(120),
+    note: z.string().trim().max(2000),
+  });
+  const detailsForm = useForm<
+    z.input<typeof detailsSchema>,
+    unknown,
+    z.output<typeof detailsSchema>
+  >({
+    resolver: zodResolver(detailsSchema),
+    defaultValues: {
+      title: plan.title,
+      store: plan.store,
+      note: plan.note ?? "",
+    },
+  });
+  const scheduleSchema = z.object({
+    totalAmount: integerAmountSchema({
+      requiredMessage: "مبلغ کل را وارد کنید.",
+      positiveMessage: "مبلغ کل باید بیشتر از صفر باشد.",
+    }),
+    installmentCount: z.coerce.number().int().positive(),
+    intervalMonths: z.coerce.number().int().positive(),
+    firstDueDate: z.string().refine(isIsoDate, "سررسید را انتخاب کنید."),
+  });
+  const scheduleForm = useForm<
+    z.input<typeof scheduleSchema>,
+    unknown,
+    z.output<typeof scheduleSchema>
+  >({
+    resolver: zodResolver(scheduleSchema),
+    defaultValues: {
+      totalAmount: plan.totalAmount.amount,
+      installmentCount: plan.installmentCount,
+      intervalMonths: plan.intervalMonths ?? 1,
+      firstDueDate: plan.startDate.slice(0, 10),
+    },
+  });
+  const hasActivePayments = payments.some(
+    (payment) => payment.status === "active",
+  );
+  const scheduleDisabled =
+    disabled || hasActivePayments || plan.status !== "active";
+  const saveDetails = detailsForm.handleSubmit(async (values) => {
+    const result = await updateInstallmentDetailsAction({
+      planId: plan.id,
+      title: values.title,
+      store: values.store,
+      note: values.note || null,
+    });
+    if (!result.ok) {
+      toast.error(result.message);
+      return;
+    }
+    toast.success("اطلاعات طرح ویرایش شد.");
+  });
+  const saveSchedule = scheduleForm.handleSubmit(async (values) => {
+    if (values.totalAmount === undefined) return;
+    const result = await updateInstallmentScheduleAction({
+      planId: plan.id,
+      totalMinor: toIntegerBigInt(values.totalAmount).toString(),
+      installmentCount: values.installmentCount,
+      intervalMonths: values.intervalMonths,
+      firstDueDate: values.firstDueDate,
+    });
+    if (!result.ok) {
+      toast.error(result.message);
+      return;
+    }
+    toast.success("برنامهٔ اقساط به‌روزرسانی شد.");
+    setOpen(false);
+  });
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" disabled={disabled} className="min-h-10">
+          ویرایش طرح
+        </Button>
+      </DialogTrigger>
+      <DialogContent dir="rtl" className="max-h-[90dvh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>ویرایش طرح اقساط</DialogTitle>
+          <DialogDescription>
+            اطلاعات توضیحی جدا از برنامهٔ مالی ذخیره می‌شود.
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={saveDetails} className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor={`edit-title-${plan.id}`}>عنوان</Label>
+              <Input
+                id={`edit-title-${plan.id}`}
+                {...detailsForm.register("title")}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor={`edit-store-${plan.id}`}>فروشگاه</Label>
+              <Input
+                id={`edit-store-${plan.id}`}
+                {...detailsForm.register("store")}
+              />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor={`edit-note-${plan.id}`}>یادداشت (اختیاری)</Label>
+            <Input
+              id={`edit-note-${plan.id}`}
+              {...detailsForm.register("note")}
+            />
+          </div>
+          <Button
+            type="submit"
+            disabled={detailsForm.formState.isSubmitting || disabled}
+            className="min-h-10"
+          >
+            ذخیره اطلاعات
+          </Button>
+        </form>
+        <div className="border-border border-t pt-4">
+          <h3 className="text-sm font-semibold">ویرایش برنامهٔ اقساط</h3>
+          {scheduleDisabled && (
+            <p className="text-caption text-muted-foreground mt-1">
+              پس از ثبت پرداخت فعال، برنامه قفل است. پرداخت‌های باطل‌شده در این
+              محدودیت محاسبه نمی‌شوند.
+            </p>
+          )}
+          <form onSubmit={saveSchedule} className="mt-3 space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor={`edit-total-${plan.id}`}>مبلغ کل</Label>
+                <Controller
+                  control={scheduleForm.control}
+                  name="totalAmount"
+                  render={({ field, fieldState }) => (
+                    <MoneyInput
+                      id={`edit-total-${plan.id}`}
+                      value={field.value}
+                      onChange={field.onChange}
+                      onBlur={field.onBlur}
+                      helperAmount
+                      error={fieldState.error?.message}
+                      disabled={scheduleDisabled}
+                    />
+                  )}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor={`edit-count-${plan.id}`}>تعداد اقساط</Label>
+                <Input
+                  id={`edit-count-${plan.id}`}
+                  type="number"
+                  min="1"
+                  step="1"
+                  disabled={scheduleDisabled}
+                  {...scheduleForm.register("installmentCount", {
+                    valueAsNumber: true,
+                  })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor={`edit-interval-${plan.id}`}>فاصلهٔ ماهانه</Label>
+                <Input
+                  id={`edit-interval-${plan.id}`}
+                  type="number"
+                  min="1"
+                  step="1"
+                  disabled={scheduleDisabled}
+                  {...scheduleForm.register("intervalMonths", {
+                    valueAsNumber: true,
+                  })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor={`edit-first-due-${plan.id}`}>
+                  سررسید نخستین قسط
+                </Label>
+                <Controller
+                  control={scheduleForm.control}
+                  name="firstDueDate"
+                  render={({ field, fieldState }) => (
+                    <JalaliDatePicker
+                      id={`edit-first-due-${plan.id}`}
+                      value={field.value}
+                      onChange={(value) => {
+                        if (value) field.onChange(value);
+                      }}
+                      label="سررسید نخستین قسط"
+                      error={fieldState.error?.message}
+                      disabled={scheduleDisabled}
+                    />
+                  )}
+                />
+              </div>
+            </div>
+            <Button
+              type="submit"
+              disabled={scheduleDisabled || scheduleForm.formState.isSubmitting}
+              className="min-h-10"
+            >
+              ذخیره برنامه
+            </Button>
+          </form>
+        </div>
       </DialogContent>
     </Dialog>
   );
@@ -305,12 +670,18 @@ export function InstallmentsPageClient({
   plans,
   installments,
   payments,
+  accounts = [],
   today,
+  isMockData = false,
+  loadError,
 }: {
   plans: InstallmentPlan[];
   installments: Installment[];
   payments: InstallmentPayment[];
+  accounts?: Account[];
   today: string;
+  isMockData?: boolean;
+  loadError?: string;
 }) {
   const overview = useMemo(
     () => getInstallmentOverview(plans, installments, payments, today),
@@ -329,6 +700,7 @@ export function InstallmentsPageClient({
       z
         .object({
           installmentId: z.string().min(1, "قسط را انتخاب کنید."),
+          accountId: z.string().uuid("حساب پرداخت را انتخاب کنید."),
           amount: z
             .union([z.number().int(), z.bigint()])
             .optional()
@@ -383,8 +755,9 @@ export function InstallmentsPageClient({
     resolver: zodResolver(quickPaySchema),
     defaultValues: {
       installmentId: "",
+      accountId: accounts[0]?.id ?? "",
       amount: undefined,
-      paymentDate: today.slice(0, 10),
+      paymentDate: today,
     },
   });
   const selectedInstallmentId = useWatch({
@@ -424,26 +797,75 @@ export function InstallmentsPageClient({
       color: "var(--chart-6)",
     },
   ];
-  const submitQuickPay = quickPayForm.handleSubmit(() => {
-    toast.info("نمایشی: پرداخت ثبت نشد", {
-      description: "این نسخه هیچ پرداختی را ذخیره نمی‌کند.",
+  const handleVoidPayment = async (paymentId: string) => {
+    if (isMockData) return;
+    const reason = window.prompt("دلیل ابطال پرداخت را وارد کنید:");
+    if (!reason?.trim()) return;
+    const result = await voidInstallmentPaymentAction({ paymentId, reason });
+    if (!result.ok) toast.error(result.message);
+    else toast.success("پرداخت باطل شد و دفتر مالی به‌روز شد.");
+  };
+  const handleCancelPlan = async (planId: string) => {
+    if (isMockData) return;
+    const reason = window.prompt("دلیل لغو طرح را وارد کنید:");
+    if (!reason?.trim()) return;
+    const result = await cancelInstallmentPlanAction({ planId, reason });
+    if (!result.ok) toast.error(result.message);
+    else toast.success("طرح لغو شد.");
+  };
+  const submitQuickPay = quickPayForm.handleSubmit(async (values) => {
+    if (isMockData || loadError) {
+      toast.error("در حالت نمایشی یا خطای اتصال، پرداخت ثبت نمی‌شود.");
+      return;
+    }
+    if (values.amount === undefined) return;
+    const result = await payInstallmentAction({
+      installmentId: values.installmentId,
+      accountId: values.accountId,
+      amountMinor: toIntegerBigInt(values.amount).toString(),
+      paidOn: values.paymentDate,
+      idempotencyKey: crypto.randomUUID(),
     });
-    quickPayForm.reset();
+    if (!result.ok) {
+      toast.error(result.message);
+      return;
+    }
+    toast.success("پرداخت قسط ثبت شد.");
+    quickPayForm.reset({
+      installmentId: "",
+      accountId: accounts[0]?.id ?? "",
+      amount: undefined,
+      paymentDate: today,
+    });
   });
 
   return (
     <main className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
       <PageHeader
         title="اقساط خرید"
-        subtitle="مدیریت نمایشی طرح‌ها، سررسیدها و پرداخت‌ها"
+        subtitle="طرح‌ها، سررسیدها و پرداخت‌های متصل به دفتر مالی"
         icon={CalendarDays}
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="info">داده نمایشی</Badge>
-            <AddPlanDialog />
+            <Badge variant={isMockData ? "warning" : "success"}>
+              {isMockData ? "پیش‌نمایش CI" : "دادهٔ حساب"}
+            </Badge>
+            <AddPlanDialog
+              accounts={accounts}
+              today={today}
+              disabled={isMockData || Boolean(loadError)}
+            />
           </div>
         }
       />
+      {loadError && (
+        <p
+          role="alert"
+          className="border-danger/30 bg-danger/5 text-danger rounded-xl border p-4 text-sm"
+        >
+          {loadError}
+        </p>
+      )}
 
       <section
         aria-label="خلاصه اقساط"
@@ -479,7 +901,13 @@ export function InstallmentsPageClient({
           {!plans.length ? (
             <EmptyState
               title="طرحی ثبت نشده"
-              description="طرح‌های نمونه پس از افزوده‌شدن اینجا نمایش داده می‌شوند."
+              description={
+                loadError
+                  ? "اطلاعات اقساط بارگذاری نشد؛ اتصال را بررسی و صفحه را دوباره بارگذاری کنید."
+                  : isMockData
+                    ? "این پیش‌نمایش فقط در CI فعال است."
+                    : "پس از ثبت طرح، اطلاعات واقعی اینجا نمایش داده می‌شود."
+              }
             />
           ) : (
             <div className="space-y-3">
@@ -633,7 +1061,26 @@ export function InstallmentsPageClient({
                                     : "پرداخت قسط"}{" "}
                                   · {formatJalaliDate(payment.date, "short")}
                                 </span>
-                                <MoneyText value={payment.amount} />
+                                <span className="flex items-center gap-2">
+                                  <MoneyText value={payment.amount} />
+                                  {payment.status === "void" && (
+                                    <Badge variant="neutral">باطل‌شده</Badge>
+                                  )}
+                                  {payment.status !== "void" &&
+                                    payment.status !== undefined && (
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        disabled={isMockData}
+                                        className="min-h-10"
+                                        onClick={() =>
+                                          handleVoidPayment(payment.id)
+                                        }
+                                      >
+                                        ابطال
+                                      </Button>
+                                    )}
+                                </span>
                               </li>
                             ))}
                           </ul>
@@ -641,6 +1088,24 @@ export function InstallmentsPageClient({
                           <p className="text-caption text-muted-foreground mt-2">
                             پرداختی ثبت نشده.
                           </p>
+                        )}
+                      </div>
+                      <div className="border-border flex flex-wrap gap-2 border-t pt-3">
+                        <EditPlanDialog
+                          plan={plan}
+                          payments={planPayments}
+                          disabled={isMockData || Boolean(loadError)}
+                        />
+                        {plan.status === "active" && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={isMockData || Boolean(loadError)}
+                            className="min-h-10"
+                            onClick={() => handleCancelPlan(plan.id)}
+                          >
+                            لغو طرح
+                          </Button>
                         )}
                       </div>
                     </div>
@@ -720,7 +1185,7 @@ export function InstallmentsPageClient({
           )}
           {overdue.length > 0 && (
             <p className="text-caption text-warning mt-3">
-              {formatNumberFa(overdue.length)} قسط نمونه از موعد گذشته است.
+              {formatNumberFa(overdue.length)} قسط از موعد گذشته است.
             </p>
           )}
         </SectionCard>
@@ -729,8 +1194,8 @@ export function InstallmentsPageClient({
       <section className="grid gap-5 xl:grid-cols-2">
         <SectionCard title="پرداخت سریع قسط" icon={CreditCard}>
           <p className="text-caption text-muted-foreground mb-4">
-            فرم فقط برای پیش‌نمایش است؛ ثبت پرداخت، موجودی یا دفتر تراکنش را
-            تغییر نمی‌دهد.
+            پرداخت از حساب انتخابی ثبت می‌شود و هم‌زمان دفتر تراکنش و موجودی را
+            به‌روز می‌کند.
           </p>
           {!quickPayOptions.length ? (
             <EmptyState title="قسطی برای پرداخت نیست" />
@@ -771,6 +1236,35 @@ export function InstallmentsPageClient({
                 {quickPayForm.formState.errors.installmentId && (
                   <p role="alert" className="text-danger text-caption">
                     {quickPayForm.formState.errors.installmentId.message}
+                  </p>
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label>برداشت از حساب</Label>
+                <Controller
+                  control={quickPayForm.control}
+                  name="accountId"
+                  render={({ field }) => (
+                    <Select
+                      value={field.value || undefined}
+                      onValueChange={field.onChange}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="انتخاب حساب تومانی" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {accounts.map((account) => (
+                          <SelectItem key={account.id} value={account.id}>
+                            {account.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                {quickPayForm.formState.errors.accountId && (
+                  <p role="alert" className="text-danger text-caption">
+                    {quickPayForm.formState.errors.accountId.message}
                   </p>
                 )}
               </div>
@@ -829,7 +1323,7 @@ export function InstallmentsPageClient({
                         if (value) field.onChange(value);
                         field.onBlur();
                       }}
-                      label="تاریخ نمایشی پرداخت"
+                      label="تاریخ پرداخت"
                       error={
                         fieldState.isTouched || formState.isSubmitted
                           ? fieldState.error?.message
@@ -839,9 +1333,19 @@ export function InstallmentsPageClient({
                   )}
                 />
               </div>
-              <Button type="submit">
+              <Button
+                type="submit"
+                disabled={
+                  isMockData ||
+                  Boolean(loadError) ||
+                  quickPayForm.formState.isSubmitting
+                }
+                className="min-h-10"
+              >
                 <CreditCard className="me-2 size-4" />
-                نمایش پرداخت
+                {quickPayForm.formState.isSubmitting
+                  ? "در حال ثبت…"
+                  : "ثبت پرداخت"}
               </Button>
             </form>
           )}
@@ -868,7 +1372,7 @@ export function InstallmentsPageClient({
           ) : (
             <EmptyState
               title="سررسید نزدیکی ندارید"
-              description="در ۳۰ روز آینده قسط نمایشی‌ای سررسید نمی‌شود."
+              description="در ۳۰ روز آینده قسطی سررسید نمی‌شود."
             />
           )}
         </SectionCard>
