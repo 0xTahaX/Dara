@@ -44,11 +44,16 @@ import {
 } from "@/components/dara";
 import type { AccountSummary, AccountType } from "@/features/accounts/types";
 import type { Transaction } from "@/features/transactions/types";
+import type { Money } from "@/features/shared/types";
 import { MoneyText } from "@/features/shared/money-text";
 import { formatJalaliDate } from "@/lib/format/dates";
 import { formatNumberFa } from "@/lib/format/numbers";
 import { cn } from "@/lib/utils";
 import { integerAmountSchema, toIntegerBigInt } from "@/lib/validation/amount";
+import {
+  createAccountAction,
+  createTransferAction,
+} from "@/app/actions/ledger";
 
 const transferSchema = z
   .object({
@@ -69,7 +74,24 @@ type TransferValues = z.output<typeof transferSchema>;
 const addAccountSchema = z.object({
   name: z.string().trim().min(2, "نام حساب را وارد کنید."),
   type: z.enum(["cash", "wallet", "bank"]),
+  openingBalance: integerAmountSchema({
+    allowZero: true,
+    requiredMessage: "موجودی آغازین را وارد کنید.",
+    positiveMessage: "موجودی آغازین نمی‌تواند منفی باشد.",
+  }),
 });
+
+function MoneyGroup({ values }: { values: Money[] }) {
+  return values.length ? (
+    <span className="flex flex-col gap-1">
+      {values.map((value) => (
+        <MoneyText key={value.currency} value={value} />
+      ))}
+    </span>
+  ) : (
+    <MoneyText value={{ amount: 0, currency: "IRT" }} />
+  );
+}
 
 const accountIcon = (type: AccountType) =>
   type === "cash" ? Coins : type === "wallet" ? Wallet : Building2;
@@ -79,17 +101,19 @@ const accountTypeLabel = (type: AccountType) =>
 export function AccountsPageClient({
   accounts,
   transactions,
+  isMockData,
   recentMovements,
   summary,
 }: {
   accounts: AccountSummary[];
   transactions: Transaction[];
+  isMockData: boolean;
   recentMovements: Transaction[];
   summary: {
-    total: AccountSummary["balance"];
-    cash: AccountSummary["balance"];
-    wallets: AccountSummary["balance"];
-    banks: AccountSummary["balance"];
+    total: Money[];
+    cash: Money[];
+    wallets: Money[];
+    banks: Money[];
   };
 }) {
   const [addOpen, setAddOpen] = useState(false);
@@ -100,7 +124,7 @@ export function AccountsPageClient({
   });
   const addForm = useForm<z.infer<typeof addAccountSchema>>({
     resolver: zodResolver(addAccountSchema),
-    defaultValues: { name: "", type: "bank" },
+    defaultValues: { name: "", type: "bank", openingBalance: undefined },
   });
   const addType = useWatch({ control: addForm.control, name: "type" });
   const sourceId = useWatch({
@@ -113,33 +137,73 @@ export function AccountsPageClient({
   });
   const source = accounts.find((item) => item.account.id === sourceId);
   const movements = recentMovements;
-  const handleTransfer = (values: TransferValues) => {
-    const account = accounts.find(
+  const handleTransfer = async (values: TransferValues) => {
+    if (values.amount === undefined) return;
+    const selectedSource = accounts.find(
       (item) => item.account.id === values.fromAccountId,
     );
+    const selectedDestination = accounts.find(
+      (item) => item.account.id === values.toAccountId,
+    );
     if (
-      !account ||
-      values.amount === undefined ||
-      toIntegerBigInt(values.amount) > BigInt(account.balance.amount)
+      selectedSource?.balance.currency !== "IRT" ||
+      selectedDestination?.balance.currency !== "IRT"
     ) {
-      transferForm.setError("amount", {
-        message: "مبلغ از موجودی حساب مبدأ بیشتر است.",
-      });
+      toast.error("در این فاز انتقال فقط با حساب تومانی ممکن است.");
       return;
     }
-    toast.info("نمایشی: انتقال ثبت نشد");
+    if (isMockData) {
+      toast.info("دادهٔ نمایشی: انتقال ذخیره نشد.");
+      transferForm.reset();
+      return;
+    }
+    const result = await createTransferAction({
+      fromAccountId: values.fromAccountId,
+      toAccountId: values.toAccountId,
+      amountMinor: String(toIntegerBigInt(values.amount)),
+      date: new Date().toISOString().slice(0, 10),
+      description: null,
+      idempotencyKey: crypto.randomUUID(),
+    });
+    if (!result.ok) {
+      toast.error(result.message);
+      return;
+    }
+    toast.success("انتقال ثبت شد.");
     transferForm.reset();
   };
+
+  const handleAddAccount = addForm.handleSubmit(async (values) => {
+    if (values.openingBalance === undefined) return;
+    if (isMockData) {
+      toast.info("دادهٔ نمایشی: حساب ذخیره نشد.");
+      addForm.reset();
+      setAddOpen(false);
+      return;
+    }
+    const result = await createAccountAction({
+      name: values.name,
+      type: values.type,
+      openingBalanceMinor: String(toIntegerBigInt(values.openingBalance)),
+    });
+    if (!result.ok) {
+      toast.error(result.message);
+      return;
+    }
+    toast.success("حساب ثبت شد.");
+    addForm.reset();
+    setAddOpen(false);
+  });
 
   return (
     <main className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
       <PageHeader
         title="حساب‌ها"
-        subtitle="حساب‌ها و موجودی‌های نمونهٔ شما"
+        subtitle="حساب‌ها و موجودی محاسبه‌شده از دفتر مالی"
         icon={WalletCards}
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="info">داده نمایشی</Badge>
+            {isMockData && <Badge variant="info">داده نمایشی</Badge>}
             <Dialog open={addOpen} onOpenChange={setAddOpen}>
               <DialogTrigger asChild>
                 <Button>
@@ -149,18 +213,13 @@ export function AccountsPageClient({
               </DialogTrigger>
               <DialogContent dir="rtl">
                 <DialogHeader>
-                  <DialogTitle>افزودن حساب نمایشی</DialogTitle>
+                  <DialogTitle>افزودن حساب</DialogTitle>
                   <DialogDescription>
-                    فرم فقط برای نمایش است و چیزی ذخیره نمی‌کند.
+                    حساب تومانی ایجاد می‌شود و موجودی از رویدادهای دفتر محاسبه
+                    خواهد شد.
                   </DialogDescription>
                 </DialogHeader>
-                <form
-                  className="space-y-4"
-                  onSubmit={addForm.handleSubmit(() => {
-                    toast.info("نمایشی: حساب ذخیره نشد");
-                    setAddOpen(false);
-                  })}
-                >
+                <form className="space-y-4" onSubmit={handleAddAccount}>
                   <div className="space-y-2">
                     <Label htmlFor="account-name">نام حساب</Label>
                     <Input
@@ -192,8 +251,37 @@ export function AccountsPageClient({
                       </SelectContent>
                     </Select>
                   </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="account-opening-balance">
+                      موجودی آغازین (تومان)
+                    </Label>
+                    <Controller
+                      control={addForm.control}
+                      name="openingBalance"
+                      render={({ field, fieldState, formState }) => (
+                        <MoneyInput
+                          id="account-opening-balance"
+                          value={field.value}
+                          onChange={field.onChange}
+                          onBlur={field.onBlur}
+                          min={0}
+                          helperAmount
+                          error={
+                            fieldState.isTouched || formState.isSubmitted
+                              ? fieldState.error?.message
+                              : undefined
+                          }
+                        />
+                      )}
+                    />
+                  </div>
                   <DialogFooter>
-                    <Button type="submit">ثبت نمایشی</Button>
+                    <Button
+                      type="submit"
+                      disabled={addForm.formState.isSubmitting}
+                    >
+                      ثبت حساب
+                    </Button>
                   </DialogFooter>
                 </form>
               </DialogContent>
@@ -208,23 +296,23 @@ export function AccountsPageClient({
       >
         <StatCard
           title="موجودی کل"
-          value={<MoneyText value={summary.total} />}
+          value={<MoneyGroup values={summary.total} />}
           icon={WalletCards}
           className="surface-glow"
         />
         <StatCard
           title="نقدی"
-          value={<MoneyText value={summary.cash} />}
+          value={<MoneyGroup values={summary.cash} />}
           icon={Coins}
         />
         <StatCard
           title="کیف پول"
-          value={<MoneyText value={summary.wallets} />}
+          value={<MoneyGroup values={summary.wallets} />}
           icon={Wallet}
         />
         <StatCard
           title="بانکی"
-          value={<MoneyText value={summary.banks} />}
+          value={<MoneyGroup values={summary.banks} />}
           icon={Building2}
         />
       </section>
@@ -232,7 +320,8 @@ export function AccountsPageClient({
       {!accounts.length ? (
         <EmptyState
           title="حسابی وجود ندارد"
-          description="حساب‌های نمایشی بعداً اینجا دیده می‌شوند."
+          description="برای شروع، یک حساب نقدی، کیف پول یا بانکی بسازید."
+          action={<Button onClick={() => setAddOpen(true)}>افزودن حساب</Button>}
         />
       ) : (
         <section
@@ -310,7 +399,7 @@ export function AccountsPageClient({
       <section className="grid gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(20rem,1fr)]">
         <SectionCard title="انتقال بین حساب‌ها" icon={ArrowLeftRight}>
           <p className="text-caption text-muted-foreground mb-4">
-            فرم نمایشی؛ انتقالی ذخیره نمی‌شود.
+            انتقال هم‌زمان در دفتر ثبت می‌شود و درآمد یا هزینه نیست.
           </p>
           <form
             className="space-y-4"
@@ -331,11 +420,14 @@ export function AccountsPageClient({
                     <SelectValue placeholder="انتخاب حساب" />
                   </SelectTrigger>
                   <SelectContent>
-                    {accounts.map(({ account, balance }) => (
-                      <SelectItem key={account.id} value={account.id}>
-                        {account.name} · {formatNumberFa(balance.amount)} تومان
-                      </SelectItem>
-                    ))}
+                    {accounts
+                      .filter(({ balance }) => balance.currency === "IRT")
+                      .map(({ account, balance }) => (
+                        <SelectItem key={account.id} value={account.id}>
+                          {account.name} · {formatNumberFa(balance.amount)}{" "}
+                          تومان
+                        </SelectItem>
+                      ))}
                   </SelectContent>
                 </Select>
                 {transferForm.formState.errors.fromAccountId && (
@@ -359,7 +451,10 @@ export function AccountsPageClient({
                   </SelectTrigger>
                   <SelectContent>
                     {accounts
-                      .filter(({ account }) => account.id !== sourceId)
+                      .filter(
+                        ({ account, balance }) =>
+                          account.id !== sourceId && balance.currency === "IRT",
+                      )
                       .map(({ account }) => (
                         <SelectItem key={account.id} value={account.id}>
                           {account.name}
@@ -402,9 +497,9 @@ export function AccountsPageClient({
                 </p>
               )}
             </div>
-            <Button type="submit">
+            <Button type="submit" disabled={transferForm.formState.isSubmitting}>
               <ArrowLeftRight className="me-2 size-4" />
-              نمایش انتقال
+              ثبت انتقال
             </Button>
           </form>
         </SectionCard>

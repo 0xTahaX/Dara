@@ -68,3 +68,32 @@ export function getAccountOverview(
     banks: totalByType("bank"),
   };
 }
+
+// Keeps account balance summaries currency-separated with exact bigint addition.
+export function groupBalancesByCurrency(
+  rows: ReadonlyArray<{ account: { type: string }; balance: Money }>,
+  type?: AccountType,
+): Money[] {
+  const totals = new Map<string, bigint>();
+  for (const row of rows) {
+    if (type && row.account.type !== type) continue;
+    totals.set(
+      row.balance.currency,
+      (totals.get(row.balance.currency) ?? 0n) + BigInt(row.balance.amount),
+    );
+  }
+  return [...totals]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([currency, amount]) => {
+      if (
+        amount > BigInt(Number.MAX_SAFE_INTEGER) ||
+        amount < BigInt(Number.MIN_SAFE_INTEGER)
+      ) {
+        throw new RangeError("Account total exceeds safe display range.");
+      }
+      return {
+        amount: Number(amount),
+        currency: currency as Money["currency"],
+      };
+    });
+}
