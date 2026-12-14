@@ -158,16 +158,13 @@ export function DashboardClient({
     <div className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
       <PageHeader
         title="داشبورد"
-        subtitle={`سلام ${userName}، به نمای مالی نمونه‌ات خوش آمدی.`}
+        subtitle={`سلام ${userName}، خلاصه دفتر مالی شما.`}
         icon={LayoutDashboard}
-        action={<Badge variant="info">داده نمایشی</Badge>}
       />
 
       <div className="text-caption text-muted-foreground flex items-center gap-2">
         <CalendarDays className="text-primary size-4" aria-hidden="true" />
         <span>{today}</span>
-        <span aria-hidden="true">·</span>
-        <span>همهٔ ارقام این صفحه نمونه هستند.</span>
       </div>
 
       <section
@@ -175,7 +172,7 @@ export function DashboardClient({
         className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
       >
         <StatCard
-          title="موجودی کل حساب‌ها"
+          title="موجودی حساب‌های تومانی"
           value={<MoneyText value={totalBalance} />}
           icon={WalletCards}
           className="surface-glow"
@@ -195,7 +192,8 @@ export function DashboardClient({
           className="surface-glow"
         />
         <StatCard
-          title="پس‌انداز هدف (نمایشی)"
+          title="پس‌انداز هدف"
+          badge="نمونه"
           value={<MoneyText value={{ amount: 9_500_000, currency: "IRT" }} />}
           unit="عدد نمونه؛ از تراکنش‌ها محاسبه نشده"
           icon={PiggyBank}
@@ -439,7 +437,7 @@ export function DashboardClient({
                 variant="neutral"
                 className="border-primary/20 text-primary"
               >
-                دادهٔ نمایشی
+                نمونه
               </Badge>
               <h3 className="mt-3 font-semibold">صندوق سفر نمونه</h3>
               <p className="text-caption text-muted-foreground mt-1">
@@ -467,7 +465,7 @@ export function DashboardClient({
         <SectionCard title="یادداشت نمونه" icon={Lightbulb}>
           <div className="border-primary/15 bg-primary/5 flex min-h-44 flex-col justify-between rounded-xl border p-4">
             <div>
-              <Badge variant="info">متن ثابت نمونه</Badge>
+              <Badge variant="info">نمونه</Badge>
               <p className="mt-3 leading-7">
                 مرور دوره‌ای تراکنش‌ها می‌تواند به مرتب‌ماندن ثبت‌های مالی کمک
                 کند.
