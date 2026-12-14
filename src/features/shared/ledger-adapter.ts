@@ -13,10 +13,10 @@ import type { LedgerAccount, LedgerTransaction } from "@/lib/ledger";
 export function toLedgerAccount(account: Account): LedgerAccount {
   return {
     id: account.id,
-    currency: account.openingBalance.currency,
+    currency: account.currency,
     openingBalance: fromInteger(
-      account.openingBalance.amount,
-      account.openingBalance.currency,
+      account.openingBalance?.amount ?? 0,
+      account.currency,
     ),
   };
 }

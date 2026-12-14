@@ -37,11 +37,11 @@ describe("Supabase ledger row validation", () => {
         name: "USD",
         account_type: "bank",
         institution: null,
-        opening_balance_minor: "1234",
         currency_code: "USD",
       }),
     );
-    expect(account.openingBalance).toEqual({ amount: 1234, currency: "USD" });
+    expect(account.currency).toBe("USD");
+    expect(account).not.toHaveProperty("openingBalance");
     const transaction = mapTransactionRow(
       repositorySchemas.transactionRowSchema.parse({
         id,

@@ -8,7 +8,7 @@ Server Components load data and pass only serializable legacy display money (`nu
 
 ## Applied RPC contract
 
-Live catalog inspection of Dara (`ubukhwyfqomoniicmrht`) and the Phase 6-B migration files confirm these signatures:
+Live catalog inspection of Dara (`ubukhwyfqomoniicmrht`) and the Phase 6-B migration files confirm these signatures. Authenticated column grants intentionally exclude `accounts.opening_balance_minor`; the app reads account metadata only and gets all current amounts from `get_account_balances()`. Do not add the opening-balance column to the direct table query or broaden the grants merely to satisfy the UI:
 
 | RPC                    | Inputs                                                                                          | Result                                                                                |
 | ---------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |

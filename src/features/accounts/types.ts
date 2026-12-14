@@ -7,7 +7,8 @@ export type Account = {
   name: string;
   type: AccountType;
   institution?: string;
-  openingBalance: Money;
+  currency: Money["currency"];
+  openingBalance?: Money;
 };
 
 export type AccountSummary = {
