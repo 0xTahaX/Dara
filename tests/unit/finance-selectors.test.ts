@@ -19,6 +19,7 @@ const account = (id: string, amount: number): Account => ({
   id,
   name: id,
   type: "bank",
+  currency: "IRT",
   openingBalance: money(amount),
 });
 const category = (id: string, name = id): Category => ({

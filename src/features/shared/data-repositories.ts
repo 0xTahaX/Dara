@@ -32,7 +32,6 @@ const accountRowSchema = z.object({
   name: z.string(),
   account_type: z.enum(["cash", "wallet", "bank"]),
   institution: z.string().nullable(),
-  opening_balance_minor: moneyText,
   currency_code: currency,
 });
 const accountBalanceSchema = z.array(
@@ -138,10 +137,9 @@ export function mapAccountRow(row: z.infer<typeof accountRowSchema>): Account {
     name: row.name,
     type: row.account_type,
     ...(row.institution ? { institution: row.institution } : {}),
-    openingBalance: {
-      amount: exactAmount(row.opening_balance_minor),
-      currency: row.currency_code,
-    },
+    currency: row.currency_code,
+    // The authenticated SELECT grant intentionally excludes opening_balance_minor.
+    // Current account amounts are read only through get_account_balances().
   };
 }
 
@@ -149,7 +147,9 @@ export function mapTransactionRow(
   row: z.infer<typeof transactionRowSchema>,
 ): Transaction {
   if (row.currency_code !== "IRT") {
-    throw new TypeError("Non-IRT rows are excluded from the IRT transaction UI.");
+    throw new TypeError(
+      "Non-IRT rows are excluded from the IRT transaction UI.",
+    );
   }
   const common = {
     id: row.id,
@@ -192,9 +192,7 @@ class SupabaseAccountsRepository implements AccountsRepository {
     const supabase = await ownerClient();
     const { data, error } = await supabase
       .from("accounts")
-      .select(
-        "id,name,account_type,institution,opening_balance_minor,currency_code",
-      )
+      .select("id,name,account_type,institution,currency_code")
       .order("created_at");
     if (error) throw new Error("خواندن حساب‌ها انجام نشد.");
     return z.array(accountRowSchema).parse(data).map(mapAccountRow);

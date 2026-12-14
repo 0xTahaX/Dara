@@ -37,7 +37,7 @@ export default async function AccountsPage() {
       (row) => row.account.id === account.id,
     )?.balance;
     if (!record && !mockBalance) throw new Error("پاسخ موجودی حساب پیدا نشد.");
-    if (record && record.currency !== account.openingBalance.currency) {
+    if (record && record.currency !== account.currency) {
       throw new Error("ارز حساب با ارز موجودی آن هم‌خوانی ندارد.");
     }
     return {

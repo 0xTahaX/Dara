@@ -59,19 +59,24 @@ export default async function DashboardPage() {
         repositories.categories.list(),
       ]),
     ]);
-  const accountOverview = getAccountOverview(
-    accounts.filter((account) => account.openingBalance.currency === "IRT"),
-    allTransactions,
-  );
+  const accountOverview = repositories.isMockData
+    ? getAccountOverview(
+        accounts.filter((account) => account.currency === "IRT"),
+        allTransactions,
+      )
+    : null;
   const rpcBalances = await repositories.accounts.getBalances?.();
   const irtBalances = rpcBalances?.filter((row) => row.currency === "IRT");
   const totalIrtMinor = irtBalances?.reduce(
     (sum, row) => sum + BigInt(row.balanceMinor),
     0n,
   );
+  if (totalIrtMinor === undefined && !accountOverview) {
+    throw new Error("خواندن موجودی تومانی حساب‌ها انجام نشد.");
+  }
   const totalBalance =
     totalIrtMinor === undefined
-      ? accountOverview.total
+      ? accountOverview!.total
       : {
           amount: safeIrtNumber(totalIrtMinor.toString()),
           currency: "IRT" as const,
