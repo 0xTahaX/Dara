@@ -1,0 +1,25 @@
+export const ledgerErrorMessages: Record<string, string> = {
+  UNAUTHORIZED: "برای انجام این کار وارد حساب شوید.",
+  INVALID_ACCOUNT: "اطلاعات حساب معتبر نیست.",
+  INVALID_CATEGORY: "اطلاعات دسته‌بندی معتبر نیست.",
+  INVALID_AMOUNT: "مبلغ واردشده معتبر نیست.",
+  ACCOUNT_NOT_FOUND: "حساب انتخاب‌شده پیدا نشد.",
+  CATEGORY_NOT_FOUND: "دسته‌بندی انتخاب‌شده پیدا نشد.",
+  CATEGORY_TYPE_MISMATCH: "دسته‌بندی با نوع تراکنش هم‌خوانی ندارد.",
+  CURRENCY_MISMATCH: "ارز مبلغ با ارز حساب یکسان نیست.",
+  CROSS_CURRENCY_TRANSFER_UNSUPPORTED:
+    "انتقال فقط بین حساب‌های هم‌ارز ممکن است.",
+  TRANSFER_SAME_ACCOUNT: "حساب مبدأ و مقصد باید متفاوت باشند.",
+  INSUFFICIENT_FUNDS: "موجودی حساب مبدأ کافی نیست.",
+  DUPLICATE_TRANSACTION_ID:
+    "کلید ثبت تکراری با اطلاعات متفاوت استفاده شده است.",
+  ALREADY_VOID: "این تراکنش قبلاً باطل شده است.",
+  INVALID_VOID_REASON: "دلیل ابطال معتبر نیست.",
+  INVALID_DATE: "تاریخ تراکنش معتبر نیست.",
+  INVALID_DATE_RANGE: "بازهٔ تاریخ معتبر نیست.",
+  INVALID_DESCRIPTION: "شرح تراکنش بیش از حد مجاز است.",
+  INVALID_IDEMPOTENCY_KEY: "شناسهٔ ثبت تکراری معتبر نیست؛ دوباره تلاش کنید.",
+  INVALID_TRANSACTION_TYPE: "نوع تراکنش معتبر نیست.",
+  TRANSACTION_NOT_FOUND: "تراکنش پیدا نشد.",
+  UNKNOWN_CURRENCY: "در این فاز فقط تومان پشتیبانی می‌شود.",
+};

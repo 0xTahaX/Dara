@@ -13,7 +13,8 @@ import {
   mapTransactionRow,
   repositorySchemas,
 } from "@/features/shared/data-repositories";
-import { ledgerErrorMessages } from "@/app/actions/ledger";
+import * as ledgerActions from "@/app/actions/ledger";
+import { ledgerErrorMessages } from "@/lib/ledger/error-messages";
 
 const id = "a8000000-1111-4111-8111-111111111111";
 
@@ -93,6 +94,14 @@ describe("Supabase ledger row validation", () => {
 });
 
 describe("ledger error mapping", () => {
+  it("exports only functions from the use-server action module", () => {
+    expect(
+      Object.values(ledgerActions).every(
+        (value) => typeof value === "function",
+      ),
+    ).toBe(true);
+  });
+
   it("has safe Persian copy for every supported RPC business code", () => {
     const expected = [
       "UNAUTHORIZED",
