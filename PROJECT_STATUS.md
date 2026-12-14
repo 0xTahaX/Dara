@@ -190,5 +190,5 @@ Current browser status: calendar modal/touch coverage is verified in GitHub Acti
 ### Phase 8-A verification and handoff
 
 - Final local checks on 2026-12-07: `corepack pnpm lint` passed; `corepack pnpm typecheck` passed; `corepack pnpm test` passed (41 files / 217 tests); `corepack pnpm build` passed without Supabase environment variables; `git diff --check` passed.
-- The production build completed with the dynamic accounts, dashboard and transactions routes. No Playwright browser suite or owner production app login was run in this sandbox. No CI result is claimed until PR checks are observed.
+- The production build completed with the dynamic accounts, dashboard and transactions routes. PR #16 (`Phase 8-A: real accounts and transactions`) was opened from `arena/2f1b08c4-dara`; GitHub Actions run `49262241441` passed both `verify` and `e2e` on the pushed head. The CI E2E job uses the E2E auth bypass and mock data; it does not exercise the live Supabase app login. Owner production app login and real-data browser checks remain outstanding.
 - Live database verification remains the separately observed 6/6 rollback contract assertions; it does not verify app/browser auth. Owner manual app checklist is in `docs/DATA_ACCESS.md`.
