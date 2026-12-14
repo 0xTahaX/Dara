@@ -61,3 +61,28 @@ The following is not verified by the sandbox. After deploying with the canonical
 7. Verify no non-IRT amount is included in an IRT total. Goals, installments, debts, assets, portfolio, notes and notifications remain mock-backed and individually labeled where applicable; `/reports` itself is real except for the goals card.
 
 Successful live SQL contract tests do not substitute for this browser/deployment checklist.
+
+## Phase 9-A installment database boundary
+
+The connected database has installment storage and RPCs, but the application has **not** been integrated. `/installments`, its forms and its repository are still mock-backed and preview-only. No page, server action, repository, UI, or browser contract was changed as part of Phase 9-A. Do not describe the feature as live in the app.
+
+The approved future Phase 9-B boundary (catalog-verified on Dara) consists of authenticated RPCs only:
+
+- `create_installment_plan(text,text,text,text,text,integer,integer,date,uuid,jsonb,text,date)` → plan UUID, optional prepayment payment/transaction UUIDs, installment UUID array.
+- `pay_installment(uuid,text,uuid,date,text)` → payment and linked transaction UUIDs.
+- `void_installment_payment(uuid,text)` → payment/transaction UUIDs, atomically voided together.
+- `cancel_installment_plan(uuid,text)` → UUID; cancellation retains history and prevents future payments.
+- `update_installment_plan_details(uuid,text,text,text)` → UUID; only title/store/note.
+- `update_installment_plan_schedule(uuid,text,integer,integer,date,jsonb)` → UUID; rejects active-payment history with `SCHEDULE_LOCKED_AFTER_PAYMENT` and allows schedule editing after all installment payments have been voided.
+- `get_installment_plans(date)` → derived status, monetary totals as text, and nested schedule/payment summaries.
+- `get_installments_due(date,date,date)` → unresolved due rows for a date range, statuses derived from explicit `p_today`, monetary values as text.
+
+These RPCs derive ownership from `auth.uid()` and expose no `user_id` parameter. Direct browser writes are prohibited. There is no hard-delete route. Authenticated has only selected non-money column SELECT grants on the three tables and execute on the public RPCs; amount fields and idempotency keys are not directly readable. `anon` and `service_role` have no installment table or RPC privileges. Each table uses forced RLS with owner-only SELECT. SECURITY DEFINER functions pin an empty `search_path`; private validator/trigger helpers are not executable by application roles.
+
+Payment rules: only actual nonzero prepayments and installment payments create expense ledger rows, one transaction paired with one payment, atomically. Unpaid plans and dues have no ledger effect. Account is required; currency is IRT and must match; insufficient balance yields `INSUFFICIENT_FUNDS`. The default expense category with `default_key='installment'` is used when present. Idempotency replays return existing identifiers and changed payloads fail. Generic `void_transaction` is blocked for linked installment transactions; use the dedicated paired void RPC.
+
+Canonical plan/item status is derived, never persisted, from active payment rows and explicit `p_today`; `cancelled_at` is the only stored lifecycle marker. Schedule edits lock after the first active payment; descriptive fields remain editable. Cancellation retains the schedule and payment history. The database operations were rollback-tested with synthetic Auth identities only and each test script ends in `ROLLBACK`; no integration has exercised these RPCs from an authenticated browser session.
+
+### Phase 9-B integration requirements
+
+Map RPC errors to domain/user copy and preserve every amount as decimal text across the Supabase boundary (convert only through checked bigint/Money adapters). Keep user IDs out of RPC arguments, derive them from server-validated Auth, and add repository tests for ownership, idempotency, and rollback. Do not add direct table mutation, hidden privileged access, or an alternate delete path. The app must continue to show a preview-only confirmation until that separately scoped phase is approved.

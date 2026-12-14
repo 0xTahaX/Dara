@@ -52,7 +52,7 @@ No money calculation uses `number`, `parseFloat`, `toFixed`, or `Math.*`. `src/l
 - `parseMoney("12345.67", "USD")` strictly parses decimal text without floating point and rejects invalid syntax or excess currency precision.
 - `toDecimalString(money)` returns an ungrouped decimal string at the currency's registered precision.
 - `serializeMoney(money)` emits `{ amount: string, currency }`; `deserializeMoney(unknown)` validates and returns a `Result`.
-- BigInt is not JSON-safe. Transport the minor-unit amount as decimal `TEXT`, never a JSON number. The Phase 6-B Dara ledger stores all supported-currency minor units as exact PostgreSQL `numeric`, constrains them to integral values with a `< 10^38` bound, and validates text inputs in SQL RPCs before casting. `numeric` is intentional even where `bigint` might fit current fixtures: the approved cross-currency contract shares one bound and does not risk a JavaScript numeric decode. Do not return raw numeric values through the API; RPC read results serialize them as text.
+- BigInt is not JSON-safe. Transport the minor-unit amount as decimal `TEXT`, never a JSON number. The Dara ledger stores supported-currency minor units as exact PostgreSQL `numeric`, constrains them to integral values with a `< 10^38` bound, and validates text inputs in SQL RPCs before casting. `numeric` is intentional even where `bigint` might fit current fixtures: the approved cross-currency contract shares one bound and does not risk JavaScript numeric decoding. Do not return raw numeric values through the API; RPC read results serialize them as text.
 - Existing `formatNumberFa`, `formatToman`, and the new `formatMoney` accept the core `Money` type without converting amounts through floating point. `formatToman` accepts only IRT.
 
 ## Exchange rates
@@ -69,7 +69,7 @@ Important machine-readable errors include `CURRENCY_MISMATCH`, `RATE_CURRENCY_MI
 
 ## Phase 5-B domain integrations
 
-`src/features/{installments,goals,debts,assets,portfolio}/domain.ts` now owns the feature-specific financial rules using immutable `Money`/`bigint` inputs and machine-coded `Result` errors. Their selectors adapt existing IRT fixtures through `src/features/shared/domain-money-adapter.ts`; these adapters check legacy-safe integer conversion and deliberately reject non-IRT values where the existing view model cannot represent them. Domain APIs remain multi-currency and grouped by currency.
+`src/features/{installments,goals,debts,assets,portfolio}/domain.ts` owns the feature-specific financial rules using immutable `Money`/`bigint` inputs and machine-coded `Result` errors. Their selectors adapt existing IRT fixtures through `src/features/shared/domain-money-adapter.ts`; these adapters check legacy-safe integer conversion and deliberately reject non-IRT values where the existing view model cannot represent them. Domain APIs remain multi-currency and grouped by currency.
 
 - Installment schedules allocate the post-prepayment principal with largest remainder, clamp dates at Jalali month ends, and create a ledger expense only for an actual prepayment/payment. Payment IDs are idempotent, completed payments cannot be repeated, cancellation preserves history, and schedule edits are locked after prepayment or installment payment. Statuses are `paid`, `partial`, `overdue`, and `upcoming` for installments, and `completed`, `overdue`, `in_progress`, `pending`, or `cancelled` for plans. A partially paid installment past due is `overdue` with `partial: true` retained in status info.
 - Goal contributions are unique, positive, same-currency ISO-date entries. Progress is capped at 10,000 basis points; overall progress is weighted by target amounts per currency. Monthly contributions use Jalali month ranges. Completion estimates average the supplied number of full preceding Jalali months and return `null` if there is no usable contribution rate or no remaining target.
@@ -78,6 +78,14 @@ Important machine-readable errors include `CURRENCY_MISMATCH`, `RATE_CURRENCY_MI
 - Report savings rate is an integer `savingsRateBp` from the ledger and is `null` when income is zero. The report UI renders null as `—`; deterministic best-month ties select the first month in the supplied trend (normally chronological). Expense legends, asset shares, and portfolio distributions use exact basis points; decimal strings/numbers are presentation adapters only and must never be reused in calculations.
 
 The current IRT-only UI adapters do not provide currency conversion or aggregate mixed-currency values. Debt semantics remain provisional pending owner approval; see `PROJECT_STATUS.md`. Ledger connection for debt payments is deferred to Phase 8. Preserve repository signatures and preview-only UI behavior when adding persistence later.
+
+## Phase 9-A: persisted installment ledger contract (database only)
+
+Phase 9-A adds database persistence for plans, scheduled installments, and their payment history. This does **not** activate persistence in the application: `/installments`, repositories, forms, and quick-pay remain mock-backed and preview-only until separately scoped Phase 9-B.
+
+The database uses IRT integer minor units, PostgreSQL `numeric` bounded below `10^38`, and text money values across every RPC boundary, including nested read JSON. Plan and installment states are derived from active payments plus explicit `p_today`; only `cancelled_at` is stored for lifecycle. Due rows do not change account cash or create ledger entries. Actual prepayments/installment payments require an IRT account and sufficient balance, then atomically create one expense transaction linked to one payment. Idempotent retries return the existing linked IDs. Voiding uses the dedicated payment RPC to void both rows; generic transaction void is explicitly rejected for installment-linked transactions.
+
+An active payment locks schedule changes; title/store/note edits remain permitted. Voiding all active installment payments unlocks the schedule. Cancellation preserves records and blocks later payments; no hard-delete operation is available. Composite owner/currency FKs, forced owner-only RLS, selected non-money authenticated column reads, RPC-only writes, and no `anon`/`service_role` privileges form the database boundary. The app has not yet exercised this contract in a browser; see `supabase/README.md` for catalog results, SQL rollback-test evidence, and the Phase 9-B RPC signatures.
 
 ## How to add a currency
 
