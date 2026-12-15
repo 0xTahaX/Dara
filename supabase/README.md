@@ -1,6 +1,6 @@
-# Dara Supabase database — Phases 6-B, 9-A, and 9-B
+# Dara Supabase database — Phases 6-B, 9-A, 9-B, and 10-A
 
-The Supabase schema includes the core ledger and the installment-purchase ledger. The live project is Dara (`ubukhwyfqomoniicmrht`, `eu-central-1`). Phase 9-A added the database boundary; Phase 9-B connects `/installments` through the approved authenticated RPCs without schema or policy changes.
+The Supabase schema includes the core ledger, installment-purchase ledger, and goals/contribution database boundary. The live project is Dara (`ubukhwyfqomoniicmrht`, `eu-central-1`). Phase 9-A added the installment database boundary; Phase 9-B connects `/installments` through approved authenticated RPCs. Phase 10-A adds goals SQL only; `/goals` remains on mock data until Phase 10-B.
 
 ## Remote migration ledger
 
@@ -25,6 +25,52 @@ The connector’s `create_migration` operation executes the submitted migration 
 | `20261214210400_block_generic_installment_void.sql`  | `20261214203741` | `20261214210400_block_generic_installment_void`  | Prevent generic void of a linked installment transaction |
 
 Applied migrations are immutable. Add a new migration for any correction. Preserve the exact filename/name/version mapping above when reviewing repository state against `list_migrations`.
+
+## Phase 10-A goals schema and invariants
+
+Phase 10-A is applied on Dara (`ubukhwyfqomoniicmrht`, `eu-central-1`). The `/goals` route remains mock-backed until Phase 10-B. The connector's remote version differs from each repository migration filename; the mapping below is read from `list_migrations` after each application.
+
+| Repository filename                             |   Remote version | Remote migration name                       | Purpose                                                                       |
+| ----------------------------------------------- | ---------------: | ------------------------------------------- | ----------------------------------------------------------------------------- |
+| `20261215220000_goal_tables.sql`                | `20261215120613` | `20261215220000_goal_tables`                | Goal/contribution tables, constraints, indexes, updated-at and history guards |
+| `20261215220050_goal_guard_archive_fix.sql`     | `20261215120629` | `20261215220050_goal_guard_archive_fix`     | Correct guard for immutable due dates on archived goals                       |
+| `20261215220100_goal_rls_grants.sql`            | `20261215120637` | `20261215220100_goal_rls_grants`            | Forced owner RLS, safe-column SELECT, no direct DML                           |
+| `20261215220200_goal_write_rpcs.sql`            | `20261215120701` | `20261215220200_goal_write_rpcs`            | Create/update/contribute/void/archive RPCs                                    |
+| `20261215220300_goal_read_rpc.sql`              | `20261215120710` | `20261215220300_goal_read_rpc`              | Computed goal summaries and contribution history                              |
+| `20261215220350_goal_read_rpc_greatest_fix.sql` | `20261215120917` | `20261215220350_goal_read_rpc_greatest_fix` | Use SQL `GREATEST`/`LEAST` special forms in computed read                     |
+
+Goals and contributions are IRT-only at this phase while retaining `currency_code` and the core supported-currency check plus an IRT-only check. A composite `(user_id,goal_id,currency_code)` foreign key prevents owner/currency mismatches. Contribution rows are standalone: they do not create ledger transactions, affect account balances, or feed reports. Progress (`floor(current * 10000 / target)`, clamped to 0–10000), remaining, and `in_progress|completed` status are calculated by `get_goals`; none are stored. The database has no hard-delete goal RPC: archive preserves history, and contribution void is the only supported contribution mutation. Contributions must be on/after the goal start date and no more than 30 days after PostgreSQL `CURRENT_DATE`.
+
+All new SQL files are additive; applied migrations are immutable. The two corrective migrations above were deliberately added instead of editing already-applied SQL. `supabase/tests/15`–`18` contain rollback-only SQL tests. Run every `supabase/tests/*.sql` file separately against the intended disposable/staging target; each test manages a transaction and finishes with `ROLLBACK`.
+
+### Final live SQL suite results (after all Phase 10-A migrations)
+
+Each legacy core/installment file was rerun individually against Dara after the goals migrations. All scripts ended in `ROLLBACK`. The core/installment set returned 141 numbered assertions plus 7 named Phase 9-C scenarios, with no failures; Phase 10-A's four tests passed another 70 assertions.
+
+| Test file                               |         Live result |
+| --------------------------------------- | ------------------: |
+| `01-anon-permissions.sql`               |               12/12 |
+| `02-rls-owner-isolation.sql`            |               14/14 |
+| `03-composite-owner-fks.sql`            |                 2/2 |
+| `04-user-provisioning.sql`              |                 4/4 |
+| `05-constraints.sql`                    |               11/11 |
+| `06-ledger-rpc-logic.sql`               |               23/23 |
+| `07-mass-assignment.sql`                |               11/11 |
+| `08-money-precision.sql`                |                 2/2 |
+| `09-delete-history-rules.sql`           |                 4/4 |
+| `10-user-delete-cascade.sql`            |                 1/1 |
+| `11-optional-categories.sql`            |                 2/2 |
+| `12-reports-period-contract.sql`        |                 6/6 |
+| `13-installment-anon-permissions.sql`   |               11/11 |
+| `13-installment-crud-contract.sql`      |               26/26 |
+| `13-installment-rls-grants.sql`         |               12/12 |
+| `14-installment-hardening-contract.sql` | 7/7 named scenarios |
+| `15-goals-anon-permissions.sql`         |               14/14 |
+| `16-goals-owner-security.sql`           |               13/13 |
+| `17-goals-constraints.sql`              |               27/27 |
+| `18-goals-rpc-contract.sql`             |               16/16 |
+
+Final residue query returned zero matching rows for the synthetic Auth IDs in `auth.users`, `profiles`, `accounts`, `categories`, `transactions`, all three installment tables, `goals`, and `goal_contributions`. Total goal and contribution table row counts were also zero. These are fixture-specific zero counts; existing owner data in unrelated core tables was not inspected or modified.
 
 ## Installment schema and invariants
 
