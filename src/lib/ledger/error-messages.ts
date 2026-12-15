@@ -6,7 +6,7 @@ export const ledgerErrorMessages: Record<string, string> = {
   ACCOUNT_NOT_FOUND: "حساب انتخاب‌شده پیدا نشد.",
   CATEGORY_NOT_FOUND: "دسته‌بندی انتخاب‌شده پیدا نشد.",
   CATEGORY_TYPE_MISMATCH: "دسته‌بندی با نوع تراکنش هم‌خوانی ندارد.",
-  CURRENCY_MISMATCH: "ارز مبلغ با ارز حساب یکسان نیست.",
+  CURRENCY_MISMATCH: "ارز مبلغ با ارز هدف یا حساب یکسان نیست.",
   CROSS_CURRENCY_TRANSFER_UNSUPPORTED:
     "انتقال فقط بین حساب‌های هم‌ارز ممکن است.",
   TRANSFER_SAME_ACCOUNT: "حساب مبدأ و مقصد باید متفاوت باشند.",
@@ -24,7 +24,7 @@ export const ledgerErrorMessages: Record<string, string> = {
   TRANSACTION_NOT_FOUND: "تراکنش پیدا نشد.",
   UNKNOWN_CURRENCY: "در این فاز فقط تومان پشتیبانی می‌شود.",
 
-  INVALID_TITLE: "عنوان خرید معتبر نیست.",
+  INVALID_TITLE: "عنوان واردشده معتبر نیست.",
   INVALID_STORE: "نام فروشگاه معتبر نیست.",
   INVALID_NOTE: "یادداشت بیش از حد طولانی است.",
   INVALID_TOTAL: "مبلغ کل باید یک عدد صحیح مثبت باشد.",
@@ -40,7 +40,7 @@ export const ledgerErrorMessages: Record<string, string> = {
     "تراکنش مرتبط با پرداخت با سابقهٔ اقساط سازگار نیست.",
   PAYMENT_PLAN_MISMATCH: "پرداخت با مشخصات طرح اقساط سازگار نیست.",
   OVERPAYMENT: "مبلغ پرداخت از ماندهٔ قسط بیشتر است.",
-  ZERO_AMOUNT: "مبلغ پرداخت باید بیشتر از صفر باشد.",
+  ZERO_AMOUNT: "مبلغ باید بیشتر از صفر باشد.",
   PLAN_ALREADY_COMPLETED: "این قسط یا طرح تسویه شده است.",
   PLAN_CANCELLED: "طرح لغوشده قابل پرداخت یا ویرایش نیست.",
   IDEMPOTENCY_KEY_REUSED:
@@ -54,4 +54,18 @@ export const ledgerErrorMessages: Record<string, string> = {
   INVALID_STATUS_TRANSITION: "تغییر وضعیت این سابقه مجاز نیست.",
   INSTALLMENT_PAYMENT_REQUIRES_DEDICATED_VOID:
     "این هزینه مربوط به پرداخت قسط است و باید از صفحهٔ اقساط باطل شود.",
+
+  // Goal RPC and trigger errors are centralized here as well.
+  GOAL_NOT_FOUND: "هدف پیدا نشد یا دیگر در دسترس نیست.",
+  GOAL_ARCHIVED: "هدف بایگانی شده و دیگر قابل ویرایش یا پس‌انداز نیست.",
+  GOAL_ALREADY_ARCHIVED: "این هدف قبلاً بایگانی شده است.",
+  CONTRIBUTION_NOT_FOUND: "مشارکت پس‌انداز پیدا نشد.",
+  CONTRIBUTION_BEFORE_START: "تاریخ مشارکت نمی‌تواند پیش از شروع هدف باشد.",
+  FUTURE_CONTRIBUTION_DATE: "تاریخ مشارکت نمی‌تواند بیش از ۳۰ روز آینده باشد.",
+  CURRENCY_UNSUPPORTED: "در این مرحله فقط تومان پشتیبانی می‌شود.",
+  DUE_DATE_BEFORE_START: "تاریخ پایان باید پس از تاریخ شروع هدف باشد.",
+  INVALID_ARCHIVE_REASON: "دلیل بایگانی معتبر نیست.",
+  IMMUTABLE_GOAL_FIELDS: "تاریخ شروع و ارز هدف پس از ایجاد قابل تغییر نیستند.",
+  IMMUTABLE_GOAL_CONTRIBUTION: "سابقهٔ مشارکت ثبت‌شده قابل حذف یا ویرایش نیست.",
+  INVALID_PRIORITY: "اولویت هدف معتبر نیست.",
 };

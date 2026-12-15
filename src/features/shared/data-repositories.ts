@@ -12,6 +12,8 @@ import type { Transaction } from "@/features/transactions/types";
 import { assetsRepository } from "@/features/assets/repository";
 import { debtsRepository } from "@/features/debts/repository";
 import { goalsRepository } from "@/features/goals/repository";
+import type { GoalsRepository } from "@/features/goals/repository";
+import { SupabaseGoalsRepository } from "@/features/goals/supabase-repository";
 import { MockInstallmentsRepository } from "@/features/installments/repository";
 import { SupabaseInstallmentsRepository } from "@/features/installments/supabase-repository";
 import type { InstallmentsDataRepository } from "@/features/installments/data";
@@ -502,7 +504,7 @@ export type DaraRepositories = {
   reports: ReportsRepository;
   assets: typeof assetsRepository;
   debts: typeof debtsRepository;
-  goals: typeof goalsRepository;
+  goals: GoalsRepository;
   installments: InstallmentsDataRepository;
   portfolio: typeof portfolioRepository;
 };
@@ -531,7 +533,7 @@ export async function getRepositories(): Promise<DaraRepositories> {
     reports: new SupabaseReportsRepository(),
     assets: assetsRepository,
     debts: debtsRepository,
-    goals: goalsRepository,
+    goals: new SupabaseGoalsRepository(),
     installments: new SupabaseInstallmentsRepository(),
     portfolio: portfolioRepository,
   };

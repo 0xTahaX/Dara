@@ -1,16 +1,11 @@
-import { goalsRepository } from "@/features/goals/repository";
 import { GoalsPageClient } from "@/features/goals/goals-page-client";
-import { getJalaliMonthKey } from "@/lib/format/dates";
+import { loadGoalsForToday } from "@/features/goals/loader";
 import { getTodayIso } from "@/lib/format/today";
 
 export const dynamic = "force-dynamic";
 
 export default async function GoalsPage() {
-  const goals = await goalsRepository.list();
-  return (
-    <GoalsPageClient
-      goals={goals}
-      currentMonth={getJalaliMonthKey(getTodayIso())}
-    />
-  );
+  const today = getTodayIso();
+  const goals = await loadGoalsForToday(today);
+  return <GoalsPageClient goals={goals} today={today} />;
 }

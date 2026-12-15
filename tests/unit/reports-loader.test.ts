@@ -108,6 +108,7 @@ function installSupabaseClient() {
   rpc = vi.fn(async (name: string, args: Record<string, string | null>) => {
     if (name === "get_period_totals")
       return { data: periodTotalsRows, error: null };
+    if (name === "get_goals") return { data: [], error: null };
     if (name === "get_account_balances")
       return {
         data: [

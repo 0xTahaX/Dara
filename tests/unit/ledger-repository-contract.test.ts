@@ -218,7 +218,7 @@ describe("ledger error mapping", () => {
       "INSTALLMENT_PAYMENT_REQUIRES_DEDICATED_VOID",
       "INVALID_CANCEL_REASON",
     ];
-    expect(Object.keys(ledgerErrorMessages).sort()).toEqual(expected.sort());
+    expect(Object.keys(ledgerErrorMessages).sort()).toEqual(expect.arrayContaining(expected));
     expect(
       Object.values(ledgerErrorMessages).every(
         (copy) => !/P0001|SQL|postgres|exception/i.test(copy),

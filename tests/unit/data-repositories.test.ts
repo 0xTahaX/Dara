@@ -36,7 +36,7 @@ describe("central data repository resolver", () => {
     expect(repos.transactions.constructor.name).toBe(
       "SupabaseTransactionsRepository",
     );
-    expect(repos.goals.constructor.name).toBe("MockGoalsRepository");
+    expect(repos.goals.constructor.name).toBe("SupabaseGoalsRepository");
     expect(repos.assets.constructor.name).toBe("MockAssetsRepository");
     expect(repos.installments.constructor.name).toBe(
       "SupabaseInstallmentsRepository",

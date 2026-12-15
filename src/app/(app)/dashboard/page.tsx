@@ -12,6 +12,8 @@ import {
 import { toLedgerRange } from "@/features/shared/ledger-adapter";
 import type { PeriodTotals } from "@/features/transactions/selectors";
 import { DashboardClient } from "@/features/dashboard/dashboard-client";
+import { getGoalMonthWindow } from "@/features/goals/date-window";
+import { getOverallGoalProgress } from "@/features/goals/selectors";
 
 type RpcPeriodTotal = {
   currency_code: string;
@@ -51,7 +53,9 @@ function periodTotalsFromRpc(rows: unknown): PeriodTotals {
 
 export default async function DashboardPage() {
   const repositories = await getRepositories();
-  const [{ appUser }, [accounts, allTransactions, categories]] =
+  const today = getTodayIso();
+  const goalMonth = getGoalMonthWindow(today);
+  const [{ appUser }, [accounts, allTransactions, categories], goalRows] =
     await Promise.all([
       getAuthenticatedContext(),
       Promise.all([
@@ -59,7 +63,14 @@ export default async function DashboardPage() {
         repositories.transactions.list(),
         repositories.categories.list(),
       ]),
+      repositories.goals.list({
+        today,
+        monthStart: goalMonth.from,
+        monthEnd: goalMonth.to,
+      }),
     ]);
+  const goals = goalRows.filter((goal) => !goal.archived);
+  const goalSummary = getOverallGoalProgress(goals);
   const accountOverview = repositories.isMockData
     ? getAccountOverview(
         accounts.filter((account) => account.currency === "IRT"),
@@ -82,7 +93,6 @@ export default async function DashboardPage() {
           amount: safeIrtNumber(totalIrtMinor.toString()),
           currency: "IRT" as const,
         };
-  const today = getTodayIso();
   const {
     currentMonth: period,
     trailingYear: yearPeriod,
@@ -124,6 +134,8 @@ export default async function DashboardPage() {
       )}
       recentTransactions={recentTransactions.slice(0, 5)}
       categories={categories}
+      goals={goals}
+      goalSavings={{ amount: goalSummary.saved.amount, currency: "IRT" }}
     />
   );
 }
