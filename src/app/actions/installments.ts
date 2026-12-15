@@ -115,28 +115,34 @@ export async function payInstallmentAction(input: unknown) {
 
 export async function voidInstallmentPaymentAction(input: unknown) {
   const parsed = z
-    .object({ paymentId: uuid, reason: z.string().trim().min(1).max(500) })
+    .object({
+      paymentId: uuid,
+      reason: z.string().trim().max(500).optional(),
+    })
     .safeParse(input);
   if (!parsed.success)
     return { ok: false as const, message: "شناسه و دلیل ابطال را بررسی کنید." };
   return runMutation(async () =>
     (await getRepositories()).installments.voidPayment(
       parsed.data.paymentId,
-      parsed.data.reason,
+      parsed.data.reason?.trim() || "ابطال پرداخت به درخواست کاربر",
     ),
   );
 }
 
 export async function cancelInstallmentPlanAction(input: unknown) {
   const parsed = z
-    .object({ planId: uuid, reason: z.string().trim().min(1).max(500) })
+    .object({
+      planId: uuid,
+      reason: z.string().trim().max(500).optional(),
+    })
     .safeParse(input);
   if (!parsed.success)
     return { ok: false as const, message: "شناسه و دلیل لغو را بررسی کنید." };
   return runMutation(async () =>
     (await getRepositories()).installments.cancelPlan(
       parsed.data.planId,
-      parsed.data.reason,
+      parsed.data.reason?.trim() || "لغو طرح به درخواست کاربر",
     ),
   );
 }

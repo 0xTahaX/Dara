@@ -49,6 +49,8 @@ import type { Money } from "@/features/shared/types";
 import { MoneyText } from "@/features/shared/money-text";
 import { formatJalaliDate } from "@/lib/format/dates";
 import { formatNumberFa } from "@/lib/format/numbers";
+import { getTodayIso } from "@/lib/format/today";
+import { useIdempotencyKey } from "@/lib/idempotency/use-idempotency-key";
 import { cn } from "@/lib/utils";
 import { integerAmountSchema, toIntegerBigInt } from "@/lib/validation/amount";
 import {
@@ -118,6 +120,8 @@ export function AccountsPageClient({
   };
 }) {
   const router = useRouter();
+  const transferRequestKey = useIdempotencyKey();
+  const [transferDate, setTransferDate] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const transferForm = useForm<TransferInput, unknown, TransferValues>({
@@ -159,20 +163,30 @@ export function AccountsPageClient({
       transferForm.reset();
       return;
     }
-    const result = await createTransferAction({
+    const request = {
       fromAccountId: values.fromAccountId,
       toAccountId: values.toAccountId,
       amountMinor: String(toIntegerBigInt(values.amount)),
-      date: new Date().toISOString().slice(0, 10),
+      date: transferDate ?? getTodayIso(),
       description: null,
-      idempotencyKey: crypto.randomUUID(),
-    });
-    if (!result.ok) {
-      toast.error(result.message);
-      return;
+    };
+    setTransferDate(request.date);
+    try {
+      const result = await createTransferAction({
+        ...request,
+        idempotencyKey: transferRequestKey.keyFor(request),
+      });
+      if (!result.ok) {
+        toast.error(result.message);
+        return;
+      }
+      transferRequestKey.reset();
+      setTransferDate(null);
+      toast.success("انتقال ثبت شد.");
+      transferForm.reset();
+    } catch {
+      toast.error("نتیجه انتقال مشخص نشد؛ با همان اطلاعات دوباره تلاش کنید.");
     }
-    toast.success("انتقال ثبت شد.");
-    transferForm.reset();
   };
 
   const handleAddAccount = addForm.handleSubmit(async (values) => {

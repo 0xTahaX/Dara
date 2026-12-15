@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
@@ -29,6 +30,7 @@ import type { Category } from "@/features/categories/types";
 import { JalaliDatePicker, MoneyInput } from "@/components/dara";
 import { isIsoDate } from "@/lib/format/jalali-date";
 import { integerAmountSchema } from "@/lib/validation/amount";
+import { useIdempotencyKey } from "@/lib/idempotency/use-idempotency-key";
 
 const transactionFormSchema = z.object({
   description: z.string().trim().min(2, "شرح کوتاه‌تری وارد کنید."),
@@ -54,6 +56,8 @@ export function NewTransactionDialog({
   categories: Category[];
   isMockData?: boolean;
 }) {
+  const [open, setOpen] = useState(false);
+  const requestKey = useIdempotencyKey();
   const form = useForm<TransactionFormValues>({
     resolver: zodResolver(transactionFormSchema),
     defaultValues: {
@@ -77,22 +81,31 @@ export function NewTransactionDialog({
       return;
     }
     if (values.amount === undefined) return;
-    const result = await createTransactionAction({
+    const request = {
       ...values,
       amountMinor: String(BigInt(values.amount)),
       description: values.description || null,
-      idempotencyKey: crypto.randomUUID(),
-    });
-    if (!result.ok) {
-      toast.error(result.message);
-      return;
+    };
+    try {
+      const result = await createTransactionAction({
+        ...request,
+        idempotencyKey: requestKey.keyFor(request),
+      });
+      if (!result.ok) {
+        toast.error(result.message);
+        return;
+      }
+      requestKey.reset();
+      toast.success("تراکنش ثبت شد.");
+      form.reset();
+      setOpen(false);
+    } catch {
+      toast.error("نتیجه تراکنش مشخص نشد؛ با همان اطلاعات دوباره تلاش کنید.");
     }
-    toast.success("تراکنش ثبت شد.");
-    form.reset();
   });
 
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button type="button">ثبت تراکنش جدید</Button>
       </DialogTrigger>

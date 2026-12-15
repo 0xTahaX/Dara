@@ -1,7 +1,7 @@
 import { ReportsPageClient } from "@/features/reports/reports-page-client";
 import { loadReportsPage } from "@/features/reports/loader";
 import { parseReportPeriod } from "@/features/reports/report-period";
-import { getTodayIsoDate } from "@/lib/format/jalali-date";
+import { getTodayIso } from "@/lib/format/today";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +12,7 @@ export default async function ReportsPage({
 }) {
   const query = await searchParams;
   const period = parseReportPeriod(query.period);
-  const today = getTodayIsoDate(new Date());
+  const today = getTodayIso();
   const data = await loadReportsPage(period, today);
   return <ReportsPageClient data={data} />;
 }

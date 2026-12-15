@@ -7,6 +7,8 @@
 - Money: integer minor units only (no JavaScript floating point); every amount has a currency.
 - All money math must use `src/lib/money`. Never use floating point for money.
 - Persian and RTL first; use logical Tailwind classes (`ms-`, `me-`, `ps-`, `pe-`, `start`, `end`).
+- Business-calendar dates must use `src/lib/format/today.ts` (`Asia/Tehran`); do not read local/UTC today independently. Add regression tests for date boundaries when changing date behavior.
+- Use design-system dialogs for confirmations/reasons; never call native `prompt`, `confirm`, or `alert`.
 - Add a few short comments (not many) explaining what each function does.
 - Never commit secrets; never ask for or store wallet seed phrases or private keys.
 - End every task with lint, typecheck, test, and build, then a Conventional Commit.

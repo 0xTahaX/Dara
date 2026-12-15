@@ -1,8 +1,8 @@
 import {
   getJalaliMonthLength,
-  getTodayIsoDate,
   jalaliToIsoDate,
 } from "@/lib/format/jalali-date";
+import { getTodayIso } from "@/lib/format/today";
 import type { Money as LegacyMoney } from "@/features/shared/types";
 import { basisPointsToNumberForDisplay, unwrapOrThrow } from "@/lib/money";
 import type { Goal as LegacyGoal } from "./types";
@@ -118,8 +118,7 @@ export function getEstimatedCompletionDate(
   asOf: Date | string,
   months = 6,
 ): Date | undefined {
-  const today =
-    asOf instanceof Date ? getTodayIsoDate(asOf) : asOf.slice(0, 10);
+  const today = asOf instanceof Date ? getTodayIso(asOf) : asOf.slice(0, 10);
   const estimate = unwrapOrThrow(
     domain.estimateGoalCompletion(toDomainGoal(goal), months, today),
   );

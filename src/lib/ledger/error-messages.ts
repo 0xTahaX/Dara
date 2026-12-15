@@ -10,16 +10,48 @@ export const ledgerErrorMessages: Record<string, string> = {
   CROSS_CURRENCY_TRANSFER_UNSUPPORTED:
     "انتقال فقط بین حساب‌های هم‌ارز ممکن است.",
   TRANSFER_SAME_ACCOUNT: "حساب مبدأ و مقصد باید متفاوت باشند.",
-  INSUFFICIENT_FUNDS: "موجودی حساب مبدأ کافی نیست.",
+  INSUFFICIENT_FUNDS: "موجودی حساب برای این عملیات کافی نیست.",
   DUPLICATE_TRANSACTION_ID:
     "کلید ثبت تکراری با اطلاعات متفاوت استفاده شده است.",
-  ALREADY_VOID: "این تراکنش قبلاً باطل شده است.",
+  ALREADY_VOID: "این مورد قبلاً باطل شده است.",
   INVALID_VOID_REASON: "دلیل ابطال معتبر نیست.",
-  INVALID_DATE: "تاریخ تراکنش معتبر نیست.",
+  INVALID_CANCEL_REASON: "دلیل لغو معتبر نیست.",
+  INVALID_DATE: "تاریخ واردشده معتبر نیست.",
   INVALID_DATE_RANGE: "بازهٔ تاریخ معتبر نیست.",
   INVALID_DESCRIPTION: "شرح تراکنش بیش از حد مجاز است.",
   INVALID_IDEMPOTENCY_KEY: "شناسهٔ ثبت تکراری معتبر نیست؛ دوباره تلاش کنید.",
   INVALID_TRANSACTION_TYPE: "نوع تراکنش معتبر نیست.",
   TRANSACTION_NOT_FOUND: "تراکنش پیدا نشد.",
   UNKNOWN_CURRENCY: "در این فاز فقط تومان پشتیبانی می‌شود.",
+
+  INVALID_TITLE: "عنوان خرید معتبر نیست.",
+  INVALID_STORE: "نام فروشگاه معتبر نیست.",
+  INVALID_NOTE: "یادداشت بیش از حد طولانی است.",
+  INVALID_TOTAL: "مبلغ کل باید یک عدد صحیح مثبت باشد.",
+  INVALID_PREPAYMENT: "مبلغ پیش‌پرداخت معتبر نیست.",
+  INVALID_INSTALLMENT_COUNT: "تعداد اقساط معتبر نیست.",
+  INVALID_INTERVAL: "فاصلهٔ اقساط معتبر نیست.",
+  INVALID_SCHEDULE: "پیش‌نمایش اقساط با اطلاعات واردشده سازگار نیست.",
+  MISSING_ACCOUNT: "برای این پرداخت یک حساب تومانی انتخاب کنید.",
+  INSTALLMENT_NOT_FOUND: "قسط انتخاب‌شده پیدا نشد.",
+  PLAN_NOT_FOUND: "طرح اقساط پیدا نشد.",
+  PAYMENT_NOT_FOUND: "پرداخت انتخاب‌شده پیدا نشد.",
+  PAYMENT_TRANSACTION_MISMATCH:
+    "تراکنش مرتبط با پرداخت با سابقهٔ اقساط سازگار نیست.",
+  PAYMENT_PLAN_MISMATCH: "پرداخت با مشخصات طرح اقساط سازگار نیست.",
+  OVERPAYMENT: "مبلغ پرداخت از ماندهٔ قسط بیشتر است.",
+  ZERO_AMOUNT: "مبلغ پرداخت باید بیشتر از صفر باشد.",
+  PLAN_ALREADY_COMPLETED: "این قسط یا طرح تسویه شده است.",
+  PLAN_CANCELLED: "طرح لغوشده قابل پرداخت یا ویرایش نیست.",
+  IDEMPOTENCY_KEY_REUSED:
+    "شناسهٔ درخواست با اطلاعات دیگری استفاده شده است؛ ورودی را بررسی کنید.",
+  SCHEDULE_LOCKED_AFTER_PAYMENT:
+    "پس از ثبت پرداخت فعال، برنامهٔ اقساط قابل ویرایش نیست.",
+  SCHEDULE_HISTORY_PRESERVATION:
+    "این تغییر برنامه با سابقهٔ پرداخت سازگار نیست.",
+  FINANCIAL_DELETE_FORBIDDEN: "سابقهٔ مالی قابل حذف نیست.",
+  IMMUTABLE_INSTALLMENT_PAYMENT: "اطلاعات پرداخت ثبت‌شده قابل تغییر نیست.",
+  INVALID_STATUS_TRANSITION: "تغییر وضعیت این سابقه مجاز نیست.",
+  INSTALLMENT_PAYMENT_REQUIRES_DEDICATED_VOID:
+    "این هزینه مربوط به پرداخت قسط است و باید از صفحهٔ اقساط باطل شود.",
 };

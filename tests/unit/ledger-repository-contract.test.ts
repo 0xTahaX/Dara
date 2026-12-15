@@ -191,6 +191,32 @@ describe("ledger error mapping", () => {
       "INVALID_TRANSACTION_TYPE",
       "TRANSACTION_NOT_FOUND",
       "UNKNOWN_CURRENCY",
+      "INVALID_TITLE",
+      "INVALID_STORE",
+      "INVALID_NOTE",
+      "INVALID_TOTAL",
+      "INVALID_PREPAYMENT",
+      "INVALID_INSTALLMENT_COUNT",
+      "INVALID_INTERVAL",
+      "INVALID_SCHEDULE",
+      "MISSING_ACCOUNT",
+      "INSTALLMENT_NOT_FOUND",
+      "PLAN_NOT_FOUND",
+      "PAYMENT_NOT_FOUND",
+      "PAYMENT_TRANSACTION_MISMATCH",
+      "PAYMENT_PLAN_MISMATCH",
+      "OVERPAYMENT",
+      "ZERO_AMOUNT",
+      "PLAN_ALREADY_COMPLETED",
+      "PLAN_CANCELLED",
+      "IDEMPOTENCY_KEY_REUSED",
+      "SCHEDULE_LOCKED_AFTER_PAYMENT",
+      "SCHEDULE_HISTORY_PRESERVATION",
+      "FINANCIAL_DELETE_FORBIDDEN",
+      "IMMUTABLE_INSTALLMENT_PAYMENT",
+      "INVALID_STATUS_TRANSITION",
+      "INSTALLMENT_PAYMENT_REQUIRES_DEDICATED_VOID",
+      "INVALID_CANCEL_REASON",
     ];
     expect(Object.keys(ledgerErrorMessages).sort()).toEqual(expected.sort());
     expect(
@@ -198,5 +224,28 @@ describe("ledger error mapping", () => {
         (copy) => !/P0001|SQL|postgres|exception/i.test(copy),
       ),
     ).toBe(true);
+  });
+
+  it("maps every database error code declared by installment RPCs", () => {
+    const migrations = [
+      "20261213200553_ledger_rpcs.sql",
+      "20261214210200_installment_write_rpcs.sql",
+      "20261214210300_installment_read_rpcs.sql",
+      "20261214210400_block_generic_installment_void.sql",
+    ];
+    const declared = new Set(
+      migrations.flatMap((name) => {
+        const sql = readFileSync(
+          join(process.cwd(), "supabase", "migrations", name),
+          "utf8",
+        );
+        return [...sql.matchAll(/MESSAGE\s*=\s*'([A-Z][A-Z_]+)'/g)].map(
+          (match) => match[1]!,
+        );
+      }),
+    );
+    expect([...declared].filter((code) => !ledgerErrorMessages[code])).toEqual(
+      [],
+    );
   });
 });
