@@ -15,7 +15,11 @@ test("reports use shareable period state and fit a 375px viewport", async ({
     "data-state",
     "active",
   );
-  await expect(page.getByText("نمونه").first()).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "وضعیت اهداف" }),
+  ).toBeVisible();
+  await expect(page.getByText("لپ‌تاپ جدید")).toBeVisible();
+  await expect(page.getByText("نمونه")).toHaveCount(0);
   await page.getByRole("tab", { name: "سالانه" }).click();
   await expect(page).toHaveURL(/period=12m/);
 
