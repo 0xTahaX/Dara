@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { toast } from "sonner";
 import { voidTransactionAction } from "@/app/actions/ledger";
 import { ArrowLeftRight, Ellipsis, FilterX, Search } from "lucide-react";
@@ -138,6 +139,19 @@ export function TransactionActions({
                 transactionId: transaction.id,
               });
               if (result.ok) toast.success("تراکنش باطل شد.");
+              else if (
+                result.code === "INSTALLMENT_PAYMENT_REQUIRES_DEDICATED_VOID"
+              )
+                toast.error(result.message, {
+                  description: (
+                    <Link
+                      href="/installments"
+                      className="text-primary underline underline-offset-4"
+                    >
+                      رفتن به صفحهٔ اقساط
+                    </Link>
+                  ),
+                });
               else toast.error(result.message);
             }}
           >

@@ -3,6 +3,7 @@ import "server-only";
 import { z } from "zod";
 import { addIsoDays, isIsoDate } from "@/lib/format/jalali-date";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { ledgerErrorMessages } from "@/lib/ledger/error-messages";
 import type { Account } from "@/features/accounts/types";
 import type {
   Installment,
@@ -173,50 +174,22 @@ export function mapInstallmentPlanRow(
   return { plan, installments, payments };
 }
 
+function getRpcErrorCode(error: unknown): string {
+  const raw =
+    typeof error === "object" && error !== null && "message" in error
+      ? String((error as { message?: unknown }).message)
+      : "";
+  return raw.match(/[A-Z][A-Z_]{2,}/)?.[0] ?? "";
+}
+
 export function mapInstallmentError(error: unknown): string {
   const raw =
     typeof error === "object" && error !== null && "message" in error
       ? String((error as { message?: unknown }).message)
       : "";
   const code = raw.match(/[A-Z][A-Z_]{2,}/)?.[0] ?? "";
-  const messages: Record<string, string> = {
-    UNAUTHORIZED: "برای انجام این کار وارد حساب شوید.",
-    INVALID_TITLE: "عنوان خرید معتبر نیست.",
-    INVALID_STORE: "نام فروشگاه معتبر نیست.",
-    INVALID_NOTE: "یادداشت بیش از حد طولانی است.",
-    INVALID_TOTAL: "مبلغ کل باید یک عدد صحیح مثبت باشد.",
-    INVALID_AMOUNT: "مبلغ باید یک عدد صحیح مثبت باشد.",
-    INVALID_PREPAYMENT: "مبلغ پیش‌پرداخت معتبر نیست.",
-    INVALID_IDEMPOTENCY_KEY: "شناسهٔ یکتای درخواست معتبر نیست.",
-    INVALID_INSTALLMENT_COUNT: "تعداد اقساط معتبر نیست.",
-    INVALID_INTERVAL: "فاصلهٔ اقساط معتبر نیست.",
-    INVALID_DATE: "تاریخ انتخاب‌شده معتبر نیست.",
-    INVALID_DATE_RANGE: "بازهٔ تاریخ معتبر نیست.",
-    INVALID_SCHEDULE: "پیش‌نمایش اقساط با اطلاعات واردشده سازگار نیست.",
-    MISSING_ACCOUNT: "برای این پرداخت یک حساب انتخاب کنید.",
-    ACCOUNT_NOT_FOUND: "حساب انتخاب‌شده پیدا نشد.",
-    CURRENCY_MISMATCH: "واحد پول حساب با این پرداخت سازگار نیست.",
-    INSUFFICIENT_FUNDS: "موجودی حساب برای این پرداخت کافی نیست.",
-    INSTALLMENT_NOT_FOUND: "قسط انتخاب‌شده پیدا نشد.",
-    PLAN_NOT_FOUND: "طرح اقساط پیدا نشد.",
-    PAYMENT_NOT_FOUND: "پرداخت انتخاب‌شده پیدا نشد.",
-    PAYMENT_TRANSACTION_MISMATCH: "تراکنش مرتبط با پرداخت با سابقهٔ اقساط سازگار نیست.",
-    OVERPAYMENT: "مبلغ پرداخت از ماندهٔ قسط بیشتر است.",
-    ZERO_AMOUNT: "مبلغ پرداخت باید بیشتر از صفر باشد.",
-    PLAN_ALREADY_COMPLETED: "این طرح یا قسط تسویه شده است.",
-    PLAN_CANCELLED: "طرح لغوشده قابل تغییر یا پرداخت نیست.",
-    ALREADY_VOID: "این پرداخت قبلاً باطل شده است.",
-    INVALID_VOID_REASON: "برای ابطال، دلیل کوتاهی وارد کنید.",
-    INVALID_CANCEL_REASON: "برای لغو، دلیل کوتاهی وارد کنید.",
-    IDEMPOTENCY_KEY_REUSED:
-      "درخواست تکراری با اطلاعات متفاوت شناسایی شد؛ دوباره تلاش کنید.",
-    SCHEDULE_LOCKED_AFTER_PAYMENT:
-      "پس از ثبت پرداخت، برنامهٔ اقساط قابل ویرایش نیست.",
-    SCHEDULE_HISTORY_PRESERVATION:
-      "این تغییر برنامه با سابقهٔ پرداخت سازگار نیست.",
-  };
   return (
-    messages[code] ??
+    ledgerErrorMessages[code] ??
     (raw.includes("محدودهٔ دقیق")
       ? raw
       : "انجام عملیات اقساطی ممکن نشد. لطفاً دوباره تلاش کنید.")
@@ -350,7 +323,11 @@ export class SupabaseInstallmentsRepository implements InstallmentsDataRepositor
       p_payment_id: paymentId,
       p_void_reason: reason,
     });
-    if (error) throw error;
+    if (error) {
+      // A retry after a lost response is an already-applied no-op.
+      if (getRpcErrorCode(error) === "ALREADY_VOID") return paymentId;
+      throw error;
+    }
     const [row] = paymentResultSchema.parse(data);
     if (!row) throw new Error("Invalid RPC response.");
     return row.payment_id;
@@ -362,7 +339,11 @@ export class SupabaseInstallmentsRepository implements InstallmentsDataRepositor
       p_plan_id: planId,
       p_cancel_reason: reason,
     });
-    if (error) throw error;
+    if (error) {
+      // Cancellation retries succeed without mutating the already-cancelled plan.
+      if (getRpcErrorCode(error) === "PLAN_CANCELLED") return planId;
+      throw error;
+    }
     return uuid.parse(data);
   }
 

@@ -13,11 +13,10 @@ import type {
   InstallmentPlan,
   QuickPayCandidate,
 } from "./types";
+import { getTodayIso } from "@/lib/format/today";
 
 function dateOnly(value: Date | string): string {
-  return value instanceof Date
-    ? value.toISOString().slice(0, 10)
-    : value.slice(0, 10);
+  return value instanceof Date ? getTodayIso(value) : value.slice(0, 10);
 }
 
 function toDomainPlan(

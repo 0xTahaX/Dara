@@ -1,5 +1,6 @@
 import { format, getDay, getDaysInMonth, newDate } from "date-fns-jalali";
 import { faIR } from "date-fns-jalali/locale";
+import { getTodayIso } from "@/lib/format/today";
 
 export type IsoDateRange = { from?: string; to?: string };
 export type JalaliRangePreset =
@@ -70,8 +71,9 @@ export function toIsoDate(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-export function getTodayIsoDate(now = new Date()): string {
-  return toIsoDate(now);
+// Deprecated compatibility export; date-only business rules use Tehran time.
+export function getTodayIsoDate(now?: Date): string {
+  return now ? getTodayIso(now) : getTodayIso();
 }
 
 export function isoToJalaliParts(value: string): JalaliParts {
@@ -146,7 +148,7 @@ function shiftJalaliMonth(year: number, month: number, offset: number) {
 // Returns inclusive ISO Gregorian date bounds for the requested Jalali preset.
 export function getJalaliRangePreset(
   preset: JalaliRangePreset,
-  today = getTodayIsoDate(),
+  today = getTodayIso(),
 ): Required<IsoDateRange> {
   const { year, month } = isoToJalaliParts(today);
   const firstOfCurrentMonth = jalaliToIsoDate({ year, month, day: 1 });

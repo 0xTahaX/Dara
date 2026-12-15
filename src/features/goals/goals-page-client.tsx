@@ -59,6 +59,7 @@ import {
 import { formatJalaliDate } from "@/lib/format/dates";
 import { addIsoDays, isIsoDate } from "@/lib/format/jalali-date";
 import { formatNumberFa } from "@/lib/format/numbers";
+import { getTodayIso } from "@/lib/format/today";
 import { integerAmountSchema } from "@/lib/validation/amount";
 
 const amountSchema = integerAmountSchema({
@@ -319,7 +320,7 @@ export function GoalsPageClient({
               const current = getGoalCurrentAmount(goal);
               const remaining = getGoalRemaining(goal);
               const progress = getGoalProgressPercent(goal);
-              const estimate = getEstimatedCompletionDate(goal, new Date());
+              const estimate = getEstimatedCompletionDate(goal, getTodayIso());
               return (
                 <article
                   key={goal.id}

@@ -99,3 +99,17 @@ CI browser tests use the test-only bypass and deterministic mocks; they do not v
 8. Check RTL and light/dark themes; at 375px verify no horizontal page overflow and that buttons/selectors meet the existing 40px touch-target baseline.
 
 The test-auth bypass and this checklist are not evidence of a real owner browser login. No browser login claim is made.
+
+## Phase 9-C hardening (2026-12-07)
+
+No schema, migration, policy, grant, or dependency changes were made. `getTodayIso()` in `src/lib/format/today.ts` is the single Tehran business-date source; pages, date presets, and mutation defaults use it. `tests/unit/source-hardening.test.ts` guards both no-argument `new Date()` reads outside the helper and native `prompt`/`confirm`/`alert` calls. Persian RPC business messages live in `src/lib/ledger/error-messages.ts`; the contract test compares them with error declarations in the core ledger and installment RPC migrations.
+
+`src/lib/idempotency/use-idempotency-key.ts` fingerprints request input and reuses a UUID while the same mutation is retried; changed input gets a new key, and successful operations reset it. The account transfer and transaction forms plus installment plan creation and payment use it. Installment void/cancel remain safe retries through the RPC's already-void/already-cancelled no-op contracts, which do not accept an idempotency key. Account creation has no database idempotency RPC contract and therefore does not pretend otherwise.
+
+The UI replaces native reason prompts with design-system dialogs and links no-IRT-account users to `/accounts`; it blocks prepayment/payment actions requiring an IRT account while preserving zero-prepayment plan creation. Transaction void errors for installment-linked rows link to `/installments`.
+
+### Rollback-only database probe
+
+The Phase 9-C probe at `supabase/tests/14-installment-hardening-contract.sql` ran against Dara using a clearly synthetic Auth user/account, authenticated claims, and one explicit `BEGIN … ROLLBACK` transaction. It observed `P0001` with `ZERO_AMOUNT`, `OVERPAYMENT`, `PLAN_ALREADY_COMPLETED`, and `ALREADY_VOID`. A paid transaction used the seeded Persian installment expense category. After a 500-minor-unit payment, the balance/expense/net/active transaction count reconciled to `9999500 / 500 / -500 / 1`; after paired void, the starting balance `10000000` and zero expense/net totals were restored, with one retained void transaction and zero active transactions. (See the final Phase 9-C section in `PROJECT_STATUS.md` for exact results.)
+
+The client-side schedule preview, no-account guidance, reason dialog failure feedback, idempotency retry semantics, and Tehran boundary behavior have unit coverage. CI run [49527868747](https://github.com/0xTahaX/Dara-/actions/runs/49527868747) passed `verify` and `e2e`; E2E includes Playwright and no-bypass auth/missing-configuration checks, but Playwright still uses the test-only auth bypass. This does not establish a live owner browser login or Supabase-backed browser flow. The manual authenticated-browser checklist above remains outstanding until run by an owner.

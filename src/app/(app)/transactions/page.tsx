@@ -1,6 +1,6 @@
 import { getRecentJalaliMonthKeys } from "@/features/transactions/selectors";
 import { getJalaliDateKey, getJalaliMonthKey } from "@/lib/format/dates";
-import { getTodayIsoDate } from "@/lib/format/jalali-date";
+import { getTodayIso } from "@/lib/format/today";
 import { toLedgerRange } from "@/features/shared/ledger-adapter";
 import { getRepositories } from "@/features/shared/data-repositories";
 import { parseTransactionFilterQuery } from "@/features/transactions/filter-query";
@@ -13,7 +13,7 @@ export default async function TransactionsPage({
 }) {
   const query = parseTransactionFilterQuery(await searchParams);
   const repositories = await getRepositories();
-  const today = getTodayIsoDate(new Date());
+  const today = getTodayIso();
   const todayJalali = getJalaliDateKey(today);
   const monthKeys = getRecentJalaliMonthKeys(getJalaliMonthKey(today), 3);
   const period = {

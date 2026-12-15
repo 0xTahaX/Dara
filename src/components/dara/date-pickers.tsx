@@ -35,12 +35,12 @@ import {
   isIsoDateWithinBounds,
   getJalaliMonthName,
   getJalaliRangePreset,
-  getTodayIsoDate,
   isoToJalaliParts,
   jalaliToIsoDate,
   type IsoDateRange,
   type JalaliRangePreset,
 } from "@/lib/format/jalali-date";
+import { getTodayIso } from "@/lib/format/today";
 import { cn } from "@/lib/utils";
 
 const presets: Array<{ value: JalaliRangePreset; label: string }> = [
@@ -259,7 +259,7 @@ function CalendarPanel({
     safeSelected ??
     safeRange.from ??
     normalizeIsoDate(initialIso) ??
-    getTodayIsoDate();
+    getTodayIso();
   const initialActiveIso =
     safeMin && requestedDate < safeMin
       ? safeMin
@@ -274,7 +274,7 @@ function CalendarPanel({
   const [activeIso, setActiveIso] = useState(initialActiveIso);
   const [quickView, setQuickView] = useState<"month" | "year" | null>(null);
   const activeDayRef = useRef<HTMLButtonElement>(null);
-  const today = getTodayIsoDate();
+  const today = getTodayIso();
   const daysCount = getJalaliMonthLength(view.year, view.month);
   const firstIso = jalaliToIsoDate({ ...view, day: 1 });
   const leadingBlankDays = (getIsoDateWeekday(firstIso) + 1) % 7;
@@ -657,7 +657,7 @@ export function JalaliDatePicker({
   const safeValue = normalizeIsoDate(value);
   const safeMin = normalizeIsoDate(min);
   const safeMax = normalizeIsoDate(max);
-  const initialIso = safeValue ?? safeMin ?? safeMax ?? getTodayIsoDate();
+  const initialIso = safeValue ?? safeMin ?? safeMax ?? getTodayIso();
   const trigger = (
     <DateTrigger
       id={id}
@@ -727,7 +727,7 @@ export function JalaliDateRangePicker({
   const mobile = useIsMobile(1024);
   const calendarId = useId();
   const safeValue = normalizeIsoDateRange(value);
-  const initialIso = safeValue.from ?? safeValue.to ?? getTodayIsoDate();
+  const initialIso = safeValue.from ?? safeValue.to ?? getTodayIso();
   const display =
     safeValue.from && safeValue.to
       ? `از ${formatIsoDateJalali(safeValue.from)} تا ${formatIsoDateJalali(safeValue.to)}`

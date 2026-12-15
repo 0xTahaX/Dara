@@ -44,13 +44,17 @@ const voidInput = z.object({
   reason: z.string().trim().max(500).optional(),
 });
 
-function safeMessage(error: unknown) {
-  const code =
+function safeCode(error: unknown) {
+  const raw =
     typeof error === "object" && error !== null && "message" in error
-      ? String((error as { message?: unknown }).message).split(" ")[0]
+      ? String((error as { message?: unknown }).message)
       : "";
+  return raw.match(/[A-Z][A-Z_]{2,}/)?.[0] ?? "";
+}
+
+function safeMessage(error: unknown) {
   return (
-    ledgerErrorMessages[code] ??
+    ledgerErrorMessages[safeCode(error)] ??
     "ثبت اطلاعات انجام نشد. ورودی‌ها را بررسی و دوباره تلاش کنید."
   );
 }
@@ -145,6 +149,10 @@ export async function voidTransactionAction(input: unknown) {
     revalidatePath("/dashboard");
     return { ok: true as const, id };
   } catch (error) {
-    return { ok: false as const, message: safeMessage(error) };
+    return {
+      ok: false as const,
+      message: safeMessage(error),
+      code: safeCode(error),
+    };
   }
 }

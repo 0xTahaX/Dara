@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { z } from "zod";
 import type { Account } from "@/features/accounts/types";
 import { buildSchedule } from "@/features/installments/domain";
@@ -46,6 +47,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -83,6 +85,7 @@ import { formatJalaliDate } from "@/lib/format/dates";
 import { isIsoDate } from "@/lib/format/jalali-date";
 import { formatNumberFa } from "@/lib/format/numbers";
 import { integerAmountSchema, toIntegerBigInt } from "@/lib/validation/amount";
+import { useIdempotencyKey } from "@/lib/idempotency/use-idempotency-key";
 
 const addPlanSchema = z
   .object({
@@ -191,6 +194,7 @@ function AddPlanDialog({
   disabled: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const requestKey = useIdempotencyKey();
   const form = useForm<AddPlanInput, unknown, AddPlanValues>({
     resolver: zodResolver(addPlanSchema),
     defaultValues: {
@@ -205,6 +209,9 @@ function AddPlanDialog({
     },
   });
   const watched = useWatch({ control: form.control });
+  const hasIrtAccounts = accounts.some((account) => account.currency === "IRT");
+  const needsPrepaymentAccount =
+    toIntegerBigInt(watched.prepayment ?? 0) > 0n && !hasIrtAccounts;
   const preview = useMemo(() => {
     if (
       watched.totalAmount === undefined ||
@@ -233,7 +240,7 @@ function AddPlanDialog({
       toast.error("در حالت نمایشی امکان ذخیره وجود ندارد.");
       return;
     }
-    const result = await createInstallmentPlanAction({
+    const request = {
       title: values.title,
       store: values.store,
       note: null,
@@ -247,15 +254,23 @@ function AddPlanDialog({
           ? values.prepaymentAccountId
           : null,
       prepaymentPaidOn: today,
-      idempotencyKey: crypto.randomUUID(),
-    });
-    if (!result.ok) {
-      toast.error(result.message);
-      return;
+    };
+    try {
+      const result = await createInstallmentPlanAction({
+        ...request,
+        idempotencyKey: requestKey.keyFor(request),
+      });
+      if (!result.ok) {
+        toast.error(result.message);
+        return;
+      }
+      requestKey.reset();
+      toast.success("طرح اقساط ثبت شد.");
+      form.reset();
+      setOpen(false);
+    } catch {
+      toast.error("ثبت طرح تأیید نشد؛ با همان اطلاعات دوباره تلاش کنید.");
     }
-    toast.success("طرح اقساط ثبت شد.");
-    form.reset();
-    setOpen(false);
   });
 
   return (
@@ -408,6 +423,18 @@ function AddPlanDialog({
               </div>
             )}
           </div>
+          {!hasIrtAccounts && (
+            <p className="text-caption text-warning" role="status">
+              حساب تومانی ندارید. برای پرداخت پیش‌پرداخت یا اقساط، ابتدا یک{" "}
+              <Link
+                className="text-primary underline underline-offset-4"
+                href="/accounts"
+              >
+                حساب تومانی بسازید
+              </Link>
+              . ساخت طرح بدون پیش‌پرداخت همچنان ممکن است.
+            </p>
+          )}
           {preview.length > 0 && (
             <div className="border-border bg-muted/40 rounded-xl border p-3">
               <p className="text-sm font-semibold">
@@ -434,7 +461,11 @@ function AddPlanDialog({
           <DialogFooter>
             <Button
               type="submit"
-              disabled={form.formState.isSubmitting || disabled}
+              disabled={
+                form.formState.isSubmitting ||
+                disabled ||
+                needsPrepaymentAccount
+              }
               className="min-h-10"
             >
               {form.formState.isSubmitting ? "در حال ثبت…" : "ثبت طرح اقساط"}
@@ -683,6 +714,16 @@ export function InstallmentsPageClient({
   isMockData?: boolean;
   loadError?: string;
 }) {
+  const paymentRequestKey = useIdempotencyKey();
+  const irtAccounts = accounts.filter((account) => account.currency === "IRT");
+  const [reasonDialog, setReasonDialog] = useState<{
+    kind: "void" | "cancel";
+    id: string;
+    title: string;
+  } | null>(null);
+  const [reasonText, setReasonText] = useState("");
+  const [reasonError, setReasonError] = useState<string | null>(null);
+  const [reasonPending, setReasonPending] = useState(false);
   const overview = useMemo(
     () => getInstallmentOverview(plans, installments, payments, today),
     [plans, installments, payments, today],
@@ -755,7 +796,7 @@ export function InstallmentsPageClient({
     resolver: zodResolver(quickPaySchema),
     defaultValues: {
       installmentId: "",
-      accountId: accounts[0]?.id ?? "",
+      accountId: irtAccounts[0]?.id ?? "",
       amount: undefined,
       paymentDate: today,
     },
@@ -797,21 +838,56 @@ export function InstallmentsPageClient({
       color: "var(--chart-6)",
     },
   ];
-  const handleVoidPayment = async (paymentId: string) => {
-    if (isMockData) return;
-    const reason = window.prompt("دلیل ابطال پرداخت را وارد کنید:");
-    if (!reason?.trim()) return;
-    const result = await voidInstallmentPaymentAction({ paymentId, reason });
-    if (!result.ok) toast.error(result.message);
-    else toast.success("پرداخت باطل شد و دفتر مالی به‌روز شد.");
+  const openReasonDialog = (target: NonNullable<typeof reasonDialog>) => {
+    setReasonText("");
+    setReasonError(null);
+    setReasonDialog(target);
   };
-  const handleCancelPlan = async (planId: string) => {
+  const closeReasonDialog = (open: boolean) => {
+    if (open || reasonPending) return;
+    setReasonDialog(null);
+    setReasonText("");
+    setReasonError(null);
+  };
+  const submitReasonMutation = async () => {
+    if (!reasonDialog || isMockData) return;
+    setReasonPending(true);
+    setReasonError(null);
+    try {
+      const result =
+        reasonDialog.kind === "void"
+          ? await voidInstallmentPaymentAction({
+              paymentId: reasonDialog.id,
+              reason: reasonText,
+            })
+          : await cancelInstallmentPlanAction({
+              planId: reasonDialog.id,
+              reason: reasonText,
+            });
+      if (!result.ok) {
+        setReasonError(result.message);
+        return;
+      }
+      toast.success(
+        reasonDialog.kind === "void"
+          ? "پرداخت باطل شد و دفتر مالی به‌روز شد."
+          : "طرح لغو شد.",
+      );
+      setReasonDialog(null);
+      setReasonText("");
+    } catch {
+      setReasonError("نتیجه تأیید نشد؛ با همین دلیل دوباره تلاش کنید.");
+    } finally {
+      setReasonPending(false);
+    }
+  };
+  const handleVoidPayment = (paymentId: string, title: string) => {
     if (isMockData) return;
-    const reason = window.prompt("دلیل لغو طرح را وارد کنید:");
-    if (!reason?.trim()) return;
-    const result = await cancelInstallmentPlanAction({ planId, reason });
-    if (!result.ok) toast.error(result.message);
-    else toast.success("طرح لغو شد.");
+    openReasonDialog({ kind: "void", id: paymentId, title });
+  };
+  const handleCancelPlan = (planId: string, title: string) => {
+    if (isMockData) return;
+    openReasonDialog({ kind: "cancel", id: planId, title });
   };
   const submitQuickPay = quickPayForm.handleSubmit(async (values) => {
     if (isMockData || loadError) {
@@ -819,24 +895,32 @@ export function InstallmentsPageClient({
       return;
     }
     if (values.amount === undefined) return;
-    const result = await payInstallmentAction({
+    const request = {
       installmentId: values.installmentId,
       accountId: values.accountId,
       amountMinor: toIntegerBigInt(values.amount).toString(),
       paidOn: values.paymentDate,
-      idempotencyKey: crypto.randomUUID(),
-    });
-    if (!result.ok) {
-      toast.error(result.message);
-      return;
+    };
+    try {
+      const result = await payInstallmentAction({
+        ...request,
+        idempotencyKey: paymentRequestKey.keyFor(request),
+      });
+      if (!result.ok) {
+        toast.error(result.message);
+        return;
+      }
+      paymentRequestKey.reset();
+      toast.success("پرداخت قسط ثبت شد.");
+      quickPayForm.reset({
+        installmentId: "",
+        accountId: irtAccounts[0]?.id ?? "",
+        amount: undefined,
+        paymentDate: today,
+      });
+    } catch {
+      toast.error("نتیجه پرداخت مشخص نشد؛ با همین اطلاعات دوباره تلاش کنید.");
     }
-    toast.success("پرداخت قسط ثبت شد.");
-    quickPayForm.reset({
-      installmentId: "",
-      accountId: accounts[0]?.id ?? "",
-      amount: undefined,
-      paymentDate: today,
-    });
   });
 
   return (
@@ -1074,7 +1158,10 @@ export function InstallmentsPageClient({
                                         disabled={isMockData}
                                         className="min-h-10"
                                         onClick={() =>
-                                          handleVoidPayment(payment.id)
+                                          handleVoidPayment(
+                                            payment.id,
+                                            plan.title,
+                                          )
                                         }
                                       >
                                         ابطال
@@ -1102,7 +1189,9 @@ export function InstallmentsPageClient({
                             variant="outline"
                             disabled={isMockData || Boolean(loadError)}
                             className="min-h-10"
-                            onClick={() => handleCancelPlan(plan.id)}
+                            onClick={() =>
+                              handleCancelPlan(plan.id, plan.title)
+                            }
                           >
                             لغو طرح
                           </Button>
@@ -1197,6 +1286,18 @@ export function InstallmentsPageClient({
             پرداخت از حساب انتخابی ثبت می‌شود و هم‌زمان دفتر تراکنش و موجودی را
             به‌روز می‌کند.
           </p>
+          {!irtAccounts.length && (
+            <p role="status" className="text-caption text-warning mb-4">
+              حساب تومانی ندارید. برای پرداخت قسط، ابتدا یک{" "}
+              <Link
+                className="text-primary underline underline-offset-4"
+                href="/accounts"
+              >
+                حساب تومانی بسازید
+              </Link>
+              .
+            </p>
+          )}
           {!quickPayOptions.length ? (
             <EmptyState title="قسطی برای پرداخت نیست" />
           ) : (
@@ -1338,6 +1439,7 @@ export function InstallmentsPageClient({
                 disabled={
                   isMockData ||
                   Boolean(loadError) ||
+                  !irtAccounts.length ||
                   quickPayForm.formState.isSubmitting
                 }
                 className="min-h-10"
@@ -1377,6 +1479,60 @@ export function InstallmentsPageClient({
           )}
         </SectionCard>
       </section>
+      <Dialog open={reasonDialog !== null} onOpenChange={closeReasonDialog}>
+        <DialogContent dir="rtl">
+          <DialogHeader>
+            <DialogTitle>
+              {reasonDialog?.kind === "void"
+                ? "ابطال پرداخت قسط"
+                : "لغو طرح اقساط"}
+            </DialogTitle>
+            <DialogDescription>
+              {reasonDialog?.kind === "void"
+                ? `پرداخت مربوط به «${reasonDialog.title}» و تراکنش مرتبط با آن باطل می‌شوند.`
+                : `طرح «${reasonDialog?.title ?? ""}» لغو می‌شود و پرداخت‌های بعدی متوقف خواهند شد.`}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="installment-mutation-reason">دلیل (اختیاری)</Label>
+            <Textarea
+              id="installment-mutation-reason"
+              value={reasonText}
+              onChange={(event) => setReasonText(event.target.value)}
+              disabled={reasonPending}
+              maxLength={500}
+              placeholder="اگر مایلید، توضیح کوتاهی بنویسید."
+            />
+          </div>
+          {reasonError && (
+            <p role="alert" className="text-danger text-caption">
+              {reasonError}
+            </p>
+          )}
+          {reasonPending && (
+            <p role="status" className="text-caption text-muted-foreground">
+              در حال ثبت…
+            </p>
+          )}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={reasonPending}
+              onClick={() => closeReasonDialog(false)}
+            >
+              انصراف
+            </Button>
+            <Button
+              type="button"
+              disabled={reasonPending || isMockData}
+              onClick={submitReasonMutation}
+            >
+              {reasonPending ? "در حال ثبت…" : "تأیید"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </main>
   );
 }
