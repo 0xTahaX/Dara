@@ -103,3 +103,15 @@ An active payment locks schedule changes; title/store/note edits remain permitte
 4. Add explicit boundary tests plus `fast-check` properties where algebraic invariants apply.
 5. Adapt to legacy number-based UI types only at a checked boundary; never feed a display number back into a calculation.
 6. Run lint, typecheck, all unit tests, and production build; verify existing golden selector snapshots remain unchanged.
+
+## Phase 10-A database goal rules
+
+The owner has explicitly chosen standalone goal contributions for now: a contribution does not create a ledger transaction and does not change any account balance. Goal savings can therefore differ from cash available in Dara's accounts by design; no hidden account movement or expense is inferred. This rule applies to the current database contract and can change only with a later owner-approved workflow.
+
+The applied goals schema currently accepts IRT only. It retains the same `currency_code` field and supported-currency validation family as core tables, with an additional IRT-only constraint. Every target/contribution amount is a positive integral minor-unit `numeric` below `10^38`; all RPC money is decimal text. A contribution's currency must match its goal through both RPC validation and a composite `(user_id,goal_id,currency_code)` foreign key.
+
+The database does not store progress, remaining amount, completion, or aggregate totals. `get_goals(p_today,...)` computes current from active contributions, remaining as `max(target-current,0)`, progress as `floor(current * 10000 / target)` clamped to `0..10000`, and completed when current is at least target. An empty goal safely reports zero progress and full remaining. The supplied `p_today` is echoed as `as_of_date`; status remains the domain's computed `in_progress|completed` and is not persisted.
+
+Contribution history is append-preserving: clients cannot insert/update/delete table rows directly; `add_goal_contribution` uses a per-user unique idempotency key and rejects a reused key with a different payload; `void_goal_contribution` is the only supported status transition and keeps the reason/timestamp/history. A contribution date must be on/after `start_date` and no later than PostgreSQL `CURRENT_DATE + 30` days. `archive_goal` preserves a goal and its contribution history; no `delete_goal` RPC is provided. Target edits are allowed only as positive integer values; existing progress is recomputed against the new target.
+
+Estimated completion is deliberately not stored or calculated in SQL. Phase 10-B can derive the display estimate from contribution dates and the TypeScript Jalali-month domain. `get_goals` returns all active and void contributions (with amounts as text), plus optional `saved_this_month_minor` when an inclusive Gregorian date window is supplied by the caller.
