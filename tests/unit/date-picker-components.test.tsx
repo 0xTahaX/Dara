@@ -417,8 +417,8 @@ describe("MoneyInput and popover theme token", () => {
 describe("real form picker entry points", () => {
   it("selects ISO start and valid later end dates in the goal dialog", async () => {
     const user = userEvent.setup();
-    render(<GoalsPageClient goals={[]} currentMonth="1405-09" />);
-    await user.click(screen.getByRole("button", { name: "ایجاد هدف جدید" }));
+    render(<GoalsPageClient goals={[]} today={getTodayIsoDate()} />);
+    await user.click(screen.getAllByRole("button", { name: "ایجاد هدف جدید" })[0]);
 
     const start = screen.getByRole("button", { name: "تاریخ شروع هدف" });
     await user.click(start);

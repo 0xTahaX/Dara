@@ -24,7 +24,6 @@ import {
   CalendarDays,
   CircleDollarSign,
   FileChartColumnIncreasing,
-  Lightbulb,
   Target,
   WalletCards,
 } from "lucide-react";
@@ -43,10 +42,7 @@ import type { ReportPageData } from "@/features/reports/loader";
 import { reportPeriods } from "@/features/reports/report-period";
 import type { ReportPeriod } from "@/features/reports/report-period";
 import type { Goal } from "@/features/goals/types";
-import {
-  getGoalCurrentAmount,
-  getGoalProgressPercent,
-} from "@/features/goals/selectors";
+import { getGoalDisplayMetrics } from "@/features/goals/selectors";
 import { formatJalaliYear } from "@/lib/format/dates";
 import { formatBasisPointsForDisplay } from "@/lib/money/display";
 import { formatNumberFa } from "@/lib/format/numbers";
@@ -118,17 +114,22 @@ function chartUnit(power: number) {
   return units[power] ?? `تومان × ۱۰^${formatNumberFa(power)}`;
 }
 
-// Renders real ledger summaries and explicitly isolates the remaining mock goal card.
+// Renders real ledger summaries alongside the same live goal aggregates as other pages.
 export function ReportsPageClient({ data }: { data: ReportPageData }) {
   const router = useRouter();
   const goals = data.goals as Goal[];
   const goalHighlights = goals
+    .filter((goal) => !goal.archived)
     .map((goal) => ({
       goal,
-      progress: getGoalProgressPercent(goal),
-      current: getGoalCurrentAmount(goal),
+      completed: goal.completed ?? goal.status === "completed",
+      ...getGoalDisplayMetrics(goal),
     }))
-    .sort((left, right) => right.progress - left.progress)
+    .sort((left, right) =>
+      right.progressPercent - left.progressPercent ||
+      (left.goal.dueDate || "9999-12-31").localeCompare(right.goal.dueDate || "9999-12-31") ||
+      left.goal.title.localeCompare(right.goal.title, "fa"),
+    )
     .slice(0, 2);
   const scale = chartScale(
     data.trend.flatMap((point) => [point.incomeMinor, point.expenseMinor]),
@@ -462,28 +463,29 @@ export function ReportsPageClient({ data }: { data: ReportPageData }) {
           )}
         </SectionCard>
 
-        <SectionCard
-          title="وضعیت اهداف"
-          icon={Target}
-          action={<Badge variant="info">نمونه</Badge>}
-          className="min-w-0"
-        >
+        <SectionCard title="وضعیت اهداف" icon={Target} className="min-w-0">
           {goalHighlights.length ? (
             <ul className="space-y-4">
-              {goalHighlights.map(({ goal, progress, current }) => (
+              {goalHighlights.map(({ goal, completed, progressPercent, current }) => (
                 <li key={goal.id} className="space-y-2">
                   <div className="flex items-center justify-between gap-2 text-sm">
                     <span className="min-w-0 break-words">{goal.title}</span>
-                    <span className="text-muted-foreground shrink-0">
-                      {formatNumberFa(Math.round(progress))}٪
+                    <span className="flex shrink-0 items-center gap-2">
+                      <Badge variant={completed ? "success" : "info"}>
+                        {completed ? "تکمیل‌شده" : "در مسیر"}
+                      </Badge>
+                      <span className="text-muted-foreground">
+                        {formatNumberFa(Math.round(progressPercent))}٪
+                      </span>
                     </span>
                   </div>
                   <Progress
-                    value={progress}
-                    aria-label={`پیشرفت ${goal.title}: ${progress} درصد`}
+                    value={progressPercent}
+                    aria-label={`پیشرفت ${goal.title}: ${progressPercent} درصد`}
                   />
-                  <p className="text-caption text-muted-foreground">
-                    <MoneyText value={current} />
+                  <p className="text-caption text-muted-foreground flex flex-wrap gap-x-2">
+                    <span>پس‌انداز: <MoneyText value={current} /></span>
+                    <span>از <MoneyText value={goal.targetAmount} /></span>
                   </p>
                 </li>
               ))}
@@ -512,11 +514,6 @@ export function ReportsPageClient({ data }: { data: ReportPageData }) {
         </SectionCard>
       </section>
 
-      <p className="text-caption text-muted-foreground flex items-center gap-2">
-        <Lightbulb className="text-warning size-4" aria-hidden="true" />
-        گزارش‌های مالی فقط تومانی‌اند؛ کارت اهداف نمونه است و دادهٔ آن به دفتر
-        مالی وصل نیست.
-      </p>
     </main>
   );
 }

@@ -1,10 +1,10 @@
 # Dara
 
-Dara is a Persian-first, RTL personal finance web app. Accounts, categories, transactions, dashboard ledger widgets, `/reports`, and `/installments` use authenticated Supabase access through the signed-in SSR session. The goals card on `/reports` remains explicitly marked as sample data. Goals, debts, assets, portfolio, notes, and notifications remain mock-backed. The app also includes Supabase Auth and the bigint money/ledger core.
+Dara is a Persian-first, RTL personal finance web app. Accounts, categories, transactions, reports, installments, and goals use authenticated Supabase access through the signed-in SSR session. `/goals`, the dashboard goal cards, and the reports goal-status card share the Phase 10-A RPC data; goal contributions are standalone records and do not affect account balances or the ledger. Debts, assets, and portfolio remain mock-backed. The app also includes Supabase Auth and the bigint money/ledger core.
 
 ## Stack
 
-Next.js App Router, React, strict TypeScript, Tailwind CSS v4, shadcn/ui, Radix UI, next-themes, Vazirmatn, Zod, React Hook Form, Recharts, Sonner, date-fns-jalali, Supabase Auth via `@supabase/ssr` and `@supabase/supabase-js`, Vitest, fast-check, Playwright, ESLint, and Prettier. Deployment targets Vercel. Phase 7 adds email/password authentication and the user's own profile; Phase 8 connects ledger accounts, categories, transactions, reports, and dashboard summaries; Phase 9-B connects installment plans and payments to that ledger.
+Next.js App Router, React, strict TypeScript, Tailwind CSS v4, shadcn/ui, Radix UI, next-themes, Vazirmatn, Zod, React Hook Form, Recharts, Sonner, date-fns-jalali, Supabase Auth via `@supabase/ssr` and `@supabase/supabase-js`, Vitest, fast-check, Playwright, ESLint, and Prettier. Deployment targets Vercel. Phase 7 adds email/password authentication and the user's own profile; Phase 8 connects ledger accounts, categories, transactions, reports, and dashboard summaries; Phase 9-B connects installments; Phase 10-B connects goals through the existing Phase 10-A RPCs.
 
 ## Run locally
 
@@ -29,7 +29,7 @@ Design tokens live in `src/app/globals.css` as Tailwind v4 theme variables and C
 
 ## App shell
 
-The app shell wraps product routes in the `(app)` route group. `/` routes authenticated users to `/dashboard` and signed-out users to `/login`; protected routes validate the Supabase user server-side. The mobile menu, active navigation state, topbar, and shared loading/error states are part of the shell. Accounts, categories, transactions, reports, and installments use authenticated server repositories; dashboard ledger widgets derive from the same data. Goals, debts, assets, portfolio, notes, and notifications remain sample data.
+The app shell wraps product routes in the `(app)` route group. `/` routes authenticated users to `/dashboard` and signed-out users to `/login`; protected routes validate the Supabase user server-side. The mobile menu, active navigation state, topbar, and shared loading/error states are part of the shell. Accounts, categories, transactions, reports, installments, and goals use authenticated server repositories; dashboard ledger widgets and goal summaries derive from their respective live sources. Debts, assets, portfolio, notes, and notifications remain sample data.
 
 - `src/app/(app)/layout.tsx` — shared app shell layout and route-group boundary.
 - `src/components/layout` — sidebar, topbar, responsive shell, and shared placeholder page.
@@ -37,7 +37,7 @@ The app shell wraps product routes in the `(app)` route group. `/` routes authen
 - `src/lib/auth` and `src/lib/supabase` — server-validated identity, safe redirect rules, schemas, error mapping, and SSR cookie/session helpers.
 - `src/app/(app)/loading.tsx` and `error.tsx` — shell loading and recovery states; `src/app/not-found.tsx` — Persian 404.
 
-Search and notifications remain UI-only. Logout uses Supabase Auth. Account, transaction, transfer, and installment submissions use authenticated Server Actions; transaction rows are immutable and financial events use paired void RPCs where required. `/reports` and `/installments` load owner-scoped IRT ledger data; the goals card remains marked `نمونه`. The CI-only auth bypass continues to use deterministic in-memory fixtures and does not verify real sign-in.
+Search and notifications remain UI-only. Logout uses Supabase Auth. Account, transaction, transfer, installment, and goal submissions use authenticated Server Actions; transaction rows are immutable and financial events use paired void RPCs where required. `/reports` and `/installments` load owner-scoped IRT ledger data, and goal summaries are loaded from the owner-scoped goals RPC. The CI-only auth bypass continues to use deterministic in-memory fixtures and does not verify real sign-in.
 
 ### Mock data layer
 
@@ -51,7 +51,7 @@ Debt and receivable semantics are provisional pending product-owner approval: on
 
 ### Phase 4-A mock data
 
-Historically, `/reports`, `/goals`, and `/installments` began on deterministic sample repositories. Reports were connected in Phase 8-B and installments in Phase 9-B; only goals remain mock-backed in this group. Pure selectors continue to calculate goal progress and financial summaries. The live installment forms now use the approved authenticated RPCs; preview data remains confined to the CI bypass.
+Historically, `/reports`, `/goals`, and `/installments` began on deterministic sample repositories. Reports were connected in Phase 8-B, installments in Phase 9-B, and goals in Phase 10-B; mock fixtures remain confined to tests and the guarded CI bypass. Pure selectors continue to calculate estimates and display summaries, while RPC-provided goal progress, remaining amount, and completion remain authoritative.
 
 Transactions include deterministic sample coverage for the twelve recent Jalali months; account totals reconcile against the existing mock ledger. Monetary values remain integer IRT amounts; percentages stay precise in selectors and are rounded only for display, and money display helpers preserve complete values with bidi-safe formatting.
 
@@ -73,7 +73,7 @@ The owner-scoped accounts/categories/transactions repositories use server-valida
 
 ### Phase 8-B reports
 
-The `/reports` route reads period totals, balances, and transaction rows through authenticated server repositories. Jalali month-to-date ranges are URL-shareable (`?period=1m|3m|6m|12m`); trend and category analysis use the bigint ledger functions, with a 5,000-row analysis cap and an explicit cap notice. Period totals remain complete database aggregates. The page is IRT-only and flags other currencies; the goals card is the sole remaining sample card on this route. See [`docs/DATA_ACCESS.md`](docs/DATA_ACCESS.md) for exact range semantics, contract-test evidence, scale limits, and the owner checklist. This phase adds no schema, migration, policy, or package changes.
+The `/reports` route reads period totals, balances, and transaction rows through authenticated server repositories. Jalali month-to-date ranges are URL-shareable (`?period=1m|3m|6m|12m`); trend and category analysis use the bigint ledger functions, with a 5,000-row analysis cap and an explicit cap notice. Period totals remain complete database aggregates. The page is IRT-only and flags other currencies; its goal-status card reads the same authenticated goal RPC data as `/goals` and `/dashboard`. See [`docs/DATA_ACCESS.md`](docs/DATA_ACCESS.md) for exact range semantics, contract-test evidence, scale limits, and the owner checklist. This phase adds no schema, migration, policy, or package changes.
 
 ### Phase 9-B installment integration
 
@@ -122,4 +122,4 @@ The E2E fake identity is strictly test-only: CI sets `E2E_AUTH_BYPASS=true` at b
 
 ### Phase 10-A goals database
 
-The Dara Supabase project now has the owner-scoped goals/contributions schema and RPC boundary (Phase 10-A). Goal contributions are standalone records by owner decision: they do not create ledger transactions or affect account balances. Goal progress and status are computed by `get_goals`; the `/goals` page remains on mock data until Phase 10-B. See [`supabase/README.md`](supabase/README.md), [`docs/DATABASE_DESIGN.md`](docs/DATABASE_DESIGN.md), [`docs/MONEY.md`](docs/MONEY.md), and [`docs/DATA_ACCESS.md`](docs/DATA_ACCESS.md) for migration versions, rules, verified contracts, and test evidence.
+The Dara Supabase project has the owner-scoped goals/contributions schema and RPC boundary from Phase 10-A. Phase 10-B connects `/goals`, dashboard goal summaries, and the reports goal-status card through authenticated repositories and Server Actions. Goal contributions are standalone records by owner decision: they do not create ledger transactions or affect account balances. RPC-computed progress and status remain authoritative. See [`supabase/README.md`](supabase/README.md), [`docs/DATABASE_DESIGN.md`](docs/DATABASE_DESIGN.md), [`docs/MONEY.md`](docs/MONEY.md), and [`docs/DATA_ACCESS.md`](docs/DATA_ACCESS.md) for migration versions, rules, verified contracts, and test evidence.

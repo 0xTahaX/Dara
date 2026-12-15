@@ -1,6 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { ledgerErrorMessages } from "@/lib/ledger/error-messages";
 
 const sourceRoot = path.join(process.cwd(), "src");
 // UI modules may read current time only through this shared business-date helper.
@@ -32,6 +33,17 @@ describe("source hardening rules", () => {
         violations.push(relative);
     }
     expect(violations).toEqual([]);
+  });
+
+  it("maps every persisted goals RPC and trigger error to Persian copy", async () => {
+    const migrationFiles = (await readdir(path.join(process.cwd(), "supabase/migrations")))
+      .filter((name) => name.includes("goal") && name.endsWith(".sql"));
+    const codes = new Set<string>();
+    for (const name of migrationFiles) {
+      const sql = await readFile(path.join(process.cwd(), "supabase/migrations", name), "utf8");
+      for (const match of sql.matchAll(/MESSAGE\s*=\s*'([A-Z_]+)'/g)) codes.add(match[1]);
+    }
+    expect([...codes].filter((code) => !ledgerErrorMessages[code])).toEqual([]);
   });
 
   it("does not use native prompt, confirm, or alert APIs", async () => {

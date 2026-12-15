@@ -47,6 +47,8 @@ import type {
   PeriodTotals,
 } from "@/features/transactions/selectors";
 import type { Transaction } from "@/features/transactions/types";
+import type { Goal } from "@/features/goals/types";
+import { getFeaturedGoal, getGoalDisplayMetrics } from "@/features/goals/selectors";
 import { formatNumberFa } from "@/lib/format/numbers";
 import { formatToman } from "@/lib/format/numbers";
 import { formatJalaliDate, formatJalaliYear } from "@/lib/format/dates";
@@ -133,6 +135,8 @@ export function DashboardClient({
   expenseBreakdown,
   recentTransactions,
   categories,
+  goals,
+  goalSavings,
 }: {
   userName: string;
   today: string;
@@ -142,6 +146,8 @@ export function DashboardClient({
   expenseBreakdown: ExpenseBreakdown;
   recentTransactions: Transaction[];
   categories: Category[];
+  goals: Goal[];
+  goalSavings: Money;
 }) {
   const [period, setPeriod] = useState<PeriodOption>("3");
   const trendData = useMemo(
@@ -153,6 +159,8 @@ export function DashboardClient({
     amount: item.amount.amount,
     color: `var(${item.category.colorToken})`,
   }));
+  const featuredGoal = getFeaturedGoal(goals);
+  const featuredMetrics = featuredGoal ? getGoalDisplayMetrics(featuredGoal) : null;
 
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
@@ -192,10 +200,9 @@ export function DashboardClient({
           className="surface-glow"
         />
         <StatCard
-          title="پس‌انداز هدف"
-          badge="نمونه"
-          value={<MoneyText value={{ amount: 9_500_000, currency: "IRT" }} />}
-          unit="عدد نمونه؛ از تراکنش‌ها محاسبه نشده"
+          title="پس‌انداز هدف‌ها"
+          value={<MoneyText value={goalSavings} />}
+          unit="پس‌انداز هدف؛ جدا از موجودی حساب‌ها"
           icon={PiggyBank}
           className="surface-glow"
         />
@@ -430,36 +437,30 @@ export function DashboardClient({
           )}
         </SectionCard>
 
-        <SectionCard title="هدف نمونه" icon={PiggyBank}>
-          <div className="from-primary/20 via-elevated to-card flex min-h-44 flex-col justify-between rounded-xl bg-gradient-to-br p-4">
-            <div>
-              <Badge
-                variant="neutral"
-                className="border-primary/20 text-primary"
-              >
-                نمونه
-              </Badge>
-              <h3 className="mt-3 font-semibold">صندوق سفر نمونه</h3>
-              <p className="text-caption text-muted-foreground mt-1">
-                این هدف آزمایشی و ثابت است.
-              </p>
-            </div>
-            <div>
-              <div className="text-caption mb-2 flex items-center justify-between gap-2">
-                <span>
-                  <MoneyText value={{ amount: 6_000_000, currency: "IRT" }} />
-                </span>
-                <span className="text-muted-foreground">
-                  از{" "}
-                  <MoneyText value={{ amount: 10_000_000, currency: "IRT" }} />
-                </span>
+        <SectionCard title="هدف در مسیر" icon={PiggyBank}>
+          {featuredGoal ? (
+            <div className="flex min-h-44 flex-col justify-between gap-3">
+              <div>
+                <h3 className="font-semibold">{featuredGoal.title}</h3>
+                <p className="text-caption text-muted-foreground mt-1">
+                  پس‌انداز هدف (از حساب‌ها کسر نمی‌شود)
+                </p>
               </div>
-              <Progress value={60} aria-label="پیشرفت نمونه هدف: ۶۰ درصد" />
-              <p className="text-caption text-muted-foreground mt-2">
-                ۶۰٪ پیشرفت نمایشی
-              </p>
+              <div>
+                <div className="text-caption mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <span><MoneyText value={featuredMetrics!.current} /></span>
+                  <span className="text-muted-foreground">از <MoneyText value={featuredGoal.targetAmount} /></span>
+                </div>
+                <Progress value={featuredMetrics!.progressPercent} aria-label={`پیشرفت هدف ${featuredGoal.title}: ${Math.round(featuredMetrics!.progressPercent)} درصد`} />
+                <p className="text-caption text-muted-foreground mt-2">
+                  باقی‌مانده: <MoneyText value={featuredMetrics!.remaining} />
+                </p>
+              </div>
+              <Link href="/goals" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "self-start")}>مشاهده هدف‌ها</Link>
             </div>
-          </div>
+          ) : (
+            <EmptyState title="هدف در مسیری ندارید" description="اولین هدف پس‌انداز خود را بسازید." action={<Link href="/goals" className={cn(buttonVariants({ size: "sm" }))}>ایجاد هدف</Link>} />
+          )}
         </SectionCard>
 
         <SectionCard title="یادداشت نمونه" icon={Lightbulb}>

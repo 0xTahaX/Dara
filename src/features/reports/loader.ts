@@ -18,6 +18,7 @@ import {
 } from "@/lib/ledger";
 import { unwrapOrThrow } from "@/lib/money";
 import { getReportPeriodBounds } from "./report-period";
+import { getGoalMonthWindow } from "@/features/goals/date-window";
 import type { ReportPeriod } from "./report-period";
 import type { ReportPeriodTotalsRow } from "./repository";
 
@@ -157,6 +158,7 @@ export async function loadReportsPage(
   today: string,
 ): Promise<ReportPageData> {
   const bounds = getReportPeriodBounds(period, today);
+  const goalMonth = getGoalMonthWindow(today);
   const repositories = await getRepositories();
   const [rawTotals, rawBalances, accounts, categories, goals] =
     await Promise.all([
@@ -164,7 +166,11 @@ export async function loadReportsPage(
       repositories.reports.accountBalances(),
       repositories.accounts.list(),
       repositories.categories.list(),
-      repositories.goals.list(),
+      repositories.goals.list({
+        today,
+        monthStart: goalMonth.from,
+        monthEnd: goalMonth.to,
+      }),
     ]);
   const totals = reportTotalsSchema.parse(rawTotals);
   const balances = reportBalancesSchema.parse(rawBalances);

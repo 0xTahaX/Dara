@@ -10,11 +10,20 @@ import ReportsLoading from "@/app/(app)/reports/loading";
 import ReportsError from "@/app/(app)/reports/error";
 import { ReportsPageClient } from "@/features/reports/reports-page-client";
 import type { ReportPageData } from "@/features/reports/loader";
+import type { Goal } from "@/features/goals/types";
 
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
 });
+
+const liveGoal: Goal = {
+  id: "goal-live", title: "هدف واقعی", targetAmount: { amount: 10_000_000, currency: "IRT" },
+  currentAmount: { amount: 2_500_000, currency: "IRT" }, remainingAmount: { amount: 7_500_000, currency: "IRT" },
+  savedThisMonth: { amount: 2_500_000, currency: "IRT" }, progressBp: 2500, completed: false,
+  startDate: "2026-12-01T12:00:00", dueDate: "2027-06-01T12:00:00", priority: "high", status: "in_progress",
+  icon: "car", gradient: "green", contributions: [],
+};
 
 const data: ReportPageData = {
   period: "3m",
@@ -47,7 +56,7 @@ describe("reports page states and URL controls", () => {
     ).toBeGreaterThanOrEqual(4);
   });
 
-  it("shows an actionable empty state, keeps goal data marked as sample, and preserves negative signs", () => {
+  it("shows an actionable empty state and preserves negative signs", () => {
     render(<ReportsPageClient data={data} />);
     expect(
       screen.getByText("هنوز تراکنشی در این بازه ثبت نشده است"),
@@ -55,9 +64,16 @@ describe("reports page states and URL controls", () => {
     expect(
       screen.getByRole("link", { name: "رفتن به ثبت تراکنش" }),
     ).toHaveAttribute("href", "/transactions");
-    expect(screen.getByText("نمونه")).toBeInTheDocument();
     expect(screen.queryByText("داده نمایشی")).not.toBeInTheDocument();
     expect(screen.getAllByText("−۲۵۰").length).toBeGreaterThan(0);
+  });
+
+  it("renders an authenticated goal summary without a mock-data badge", () => {
+    render(<ReportsPageClient data={{ ...data, goals: [liveGoal] }} />);
+    expect(screen.getByText("هدف واقعی")).toBeInTheDocument();
+    expect(screen.getByText("۲۵٪")).toBeInTheDocument();
+    expect(screen.getByText("در مسیر")).toBeInTheDocument();
+    expect(screen.queryByText("نمونه")).not.toBeInTheDocument();
   });
 
   it("shows a clear notice when the report-analysis cap is reached", () => {

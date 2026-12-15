@@ -8,6 +8,10 @@ export type GoalContribution = {
   id: string;
   date: string;
   amount: Money;
+  status?: "active" | "void";
+  note?: string | null;
+  voidedAt?: string | null;
+  voidReason?: string | null;
 };
 
 export type Goal = {
@@ -18,7 +22,16 @@ export type Goal = {
   dueDate: string;
   priority: GoalPriority;
   status: GoalStatus;
+  completed?: boolean;
   icon: GoalIconKey;
   gradient: "green" | "blue" | "violet" | "amber";
   contributions: GoalContribution[];
+  note?: string | null;
+  currentAmount?: Money;
+  remainingAmount?: Money;
+  progressBp?: number;
+  savedThisMonth?: Money;
+  archived?: boolean;
+  archivedAt?: string | null;
+  archiveReason?: string | null;
 };
