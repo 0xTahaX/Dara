@@ -10,9 +10,11 @@ import type { AppUser } from "@/lib/auth/server-user";
 export function AppShell({
   children,
   user,
+  unreadNotificationCount,
 }: {
   children: ReactNode;
   user: AppUser;
+  unreadNotificationCount: number;
 }) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
@@ -33,7 +35,11 @@ export function AppShell({
       </aside>
 
       <div className="min-h-dvh lg:ps-72">
-        <Topbar onMenuClick={() => setIsMobileMenuOpen(true)} user={user} />
+        <Topbar
+          onMenuClick={() => setIsMobileMenuOpen(true)}
+          user={user}
+          unreadNotificationCount={unreadNotificationCount}
+        />
         <main
           id="main-content"
           tabIndex={-1}

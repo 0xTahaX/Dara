@@ -231,30 +231,16 @@ The Phase 13-A contract is live on Dara and Phase 13-B now connects authenticate
 | `save_trading_journal_entry(uuid,date,text,text,text,text) → uuid`                      | Upsert the one journal entry for a same-owner nonvoided trade                             |
 | `get_portfolio_trades(boolean DEFAULT false)`                                           | Owner-scoped text-safe trade rows and optional nested journal; can include voided history |
 
-### Notes and notifications
+### Notes and notifications — Phase 14 applied contract
 
-#### `notes` — user-authored notes
+The owner decisions are resolved and the schema is applied on Dara. A note may have **zero or one optional typed target**. Notifications are **in-app only**. Each debt/installment due date can create one notification keyed by source ID and due date; no daily repeat is created. Debt lead time uses that debt’s `reminder_days`; installment lead time is user-configurable (0–30 days, default 3).
 
-- **Columns:** `id uuid PK`; `user_id`; `title text NULL`; `body text NOT NULL`; `is_pinned boolean NOT NULL DEFAULT false`; `created_at`, `updated_at`.
-- **Rules/FKs:** non-empty body; length limits set after product review; user RESTRICT. No financial values embedded in JSON.
-- **Indexes:** `(user_id,is_pinned DESC,updated_at DESC)`; optional text-search index only after search requirements are defined.
-- **Access:** owner RLS; authenticated owner read/write RPCs; no anon.
-
-#### `note_links` — typed links from notes to supported records
-
-- **Columns:** `id uuid PK`; `user_id`; `note_id uuid NOT NULL`; nullable `transaction_id`, `account_id`, `goal_id`, `installment_id`, `debt_id`, `asset_id`, `portfolio_trade_id`; `created_at`.
-- **Rules/FKs:** CHECK that **exactly one** target column is non-null; each target uses `(user_id,target_id)` composite FK `ON DELETE RESTRICT`; note FK `ON DELETE CASCADE` (links are not financial history). Unique partial index for each `(user_id,note_id,target_id)` prevents duplicate links. New target types require a migration adding a typed FK, not a free-form table name/ID.
-- **Indexes:** `(user_id,note_id)` and partial indexes for each target column used for back-reference queries.
-- **Access:** owner RLS; authenticated note-link RPC only; no anon. Note deletion may remove links, not target financial rows.
-
-This is preferred over a polymorphic `(entity_type, entity_id)` pair, which cannot have a real FK. Separate link table per target type is also valid but creates many nearly identical tables. The exactly-one-nullable-FK table preserves integrity while supporting one note linked to multiple records (one link row per target).
-
-#### `notifications` — future user notification records
-
-- **Columns:** `id uuid PK`; `user_id`; `notification_type text NOT NULL`; `title text NOT NULL`; `body text NULL`; `read_at timestamptz NULL`; optional `related_note_id uuid NULL`; `created_at`, `updated_at`.
-- **Rules/FKs:** user RESTRICT; optional `(user_id,related_note_id)` composite FK to notes `ON DELETE RESTRICT`; no delivery schedule/channel/status is assumed. Notification semantics, generation, retention, and whether this table is needed are open questions.
-- **Indexes:** `(user_id,created_at DESC)`; partial `(user_id,created_at DESC) WHERE read_at IS NULL`.
-- **Access:** owner RLS; authenticated owner reads and marks read through RPC; only server can create. No direct client insert or anonymous access.
+- `notes` stores title (1–120 characters), content (1–10,000), one typed nullable target among transaction/account/goal/installment/debt/asset/portfolio trade, pin state, soft-archive timestamp, per-user idempotency key and timestamps. Composite owner FKs guard every target; the CHECK constraint permits at most one target. Archived notes are immutable and notes cannot be physically deleted.
+- `notifications` stores only `debt_due` and `installment_due`, exact source FK, due date, immutable event key/title/body, and final read/dismiss timestamps. Unique `(user_id,event_key)` prevents repeat generation. Dismissed notifications leave the inbox; reads/dismissals are one-way.
+- `user_notification_preferences` stores the installment reminder lead time; the RPC default is 3 days. Due synchronization is invoked from the authenticated application layout on app requests using the Tehran business date. This is in-app catch-up-on-visit behavior, not a push channel or an independently scheduled background job.
+- All three tables have forced owner RLS and no direct anon/authenticated table grants. Read/write operations use authenticated-only `SECURITY DEFINER` RPCs with an empty search path and `auth.uid()` ownership. The RPCs cover create/update/archive note, read/search notes, preferences, due sync, inbox/count and read/dismiss.
+- The migration history on Dara records `phase14a_notes_notifications_tables` → `20261216181110`, `phase14a_notes_notifications_rls_guards` → `20261216181121`, `phase14a_notes_notifications_write_rpcs` → `20261216181241`, and `phase14a_notes_notifications_read_rpcs` → `20261216181251`. Repository migration filenames are `20261218140000`–`20261218140300`.
+- Rollback-only SQL verification passed 23/23 anonymous denial checks and a 22/22 contract probe, including idempotency, optional single target, cross-owner isolation, reminder lead window, no repeats, unread/read/dismiss states and no direct table grants. Synthetic auth users and test rows were rolled back. Catalog checks confirmed forced RLS, no direct table SELECT/DML for anon/authenticated, and authenticated-only execution of all 11 public RPCs with `SECURITY DEFINER` and `search_path=''`.
 
 ### Global market/rate tables
 
@@ -632,8 +618,8 @@ CI follow-up: install/use Supabase CLI in a dedicated job/container only after P
 7. **Category ownership/defaults:** current mock categories are shared fixtures; per-user categories with copied defaults are recommended, but global read-only seed categories are an alternative. Confirm localization and rename/delete behavior.
 8. **Currency registry and numeric bounds:** adding a code requires synchronized SQL CHECKs, scale, adapters, and tests. Confirm acceptable max amount/quantity bounds per product and whether precision above 18 quantity decimals is needed.
 9. **Asset/market data:** Phase 12-A is manual valuation only; prices and freshness are not real. Market providers, instrument identifiers, stale thresholds, and retention remain Phase 15 decisions. Do not show stale sample rows as live.
-10. **Notes/notifications:** content limits, typed links, notification triggers/channels/read semantics and reminder delivery remain Phase 14 product decisions. Trading-journal cardinality and the existing portfolio quantity scale are resolved for Phase 13-A; no reminder scheduler exists in the applied modules.
-11. **Phase status:** Phase 12-A/B assets and Phase 13-A portfolio/journal schema are applied and SQL-verified. `/portfolio` application integration (13-B), notes/notifications/reminders (14), market data (15), and FINAL HARDENING (16) remain future work.
+10. **Notes/notifications:** Phase 14 decisions are resolved: one optional typed target per note; in-app notifications only; one lead-time reminder per due date without daily repeats; debt lead time from `reminder_days`; installment lead time configurable with a three-day default. Sync runs on authenticated app requests; there is no push delivery or independent background scheduler.
+11. **Phase status:** Phases 12-A/B assets, 13-A/B portfolio/journal, and Phase 14 notes/notifications are implemented; Phase 14 database checks passed. Owner-browser verification remains pending for the latest app integrations. Market data (15) and FINAL HARDENING (16) remain future work.
 
 ## 14. Owner decisions required before Phase 6-B
 

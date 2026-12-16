@@ -22,15 +22,15 @@ Current browser status: calendar modal/touch coverage is verified in GitHub Acti
 | Phase 12-B: connect `/assets` to authenticated Supabase RPCs                               | Implemented & tested; PR #30 merged; live owner browser pending    |
 | Phase 13-A: portfolio and trading journal schema/RPCs                                      | Implemented & DB-verified                                          |
 | Phase 13-B: authenticated `/portfolio` repository, actions, and journal UI                 | Implemented; local checks pass; owner browser verification pending |
-| Phase 14: notes, notifications, and due reminders for installments/debts                   | Not started                                                        |
+| Phase 14: notes, in-app notifications, and installment/debt due reminders                  | Implemented & DB-verified; owner browser verification pending      |
 | Phase 15: market data                                                                      | Not started                                                        |
 | Phase 16: FINAL HARDENING                                                                  | Not started                                                        |
-| Phase 2: app route group, shell layout, and 11 product routes                              | Implemented & tested                                               |
+| Phase 2: app route group, shell layout, and product routes                                 | Implemented & tested                                               |
 | Phase 2: single-source RTL navigation and active route state                               | Implemented & tested                                               |
 | Phase 2: responsive mobile navigation drawer and topbar                                    | Implemented but not fully tested                                   |
 | Phase 2: loading, error, and not-found page states                                         | Implemented & tested                                               |
 | Phase 2: authenticated identity and real logout controls (Phase 7)                         | Implemented; live Supabase test pending                            |
-| Phase 2: search and notifications                                                          | UI-only placeholders                                               |
+| Phase 2: global search                                                                     | UI-only placeholder                                                |
 | Phase 3: mock repository layer for accounts, categories, and transactions                  | Implemented & tested                                               |
 | Phase 3: integer IRT balance, period, category, and monthly trend selectors                | Implemented & tested                                               |
 | Phase 3: dashboard, transactions, and accounts mock-data pages                             | Implemented but not fully tested                                   |
@@ -51,10 +51,10 @@ Current browser status: calendar modal/touch coverage is verified in GitHub Acti
 | Net worth and asset value history                                                          | Partial (mock-only asset value history)                            |
 | Trading journal: trades, strategy, and mental state                                        | Partial (mock trades; no strategy or mental-state fields)          |
 | Trading tools: risk/return, stop loss, targets, performance analysis, statistics           | Partial (basic mock portfolio statistics only)                     |
-| Notes: create, organize, search, pin, and link to supported records                        | Not started                                                        |
+| Notes: create, edit, archive, pin, and link one supported record                           | Implemented; app and action tests pass                             |
 | Shared expenses                                                                            | Not started                                                        |
 | Achievements and progress system                                                           | Not started                                                        |
-| Notifications and reminders                                                                | Not started                                                        |
+| In-app notifications and one-time due reminders                                            | Implemented; DB contract verified; no push/background scheduler    |
 | Economic news and Fear & Greed index                                                       | Not started                                                        |
 | Telegram integration                                                                       | Not started                                                        |
 | Read-only blockchain integrations                                                          | Not started                                                        |
@@ -99,7 +99,7 @@ Current browser status: calendar modal/touch coverage is verified in GitHub Acti
 ## Phase 2 notes
 
 - Historical Phase 2 checkpoint, superseded by Phase 7: `/` now sends signed-in users to `/dashboard` and signed-out users to `/login`; the app route group uses server-validated auth. Mock current-user identity was removed; logout controls invoke the sign-out action.
-- Global search and notifications remain UI-only; `/assets` and `/portfolio` are connected through authenticated repositories while goals, installments, debts, and ledger modules use their established authenticated paths.
+- Global search remains a UI-only placeholder. Notes and in-app due notifications are integrated under Phase 14; `/assets` and `/portfolio` use authenticated repositories while goals, installments, debts, and ledger modules use their established authenticated paths.
 - The Playwright interaction tests are written but could not be run because Chromium was unavailable and its browser CDN download failed. Server-rendered checks verified all 11 routes, their active links, the root redirect, `/design-system`, and the 404 fallback.
 
 ## Date and money input notes
