@@ -4,13 +4,24 @@ import { transactionsRepository } from "@/features/transactions/repository";
 import { makeCashAsset, MOCK_NON_CASH_ASSETS } from "./mock-data";
 import type { Asset } from "./types";
 
+export type CreateAssetInput = {
+  name: string;
+  category: Exclude<Asset["category"], "cash">;
+  amountMinor: string;
+  costBasisMinor: string;
+  valuedOn: string;
+  idempotencyKey: string;
+};
+
 export interface AssetsRepository {
-  list(): Promise<Asset[]>;
+  list(today?: string): Promise<Asset[]>;
+  create(input: CreateAssetInput): Promise<string>;
 }
 
 // Reconciles the cash asset from the account ledger, the single source of truth.
 export class MockAssetsRepository implements AssetsRepository {
-  async list() {
+  async list(today?: string) {
+    void today;
     const [accounts, transactions] = await Promise.all([
       accountsRepository.list(),
       transactionsRepository.list(),
@@ -28,6 +39,11 @@ export class MockAssetsRepository implements AssetsRepository {
         })),
       })),
     ];
+  }
+
+  async create(input: CreateAssetInput): Promise<string> {
+    void input;
+    throw new Error("ذخیرهٔ دارایی فقط با اتصال Supabase فعال است.");
   }
 }
 
