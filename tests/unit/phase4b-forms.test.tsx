@@ -1,12 +1,30 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AssetCreateDialog } from "@/features/assets/asset-create-dialog";
 import {
-  DebtCreateDialog,
+  DebtDetailsDialog,
   DebtPaymentDialog,
 } from "@/features/debts/debt-dialogs";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@/app/actions/debts", () => ({
+  createDebtAction: vi.fn().mockResolvedValue({ ok: true, result: "debt-id" }),
+  updateDebtAction: vi.fn().mockResolvedValue({ ok: true, result: "debt-id" }),
+  addDebtPaymentAction: vi
+    .fn()
+    .mockResolvedValue({ ok: true, result: "payment-id" }),
+  addDebtChargeAction: vi
+    .fn()
+    .mockResolvedValue({ ok: true, result: "charge-id" }),
+}));
 import { ProfileForm } from "@/features/profile/profile-page-client";
 import { getTodayIsoDate, isIsoDate } from "@/lib/format/jalali-date";
 import type { Debt } from "@/features/debts/types";
@@ -76,38 +94,51 @@ describe("Phase 4-B forms", () => {
     expect(isIsoDate(onPreview.mock.calls[0][0].date)).toBe(true);
   });
 
-  it("validates a new debt with an amount and selected due date", async () => {
+  it("creates a real debt through the form with an optional selected due date", async () => {
     const user = userEvent.setup();
-    const onPreview = vi.fn();
-    render(<DebtCreateDialog onPreview={onPreview} />);
-    await user.click(screen.getByRole("button", { name: "افزودن بدهی/طلب" }));
+    const onOpenChange = vi.fn();
+    render(
+      <DebtDetailsDialog
+        today={getTodayIsoDate()}
+        open
+        onOpenChange={onOpenChange}
+      />,
+    );
     const dialog = await screen.findByRole("dialog", {
-      name: "افزودن بدهی/طلب",
+      name: "ثبت بدهی یا طلب",
     });
     await user.type(within(dialog).getByLabelText("طرف حساب"), "شخص نمونه");
-    await user.type(within(dialog).getByLabelText("مبلغ کل (تومان)"), "450000");
-    await pickToday(user, dialog, "تاریخ سررسید");
-    await user.click(
-      within(dialog).getByRole("button", { name: "ثبت نمایشی" }),
+    await user.type(
+      within(dialog).getByLabelText("مبلغ اصل بدهی (تومان)"),
+      "450000",
     );
-    expect(onPreview).toHaveBeenCalledWith({
+    await pickToday(user, dialog, "تاریخ سررسید");
+    await user.click(within(dialog).getByRole("button", { name: "ثبت بدهی" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(
+      (await import("@/app/actions/debts")).createDebtAction,
+    ).toHaveBeenCalledWith({
       direction: "i_owe",
       counterparty: "شخص نمونه",
-      totalAmount: 450000,
+      principalMinor: "450000",
       dueDate: getTodayIsoDate(),
-      note: "",
+      reminderDays: null,
+      rateBasisPoints: null,
+      note: null,
     });
   });
 
-  it("validates a UI-only payment with a selected date and MoneyInput", async () => {
+  it("submits a payment with account, date and stable request key", async () => {
     const user = userEvent.setup();
-    const onPreview = vi.fn();
+    const accountId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
     render(
       <DebtPaymentDialog
         debt={sampleDebt}
-        payments={sampleDebt.payments}
+        accounts={[
+          { id: accountId, name: "حساب نقدی", type: "cash", currency: "IRT" },
+        ]}
         remaining={40_000}
-        onPreview={onPreview}
+        today={getTodayIsoDate()}
       />,
     );
     await user.click(screen.getByRole("button", { name: "ثبت پرداخت" }));
@@ -118,13 +149,73 @@ describe("Phase 4-B forms", () => {
       within(dialog).getByLabelText("مبلغ پرداخت (تومان)"),
       "12500",
     );
-    await pickToday(user, dialog, "تاریخ پرداخت");
+    await pickToday(user, dialog, "تاریخ پرداخت بدهی");
     await user.click(
-      within(dialog).getByRole("button", { name: "ثبت پرداخت نمایشی" }),
+      within(dialog).getByRole("button", { name: "ثبت پرداخت" }),
     );
-    expect(onPreview).toHaveBeenCalledWith({
-      amount: 12500,
-      date: getTodayIsoDate(),
+    const actions = await import("@/app/actions/debts");
+    expect(actions.addDebtPaymentAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        debtId: sampleDebt.id,
+        amountMinor: "12500",
+        accountId,
+        paidOn: getTodayIsoDate(),
+        idempotencyKey: expect.any(String),
+      }),
+    );
+  });
+
+  it("reuses the payment idempotency key after an uncertain failure", async () => {
+    const user = userEvent.setup();
+    const actions = await import("@/app/actions/debts");
+    vi.mocked(actions.addDebtPaymentAction)
+      .mockReset()
+      .mockResolvedValueOnce({
+        ok: false,
+        message: "پاسخ نامشخص؛ دوباره تلاش کنید.",
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        result: { paymentId: "payment", transactionId: "transaction" },
+      });
+    render(
+      <DebtPaymentDialog
+        debt={sampleDebt}
+        accounts={[
+          {
+            id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            name: "حساب نقدی",
+            type: "cash",
+            currency: "IRT",
+          },
+        ]}
+        remaining={40_000}
+        today={getTodayIsoDate()}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "ثبت پرداخت" }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "ثبت پرداخت برای طرف نمونه",
+    });
+    await user.type(
+      within(dialog).getByLabelText("مبلغ پرداخت (تومان)"),
+      "12500",
+    );
+    const submit = within(dialog).getByRole("button", { name: "ثبت پرداخت" });
+    await user.click(submit);
+    expect(
+      await within(dialog).findByText("پاسخ نامشخص؛ دوباره تلاش کنید."),
+    ).toBeInTheDocument();
+    await user.click(submit);
+    await waitFor(() =>
+      expect(actions.addDebtPaymentAction).toHaveBeenCalledTimes(2),
+    );
+    const firstKey = vi.mocked(actions.addDebtPaymentAction).mock.calls[0]?.[0];
+    const secondKey = vi.mocked(actions.addDebtPaymentAction).mock
+      .calls[1]?.[0];
+    expect(firstKey).toMatchObject({ idempotencyKey: expect.any(String) });
+    expect(secondKey).toMatchObject({
+      idempotencyKey: (firstKey as { idempotencyKey: string }).idempotencyKey,
     });
   });
 
@@ -133,8 +224,16 @@ describe("Phase 4-B forms", () => {
     render(
       <DebtPaymentDialog
         debt={sampleDebt}
-        payments={sampleDebt.payments}
+        accounts={[
+          {
+            id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            name: "حساب نقدی",
+            type: "cash",
+            currency: "IRT",
+          },
+        ]}
         remaining={40_000}
+        today={getTodayIsoDate()}
       />,
     );
     await user.click(screen.getByRole("button", { name: "ثبت پرداخت" }));
@@ -142,18 +241,18 @@ describe("Phase 4-B forms", () => {
       name: "ثبت پرداخت برای طرف نمونه",
     });
     await user.type(within(dialog).getByLabelText("مبلغ پرداخت (تومان)"), "0");
-    await pickToday(user, dialog, "تاریخ پرداخت");
+    await pickToday(user, dialog, "تاریخ پرداخت بدهی");
     await user.click(
-      within(dialog).getByRole("button", { name: "ثبت پرداخت نمایشی" }),
+      within(dialog).getByRole("button", { name: "ثبت پرداخت" }),
     );
     expect(
-      await within(dialog).findByText("مبلغ پرداخت باید بیشتر از صفر باشد."),
+      await within(dialog).findByText("مبلغ باید بیشتر از صفر باشد."),
     ).toBeInTheDocument();
     const amount = within(dialog).getByLabelText("مبلغ پرداخت (تومان)");
     await user.clear(amount);
     await user.type(amount, "45000");
     await user.click(
-      within(dialog).getByRole("button", { name: "ثبت پرداخت نمایشی" }),
+      within(dialog).getByRole("button", { name: "ثبت پرداخت" }),
     );
     expect(
       await within(dialog).findByText(

@@ -10,7 +10,7 @@ export type Debt = Readonly<{
   direction: DebtDirection;
   counterparty: string;
   total: Money;
-  dueDate: string;
+  dueDate: string | null;
   note?: string;
   payments: readonly DebtPayment[];
 }>;
@@ -40,7 +40,8 @@ export function createDebt(input: Omit<Debt, "payments">): Result<Debt> {
   if (input.note && input.note.length > 240)
     return fail("NOTE_TOO_LONG", "note");
   if (input.total.amount <= 0n) return fail("INVALID_AMOUNT", "total");
-  if (!isIsoDate(input.dueDate)) return fail("INVALID_DATE", "dueDate");
+  if (input.dueDate !== null && !isIsoDate(input.dueDate))
+    return fail("INVALID_DATE", "dueDate");
   return ok({ ...input, payments: [] });
 }
 
@@ -74,12 +75,14 @@ export function getDebtRemaining(debt: Debt): Result<Money> {
 }
 
 export function getDebtStatus(debt: Debt, today: string): Result<DebtStatus> {
-  if (!isIsoDate(today) || !isIsoDate(debt.dueDate))
+  if (!isIsoDate(today) || (debt.dueDate !== null && !isIsoDate(debt.dueDate)))
     return fail("INVALID_DATE", "date");
   const remaining = getDebtRemaining(debt);
   if (!remaining.ok) return remaining;
   if (remaining.value.amount === 0n) return ok("paid");
-  return ok(debt.dueDate < today ? "overdue" : "active");
+  return ok(
+    debt.dueDate !== null && debt.dueDate < today ? "overdue" : "active",
+  );
 }
 
 export type AddDebtPayment = Readonly<{
@@ -88,7 +91,7 @@ export type AddDebtPayment = Readonly<{
   amount: Money;
 }>;
 
-// Appends a unique real payment without connecting it to account balances in this phase.
+// Validates and appends a payment in the pure domain; RPCs own ledger side effects.
 export function addPayment(debt: Debt, payment: AddDebtPayment): Result<Debt> {
   if (!payment.id.trim()) return fail("INVALID_PAYMENT_ID", "id");
   if (debt.payments.some((item) => item.id === payment.id))
@@ -165,6 +168,7 @@ export function getDebtOverview(
     dueInNext30Days: items.filter(
       (item) =>
         item.remaining.amount > 0n &&
+        item.debt.dueDate !== null &&
         item.debt.dueDate >= today &&
         item.debt.dueDate <= dueEnd,
     ).length,

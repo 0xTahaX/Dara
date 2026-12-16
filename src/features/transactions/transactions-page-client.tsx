@@ -152,6 +152,17 @@ export function TransactionActions({
                     </Link>
                   ),
                 });
+              else if (result.code === "DEBT_PAYMENT_REQUIRES_DEDICATED_VOID")
+                toast.error(result.message, {
+                  description: (
+                    <Link
+                      href="/debts"
+                      className="text-primary underline underline-offset-4"
+                    >
+                      رفتن به صفحهٔ بدهی‌ها
+                    </Link>
+                  ),
+                });
               else toast.error(result.message);
             }}
           >

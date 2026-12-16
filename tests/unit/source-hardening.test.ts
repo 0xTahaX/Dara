@@ -36,12 +36,33 @@ describe("source hardening rules", () => {
   });
 
   it("maps every persisted goals RPC and trigger error to Persian copy", async () => {
-    const migrationFiles = (await readdir(path.join(process.cwd(), "supabase/migrations")))
-      .filter((name) => name.includes("goal") && name.endsWith(".sql"));
+    const migrationFiles = (
+      await readdir(path.join(process.cwd(), "supabase/migrations"))
+    ).filter((name) => name.includes("goal") && name.endsWith(".sql"));
     const codes = new Set<string>();
     for (const name of migrationFiles) {
-      const sql = await readFile(path.join(process.cwd(), "supabase/migrations", name), "utf8");
-      for (const match of sql.matchAll(/MESSAGE\s*=\s*'([A-Z_]+)'/g)) codes.add(match[1]);
+      const sql = await readFile(
+        path.join(process.cwd(), "supabase/migrations", name),
+        "utf8",
+      );
+      for (const match of sql.matchAll(/MESSAGE\s*=\s*'([A-Z_]+)'/g))
+        codes.add(match[1]);
+    }
+    expect([...codes].filter((code) => !ledgerErrorMessages[code])).toEqual([]);
+  });
+
+  it("maps every persisted debt RPC and trigger error to Persian copy", async () => {
+    const migrationFiles = (
+      await readdir(path.join(process.cwd(), "supabase/migrations"))
+    ).filter((name) => name.includes("debt") && name.endsWith(".sql"));
+    const codes = new Set<string>();
+    for (const name of migrationFiles) {
+      const sql = await readFile(
+        path.join(process.cwd(), "supabase/migrations", name),
+        "utf8",
+      );
+      for (const match of sql.matchAll(/MESSAGE\s*=\s*'([A-Z_]+)'/g))
+        codes.add(match[1]);
     }
     expect([...codes].filter((code) => !ledgerErrorMessages[code])).toEqual([]);
   });

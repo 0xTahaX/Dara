@@ -1,6 +1,6 @@
 # Dara Supabase database — Phases 6-B, 9-A, 9-B, 10-A, and 11-A
 
-The Supabase schema includes the core ledger, installment-purchase ledger, goals/contribution database boundary, and Phase 11-A debt database. The live project is Dara (`ubukhwyfqomoniicmrht`, `eu-central-1`). Phase 9-B connects `/installments`; Phase 10-B connects `/goals`; Phase 11-A is SQL/documentation only, so `/debts` remains mock-backed until Phase 11-B.
+The Supabase schema includes the core ledger, installment-purchase ledger, goals/contribution database boundary, and Phase 11-A debt database. The live project is Dara (`ubukhwyfqomoniicmrht`, `eu-central-1`). Phase 9-B connects `/installments`; Phase 10-B connects `/goals`; Phase 11-B connects `/debts` to its existing authenticated RPCs without schema changes.
 
 ## Remote migration ledger
 
@@ -182,3 +182,9 @@ Live rollback-only behavior probes used synthetic Auth user/account UUIDs and th
 The first test attempt omitted the fake `auth.users` record and was rejected by the expected FK; the whole transaction rolled back. Subsequent probes inserted fake Auth/account rows inside each `BEGIN` transaction, set the fake authenticated claims, executed calls, and ended in `ROLLBACK`. No schema, migration, policy, grants, or persistent fixture was altered. Final read-only fixture inventory is recorded in `PROJECT_STATUS.md`.
 
 The checked-in code has unit tests for response schemas/mapping, decimal TEXT preservation, known error messages, resolver mode, action schedule validation, and Tehran date boundaries. CI E2E runs with the test-only bypass and mocked data; neither the live RPC probes nor CI E2E prove real account login in a browser. Run the owner checklist in [`docs/DATA_ACCESS.md`](../docs/DATA_ACCESS.md) after deployment.
+
+## Phase 11-B consumer verification (no database changes)
+
+Phase 11-B connected the app to the already-applied debt RPCs; no migration, schema, RLS, policy, or grant changes were made. Fresh read-only catalog inspection confirmed all eight debt function signatures/results, `SECURITY DEFINER`, `search_path=''`, authenticated EXECUTE, and no anon EXECUTE. Fresh privileges inspection confirmed all three debt tables retain forced RLS and one policy each; authenticated has only safe-column SELECT, no table DML or money/idempotency-key SELECT; `anon` and `service_role` have no SELECT.
+
+Fresh live rollback verification passed `19-debt-rpc-contract` 20/20 anonymous denials and `20-debt-rpc-contract` 19/19 business/ledger assertions. A separate synthetic-owner scenario passed 16/16 assertions for principal/charge/payment/paired void, idempotent retry, overpayment, generic-void rejection, insufficient funds, receivable income/reversal, principal lock, and archive. A rollback readback matched the `get_debts` nested JSON/text shape with account balances, transaction history, and period totals. All inserted fake Auth/core/debt rows rolled back; final read-only inventory found zero matching synthetic fixtures and zero total debt/charge/payment rows. These database results do not establish real app/browser sign-in. Detailed observed contracts, differences, and the Persian owner checklist are in [`docs/DATA_ACCESS.md`](../docs/DATA_ACCESS.md).

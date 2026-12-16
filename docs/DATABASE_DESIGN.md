@@ -199,7 +199,7 @@ For **every** table with money, do not expose a raw `numeric` as a JavaScript nu
 - **Rules/FKs:** composite owner/currency foreign keys to debt/account and same-owner transaction FK; unique transaction and per-user idempotency constraints. `add_debt_payment` locks the debt and account, checks remaining and IRT currency, then atomically creates one `expense` transaction for `i_owe` or `income` for `owed_to_me`, always with NULL category. Only expense payments run overdraft validation. Debt creation has no ledger effect. `void_debt_payment` atomically voids both linked rows; generic transaction void rejects linked debt and installment payments. Income reversal uses the core negative-balance guard.
 - **Indexes/access:** `(user_id,debt_id,paid_on,id)`; forced owner RLS, safe-column SELECT only, no direct DML, and RPC-only writes. Every public debt RPC derives owner from `auth.uid()`, has an empty search path, and is `authenticated`-only.
 
-Debt payments affect the ordinary income/expense reports until an exclusion feature is explicitly decided. Reminder days are stored only; no reminder behavior is implied. `/debts` remains mock-backed in Phase 11-A.
+Debt payments affect the ordinary income/expense reports until an exclusion feature is explicitly decided. Reminder days are stored only; no reminder behavior is implied. At the end of Phase 11-A, `/debts` was not yet connected; Phase 11-B now consumes these existing RPCs without changing the database contract.
 
 #### `assets` — non-cash asset metadata/current valuation inputs
 

@@ -42,7 +42,11 @@ for (const route of routes) {
     await expect(
       page.getByRole("heading", { name: route.title, level: 1 }),
     ).toBeVisible();
-    await expect(page.getByText("داده نمایشی").first()).toBeVisible();
+    if (route.path === "/debts") {
+      await expect(page.getByText("داده نمایشی")).toHaveCount(0);
+    } else {
+      await expect(page.getByText("داده نمایشی").first()).toBeVisible();
+    }
     for (const label of route.keyElements) {
       await expect(
         page.getByText(label, { exact: false }).first(),

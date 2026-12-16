@@ -39,9 +39,9 @@ export const ledgerErrorMessages: Record<string, string> = {
   PAYMENT_TRANSACTION_MISMATCH:
     "تراکنش مرتبط با پرداخت با سابقهٔ اقساط سازگار نیست.",
   PAYMENT_PLAN_MISMATCH: "پرداخت با مشخصات طرح اقساط سازگار نیست.",
-  OVERPAYMENT: "مبلغ پرداخت از ماندهٔ قسط بیشتر است.",
+  OVERPAYMENT: "مبلغ پرداخت از ماندهٔ قابل پرداخت بیشتر است.",
   ZERO_AMOUNT: "مبلغ باید بیشتر از صفر باشد.",
-  PLAN_ALREADY_COMPLETED: "این قسط یا طرح تسویه شده است.",
+  PLAN_ALREADY_COMPLETED: "این مورد قبلاً به‌طور کامل تسویه شده است.",
   PLAN_CANCELLED: "طرح لغوشده قابل پرداخت یا ویرایش نیست.",
   IDEMPOTENCY_KEY_REUSED:
     "شناسهٔ درخواست با اطلاعات دیگری استفاده شده است؛ ورودی را بررسی کنید.",
@@ -68,4 +68,27 @@ export const ledgerErrorMessages: Record<string, string> = {
   IMMUTABLE_GOAL_FIELDS: "تاریخ شروع و ارز هدف پس از ایجاد قابل تغییر نیستند.",
   IMMUTABLE_GOAL_CONTRIBUTION: "سابقهٔ مشارکت ثبت‌شده قابل حذف یا ویرایش نیست.",
   INVALID_PRIORITY: "اولویت هدف معتبر نیست.",
+
+  INVALID_DIRECTION: "نوع بدهی یا طلب معتبر نیست.",
+  INVALID_COUNTERPARTY: "نام طرف حساب معتبر نیست.",
+  INVALID_REMINDER_DAYS: "فاصلهٔ یادآوری باید بین صفر تا ۳۶۵ روز باشد.",
+  INVALID_CHARGE_TYPE: "نوع هزینه یا افزایش بدهی معتبر نیست.",
+  INVALID_RATE: "نرخ واردشده معتبر نیست.",
+  DEBT_NOT_FOUND: "بدهی یا طلب پیدا نشد.",
+  DEBT_ARCHIVED: "این بدهی بایگانی شده و عملیات جدید نمی‌پذیرد.",
+  DEBT_LOCKED_AFTER_ACTIVITY:
+    "پس از ثبت هزینه یا پرداخت فعال، اصل مبلغ و نوع بدهی قابل تغییر نیست.",
+  CHARGE_VOID_WOULD_OVERPAY:
+    "ابطال این هزینه، مبلغ پرداخت‌شده را از ماندهٔ بدهی بیشتر می‌کند.",
+  DEBT_PAYMENT_REQUIRES_DEDICATED_VOID:
+    "این تراکنش به پرداخت بدهی پیوند دارد؛ برای ابطال از صفحهٔ بدهی‌ها اقدام کنید.",
+  CHARGE_NOT_FOUND: "هزینهٔ بدهی پیدا نشد.",
+  DEBT_ARCHIVE_IMMUTABLE: "سابقهٔ بایگانی بدهی قابل تغییر نیست.",
+  IMMUTABLE_DEBT_CHARGE: "سابقهٔ هزینهٔ بدهی قابل ویرایش یا حذف نیست.",
+  IMMUTABLE_DEBT_IDENTITY: "هویت و مالکیت بدهی قابل تغییر نیست.",
+  IMMUTABLE_DEBT_PAYMENT: "سابقهٔ پرداخت بدهی قابل ویرایش یا حذف نیست.",
+  INVALID_DEBT_ID: "شناسهٔ بدهی معتبر نیست.",
+  NOTE_TOO_LONG: "یادداشت بدهی بیش از حد طولانی است.",
+  DEBT_ALREADY_PAID: "این بدهی به‌طور کامل پرداخت شده است.",
+  DUPLICATE_PAYMENT: "این پرداخت قبلاً ثبت شده است.",
 };

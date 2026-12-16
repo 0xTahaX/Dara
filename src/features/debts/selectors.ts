@@ -1,4 +1,5 @@
 import { fromInteger, sum, unwrapOrThrow } from "@/lib/money";
+import { ledgerErrorMessages } from "@/lib/ledger/error-messages";
 import type { Money as CoreMoney } from "@/lib/money";
 import type { Money as LegacyMoney } from "@/features/shared/types";
 import {
@@ -13,14 +14,35 @@ import type {
 } from "./types";
 
 function toDomainDebt(debt: LegacyDebt): domain.Debt {
+  const principal = BigInt(debt.totalAmount.amount);
+  const chargeTotal = (debt.charges ?? [])
+    .filter((charge) => charge.status === "active")
+    .reduce((total, charge) => total + BigInt(charge.amount.amount), 0n);
+  const activePayments = debt.payments.filter(
+    (payment) => payment.status !== "void",
+  );
+  const paidTotal = activePayments.reduce(
+    (total, payment) => total + BigInt(payment.amount.amount),
+    0n,
+  );
+  const maximum = BigInt(Number.MAX_SAFE_INTEGER);
+  if (
+    principal + chargeTotal > maximum ||
+    paidTotal > maximum ||
+    principal + chargeTotal - paidTotal > maximum
+  )
+    throw new RangeError("مبلغ از محدودهٔ نمایش دقیق این نسخه بیشتر است.");
   return {
     id: debt.id,
     direction: debt.direction,
     counterparty: debt.counterparty,
-    total: toDomainMoney(debt.totalAmount),
-    dueDate: debt.dueDate.slice(0, 10),
+    total: toDomainMoney({
+      amount: Number(principal + chargeTotal),
+      currency: debt.totalAmount.currency,
+    }),
+    dueDate: debt.dueDate?.slice(0, 10) ?? null,
     ...(debt.note ? { note: debt.note } : {}),
-    payments: debt.payments.map((payment) => ({
+    payments: activePayments.map((payment) => ({
       id: payment.id,
       date: payment.date.slice(0, 10),
       amount: toDomainMoney(payment.amount),
@@ -85,21 +107,7 @@ export function getDebtOverview(
 }
 
 function persianError(code: string): string {
-  switch (code) {
-    case "DEBT_ALREADY_PAID":
-      return "این بدهی به‌طور کامل پرداخت شده است.";
-    case "ZERO_AMOUNT":
-    case "INVALID_AMOUNT":
-      return "مبلغ پرداخت باید بیشتر از صفر باشد.";
-    case "OVERPAYMENT":
-      return "مبلغ پرداخت نمی‌تواند از ماندهٔ بدهی بیشتر باشد.";
-    case "DUPLICATE_PAYMENT":
-      return "این پرداخت قبلاً ثبت شده است.";
-    case "CURRENCY_MISMATCH":
-      return "واحد پول پرداخت با بدهی سازگار نیست.";
-    default:
-      return "اطلاعات پرداخت معتبر نیست.";
-  }
+  return ledgerErrorMessages[code] ?? "اطلاعات پرداخت معتبر نیست.";
 }
 
 export function validateDebtPayment(
