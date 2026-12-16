@@ -1,28 +1,34 @@
-# Dara Supabase database — Phases 6-B, 9-A, 9-B, 10-A, and 11-A
+# Dara Supabase database — Phases 6-B, 9-A, 9-B, 10-A, 11-A, and 12-A
 
-The Supabase schema includes the core ledger, installment-purchase ledger, goals/contribution database boundary, and Phase 11-A debt database. The live project is Dara (`ubukhwyfqomoniicmrht`, `eu-central-1`). Phase 9-B connects `/installments`; Phase 10-B connects `/goals`; Phase 11-B connects `/debts` to its existing authenticated RPCs without schema changes.
+The Supabase schema includes the core ledger, installments, goals, debts, and Phase 12-A assets/manual valuation history. The live project is Dara (`ubukhwyfqomoniicmrht`, `eu-central-1`). Phases 9-B, 10-B, and 11-B connect installments, goals, and debts to their existing authenticated RPCs. Phase 12-A is database-only: `/assets` remains mock-backed until Phase 12-B.
 
 ## Remote migration ledger
 
 The connector’s `create_migration` operation executes the submitted migration against the selected project. Each successful migration below was therefore followed by a read-only database/catalog check. Remote version values are authoritative and sometimes differ from the date-like repository filename prefix; do not infer remote versions from filenames.
 
-| Repository filename                                  |   Remote version | Remote migration name                            | Purpose                                                  |
-| ---------------------------------------------------- | ---------------: | ------------------------------------------------ | -------------------------------------------------------- |
-| `20261213200408_core_foundations.sql`                | `20261213200408` | `20261207000100_core_foundations`                | Safe schema defaults and timestamp helper                |
-| `20261213200421_profiles.sql`                        | `20261213200421` | `20261207000200_profiles`                        | Owner profile                                            |
-| `20261213200429_categories.sql`                      | `20261213200429` | `20261207000300_categories`                      | User-owned categories                                    |
-| `20261213200438_accounts.sql`                        | `20261213200438` | `20261207000400_accounts`                        | Accounts and opening balances                            |
-| `20261213200450_transactions.sql`                    | `20261213200450` | `20261207000500_transactions`                    | Ledger and mutation guards                               |
-| `20261213200459_auth_user_defaults.sql`              | `20261213200459` | `20261207000600_auth_user_defaults`              | Auth provisioning trigger                                |
-| `20261213200553_ledger_rpcs.sql`                     | `20261213200553` | `20261207000700_ledger_rpcs`                     | Core ledger RPCs                                         |
-| `20261213200610_core_rls_grants.sql`                 | `20261213200610` | `20261207000800_core_rls_grants`                 | Core RLS and explicit grants                             |
-| `20261213201033_revoke_service_role_defaults.sql`    | `20261213201033` | `20261207000900_revoke_service_role_defaults`    | Revoke app-object access from `service_role`             |
-| `20261213201252_optional_transaction_categories.sql` | `20261213201252` | `20261207001000_optional_transaction_categories` | Nullable income/expense categories                       |
-| `20261214210000_installment_tables.sql`              | `20261214203330` | `20261214210000_installment_tables`              | Three normalized installment tables and base constraints |
-| `20261214210100_installment_rls_grants.sql`          | `20261214203350` | `20261214210100_installment_rls_grants`          | Owner SELECT policies and column SELECT grants           |
-| `20261214210200_installment_write_rpcs.sql`          | `20261214203647` | `20261214210200_installment_write_rpcs`          | Write RPCs, ledger integrity and mutation guards         |
-| `20261214210300_installment_read_rpcs.sql`           | `20261214203727` | `20261214210300_installment_read_rpcs`           | Read/status and due-date RPCs                            |
-| `20261214210400_block_generic_installment_void.sql`  | `20261214203741` | `20261214210400_block_generic_installment_void`  | Prevent generic void of a linked installment transaction |
+| Repository filename                                        |   Remote version | Remote migration name                            | Purpose                                                          |
+| ---------------------------------------------------------- | ---------------: | ------------------------------------------------ | ---------------------------------------------------------------- |
+| `20261213200408_core_foundations.sql`                      | `20261213200408` | `20261207000100_core_foundations`                | Safe schema defaults and timestamp helper                        |
+| `20261213200421_profiles.sql`                              | `20261213200421` | `20261207000200_profiles`                        | Owner profile                                                    |
+| `20261213200429_categories.sql`                            | `20261213200429` | `20261207000300_categories`                      | User-owned categories                                            |
+| `20261213200438_accounts.sql`                              | `20261213200438` | `20261207000400_accounts`                        | Accounts and opening balances                                    |
+| `20261213200450_transactions.sql`                          | `20261213200450` | `20261207000500_transactions`                    | Ledger and mutation guards                                       |
+| `20261213200459_auth_user_defaults.sql`                    | `20261213200459` | `20261207000600_auth_user_defaults`              | Auth provisioning trigger                                        |
+| `20261213200553_ledger_rpcs.sql`                           | `20261213200553` | `20261207000700_ledger_rpcs`                     | Core ledger RPCs                                                 |
+| `20261213200610_core_rls_grants.sql`                       | `20261213200610` | `20261207000800_core_rls_grants`                 | Core RLS and explicit grants                                     |
+| `20261213201033_revoke_service_role_defaults.sql`          | `20261213201033` | `20261207000900_revoke_service_role_defaults`    | Revoke app-object access from `service_role`                     |
+| `20261213201252_optional_transaction_categories.sql`       | `20261213201252` | `20261207001000_optional_transaction_categories` | Nullable income/expense categories                               |
+| `20261214210000_installment_tables.sql`                    | `20261214203330` | `20261214210000_installment_tables`              | Three normalized installment tables and base constraints         |
+| `20261214210100_installment_rls_grants.sql`                | `20261214203350` | `20261214210100_installment_rls_grants`          | Owner SELECT policies and column SELECT grants                   |
+| `20261214210200_installment_write_rpcs.sql`                | `20261214203647` | `20261214210200_installment_write_rpcs`          | Write RPCs, ledger integrity and mutation guards                 |
+| `20261214210300_installment_read_rpcs.sql`                 | `20261214203727` | `20261214210300_installment_read_rpcs`           | Read/status and due-date RPCs                                    |
+| `20261214210400_block_generic_installment_void.sql`        | `20261214203741` | `20261214210400_block_generic_installment_void`  | Prevent generic void of a linked installment transaction         |
+| `20261216121338_phase12a_assets_tables.sql`                | `20261216121338` | `phase12a_assets_tables`                         | Asset/valuation tables, exact money/category/date/FK constraints |
+| `20261216121419_phase12a_assets_rls_guards.sql`            | `20261216121419` | `phase12a_assets_rls_guards`                     | Forced owner RLS, safe-column grants, mutation guards            |
+| `20261216121505_phase12a_assets_write_rpcs.sql`            | `20261216121505` | `phase12a_assets_write_rpcs`                     | Atomic create/edit/add/void/archive RPCs                         |
+| `20261216121519_phase12a_assets_read_rpc.sql`              | `20261216121519` | `phase12a_assets_read_rpc`                       | Owner-scoped text-safe asset/history read                        |
+| `20261216121604_phase12a_assets_safe_select_grants.sql`    | `20261216121717` | `phase12a_assets_safe_select_grants`             | Revoke direct reads of money/idempotency internals               |
+| `20261216121746_phase12a_block_void_on_archived_asset.sql` | `20261216122259` | `phase12a_block_void_on_archived_asset`          | Reject valuation void after asset archive                        |
 
 Applied migrations are immutable. Add a new migration for any correction. Preserve the exact filename/name/version mapping above when reviewing repository state against `list_migrations`.
 
@@ -187,4 +193,28 @@ The checked-in code has unit tests for response schemas/mapping, decimal TEXT pr
 
 Phase 11-B connected the app to the already-applied debt RPCs; no migration, schema, RLS, policy, or grant changes were made. Fresh read-only catalog inspection confirmed all eight debt function signatures/results, `SECURITY DEFINER`, `search_path=''`, authenticated EXECUTE, and no anon EXECUTE. Fresh privileges inspection confirmed all three debt tables retain forced RLS and one policy each; authenticated has only safe-column SELECT, no table DML or money/idempotency-key SELECT; `anon` and `service_role` have no SELECT.
 
-Fresh live rollback verification passed `19-debt-rpc-contract` 20/20 anonymous denials and `20-debt-rpc-contract` 19/19 business/ledger assertions. A separate synthetic-owner scenario passed 16/16 assertions for principal/charge/payment/paired void, idempotent retry, overpayment, generic-void rejection, insufficient funds, receivable income/reversal, principal lock, and archive. A rollback readback matched the `get_debts` nested JSON/text shape with account balances, transaction history, and period totals. All inserted fake Auth/core/debt rows rolled back; final read-only inventory found zero matching synthetic fixtures and zero total debt/charge/payment rows. These database results do not establish real app/browser sign-in. Detailed observed contracts, differences, and the Persian owner checklist are in [`docs/DATA_ACCESS.md`](../docs/DATA_ACCESS.md).
+Fresh live rollback verification passed `19-debts-anon-permissions` 20/20 anonymous denials and `20-debt-rpc-contract` 19/19 business/ledger assertions. A separate synthetic-owner scenario passed 16/16 assertions for principal/charge/payment/paired void, idempotent retry, overpayment, generic-void rejection, insufficient funds, receivable income/reversal, principal lock, and archive. A rollback readback matched the `get_debts` nested JSON/text shape with account balances, transaction history, and period totals. All inserted fake Auth/core/debt rows rolled back; final read-only inventory found zero matching synthetic fixtures and zero total debt/charge/payment rows. These database results do not establish real app/browser sign-in. Detailed observed contracts, differences, and the Persian owner checklist are in [`docs/DATA_ACCESS.md`](../docs/DATA_ACCESS.md).
+
+## Phase 12-A assets database (database only)
+
+Phase 12-A is applied on the confirmed Dara project (`ubukhwyfqomoniicmrht`, `eu-central-1`). Each migration was created separately and followed by read-only catalog checks. `/assets` remains mock-backed until Phase 12-B; no app/UI files or later-phase tables were changed.
+
+### Contract and RPCs
+
+- `assets` contains owner, name, category (`crypto|investment|gold_fx|other`; `cash` is deliberately excluded because cash comes from account balances), informational nonnegative quantity/unit, IRT currency, nonnegative integral cost basis (zero is valid), opened date/note, and archive metadata. The pre-existing mock TypeScript `AssetCategory` still includes `cash`; Phase 12-B must align it before connecting the app. `asset_valuations` retains manual active/void valuation history with exact integer IRT amount, date, note, per-user idempotency key, and identity-backed creation order for date ties. The composite `(user_id,asset_id,currency_code)` FK enforces same-owner/same-currency references.
+- Initial asset and valuation creation is atomic. Asset creation, valuation additions, edits, voids, and archive never insert ledger rows or alter account balances. Quantity/unit are informational. Valuation history is voided, never deleted; assets are archived, never deleted; the last active valuation cannot be voided; archived assets reject changes and new valuations.
+- Valuation date accepts through one day after the current Tehran business date. `opened_on` is the date the asset was acquired/opened and may not be in the future by Tehran calendar date; this prevents late-UTC/early-Tehran day skew. Database timestamps remain UTC instants. Growth, shares, totals, and distribution percentages are intentionally TypeScript-only.
+- Both tables use forced owner RLS. Authenticated receives safe-column SELECT only; direct table DML and direct SELECT of cost/value amounts, idempotency keys, and internal tie order are revoked. RPCs are `SECURITY DEFINER`, `search_path=''`, derive owner only from `auth.uid()`, and are executable by `authenticated` only. Trigger helpers and numeric parsers are not app-executable.
+
+| RPC                                                                      | Contract                                                                                                    |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `create_asset(text,text,text,text,text,date,text,text,date,text) → uuid` | Create asset and initial valuation atomically; identical per-user key retry returns same asset              |
+| `update_asset_details(uuid,text,text,text,text,text,date,text) → uuid`   | Replace editable metadata, quantity/unit and zero-capable cost basis                                        |
+| `add_asset_valuation(uuid,text,date,text,text) → uuid`                   | Add IRT valuation with per-user idempotency                                                                 |
+| `void_asset_valuation(uuid,text) → uuid`                                 | Retain void history; reject repeat/last-active void                                                         |
+| `archive_asset(uuid,text) → timestamptz`                                 | Preserve asset/history and bar further edits/valuations                                                     |
+| `get_assets(boolean DEFAULT false)`                                      | Owner-scoped text-safe records, latest active value and complete ordered history; optional archived records |
+
+The six repository migrations map to remote versions `20261216121338`, `20261216121419`, `20261216121505`, `20261216121519`, `20261216121717`, and `20261216122259` respectively; migration names are recorded in the ledger table above. The last repository filename prefix `20261216121604` differs from its remote version `20261216121717`.
+
+Live rollback verification so far: `21-assets-anon-permissions.sql` passed 14/14 denials and `22-assets-contract.sql` ran individually with 26/26 lifecycle/security/read assertions plus four constraint assertions. Separate focused probes also passed 11/11 lifecycle/read-shape assertions, 6/6 edge cases, four constraints for cash category/fractional amount/non-IRT/cross-owner FK, standalone-ledger/balance isolation, smoke create/read, and the corrective archived-history rejection. The corrective RPC migration's archived-valuation-void rejection passed its own rollback probe. Catalog checks confirmed forced RLS, one owner policy per table, no authenticated direct DML, no anon/service-role SELECT, and no direct reads of cost/value amounts, idempotency keys, or tie-order internals. Final synthetic inventory and zero total asset rows were verified. The complete per-file core/installment/goals/debt SQL suite rerun is still required before this record is complete. No real owner data was read or modified.

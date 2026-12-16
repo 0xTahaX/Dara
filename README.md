@@ -1,6 +1,6 @@
 # Dara
 
-Dara is a Persian-first, RTL personal finance web app. Accounts, categories, transactions, reports, installments, and goals use authenticated Supabase access through the signed-in SSR session. `/goals`, the dashboard goal cards, and the reports goal-status card share the Phase 10-A RPC data; goal contributions are standalone records and do not affect account balances or the ledger. Debts, assets, and portfolio remain mock-backed. The app also includes Supabase Auth and the bigint money/ledger core.
+Dara is a Persian-first, RTL personal finance web app. Accounts, categories, transactions, reports, installments, and goals use authenticated Supabase access through the signed-in SSR session. `/goals`, the dashboard goal cards, and the reports goal-status card share the Phase 10-A RPC data; goal contributions are standalone records and do not affect account balances or the ledger. Debts use the Phase 11-B authenticated workflow; `/assets` remains mock-backed despite the Phase 12-A database foundation, and portfolio remains mock-backed. The app also includes Supabase Auth and the bigint money/ledger core.
 
 ## Stack
 
@@ -89,7 +89,7 @@ The `/reports` route reads period totals, balances, and transaction rows through
 - `src/lib/format` — Persian number, Toman, and Jalali date display helpers.
 - `src/lib/money` and `src/lib/ledger` — pure bigint financial primitives and ledger/domain logic.
 - `tests/unit` and `tests/e2e` — Vitest/fast-check and Playwright tests.
-- `supabase/migrations` and `supabase/tests` — applied Phase 6-B core plus Phase 9-A installment schema/RPCs and rollback-only SQL tests; `supabase/README.md` maps exact repository filenames to remote migration versions.
+- `supabase/migrations` and `supabase/tests` — applied core, installment, goals, debts, and Phase 12-A asset schema/RPCs with rollback-only SQL contracts; `supabase/README.md` maps exact repository filenames to remote migration versions.
 - `docs/PRODUCT.md` — source product specification; `PROJECT_STATUS.md` tracks implementation status.
 - `design/references` — supplied brand board and UI reference screenshots.
 
@@ -116,10 +116,22 @@ NEXT_PUBLIC_SITE_URL=https://your-app.example
 
 Set the matching callback paths `/auth/callback` in the owner-managed Supabase Auth URL allow-list and supply the SMTP/domain configuration before enabling email confirmation. This repository does not change those owner settings. Without the Supabase URL and public key, the app builds and auth screens explain that authentication is not configured; protected routes treat the visitor as signed out.
 
-Signup supports both Supabase confirmation modes: with confirmation enabled, users see a check-email state and enter through the PKCE callback after confirming; with confirmation disabled, the newly created session enters the app immediately. Forgot/reset-password uses the same code-exchange callback and does not put access tokens in URLs. Login errors are deliberately generic. Passwords require at least eight characters and cannot equal the email. See [`docs/AUTH.md`](docs/AUTH.md) for flows, redirect constraints, provider error mapping, and the Phase 12 checklist.
+Signup supports both Supabase confirmation modes: with confirmation enabled, users see a check-email state and enter through the PKCE callback after confirming; with confirmation disabled, the newly created session enters the app immediately. Forgot/reset-password uses the same code-exchange callback and does not put access tokens in URLs. Login errors are deliberately generic. Passwords require at least eight characters and cannot equal the email. See [`docs/AUTH.md`](docs/AUTH.md) for flows, redirect constraints, provider error mapping, and the Phase 16 final-hardening checklist.
 
 The E2E fake identity is strictly test-only: CI sets `E2E_AUTH_BYPASS=true` at build and browser-server startup, and runtime code also requires `VERCEL` to be absent. The separate `test:e2e:auth` project runs with bypass disabled and no Supabase configuration. Do not set the bypass in local or deployed environments; it is intentionally absent from `.env.example`.
 
 ### Phase 10-A goals database
 
 The Dara Supabase project has the owner-scoped goals/contributions schema and RPC boundary from Phase 10-A. Phase 10-B connects `/goals`, dashboard goal summaries, and the reports goal-status card through authenticated repositories and Server Actions. Goal contributions are standalone records by owner decision: they do not create ledger transactions or affect account balances. RPC-computed progress and status remain authoritative. See [`supabase/README.md`](supabase/README.md), [`docs/DATABASE_DESIGN.md`](docs/DATABASE_DESIGN.md), [`docs/MONEY.md`](docs/MONEY.md), and [`docs/DATA_ACCESS.md`](docs/DATA_ACCESS.md) for migration versions, rules, verified contracts, and test evidence.
+
+### Phase 12-A assets database
+
+The Dara project now has an owner-scoped assets and manual valuation-history database boundary. Initial valuations are created atomically with their assets; cash remains derived from accounts, assets never change ledger balances, and `/assets` remains mock-backed until Phase 12-B. Valuation values and cost basis cross the RPC boundary as decimal text; derived growth, shares, totals, and distribution percentages remain TypeScript-only. The existing mock `AssetCategory` still contains `cash`; the applied database deliberately accepts only `crypto`, `investment`, `gold_fx`, and `other`. Phase 12-B must reconcile that mock/domain type before connecting the route.
+
+### Roadmap after Phase 12
+
+- **Phase 12-B:** connect `/assets` to the authenticated assets RPCs.
+- **Phase 13:** portfolio and trading journal.
+- **Phase 14:** notes, notifications, and due reminders for installments and debts.
+- **Phase 15:** market data.
+- **Phase 16 — FINAL HARDENING:** security, accessibility, production configuration, and full end-to-end review.
