@@ -1,0 +1,28 @@
+BEGIN;
+SET LOCAL ROLE anon;
+DO $$ DECLARE v_checks integer:=0; BEGIN
+  BEGIN EXECUTE 'SELECT id FROM public.debts'; RAISE EXCEPTION 'anon debts read succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN EXECUTE 'INSERT INTO public.debts(user_id,direction,counterparty,principal_amount_minor) VALUES(NULL,''i_owe'',''x'',1)'; RAISE EXCEPTION 'anon debts insert succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN EXECUTE 'UPDATE public.debts SET counterparty=''x'''; RAISE EXCEPTION 'anon debts update succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN EXECUTE 'DELETE FROM public.debts'; RAISE EXCEPTION 'anon debts delete succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN EXECUTE 'SELECT id FROM public.debt_charges'; RAISE EXCEPTION 'anon charges read succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN EXECUTE 'INSERT INTO public.debt_charges(user_id,debt_id,charge_type,amount_minor,charged_on) VALUES(NULL,NULL,''fee'',1,CURRENT_DATE)'; RAISE EXCEPTION 'anon charges insert succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN EXECUTE 'UPDATE public.debt_charges SET status=''void'''; RAISE EXCEPTION 'anon charges update succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN EXECUTE 'DELETE FROM public.debt_charges'; RAISE EXCEPTION 'anon charges delete succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN EXECUTE 'SELECT id FROM public.debt_payments'; RAISE EXCEPTION 'anon payments read succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN EXECUTE 'INSERT INTO public.debt_payments(user_id,debt_id,paid_on,amount_minor,account_id,transaction_id,idempotency_key) VALUES(NULL,NULL,CURRENT_DATE,1,NULL,NULL,''x'')'; RAISE EXCEPTION 'anon payments insert succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN EXECUTE 'UPDATE public.debt_payments SET status=''void'''; RAISE EXCEPTION 'anon payments update succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN EXECUTE 'DELETE FROM public.debt_payments'; RAISE EXCEPTION 'anon payments delete succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN PERFORM public.create_debt(NULL,NULL,NULL); RAISE EXCEPTION 'anon create_debt succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN PERFORM public.update_debt_details(NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL); RAISE EXCEPTION 'anon update_debt_details succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN PERFORM public.add_debt_charge(NULL,NULL,NULL,NULL,NULL); RAISE EXCEPTION 'anon add_debt_charge succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN PERFORM public.void_debt_charge(NULL,NULL); RAISE EXCEPTION 'anon void_debt_charge succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN PERFORM * FROM public.add_debt_payment(NULL,NULL,NULL,NULL,NULL); RAISE EXCEPTION 'anon add_debt_payment succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN PERFORM * FROM public.void_debt_payment(NULL,NULL); RAISE EXCEPTION 'anon void_debt_payment succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN PERFORM public.archive_debt(NULL,NULL); RAISE EXCEPTION 'anon archive_debt succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN PERFORM * FROM public.get_debts(CURRENT_DATE); RAISE EXCEPTION 'anon get_debts succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  IF v_checks<>20 THEN RAISE EXCEPTION 'expected 20 anonymous denials; got %',v_checks; END IF;
+END $$;
+RESET ROLE;
+SELECT 20 AS checks,20 AS passed,0 AS failed;
+ROLLBACK;
