@@ -21,9 +21,11 @@ import type { AppUser } from "@/lib/auth/server-user";
 export function Topbar({
   onMenuClick,
   user,
+  unreadNotificationCount,
 }: {
   onMenuClick: () => void;
   user: AppUser;
+  unreadNotificationCount: number;
 }) {
   const profileHref = getNavigationHref("profile");
 
@@ -56,20 +58,26 @@ export function Topbar({
         />
       </div>
 
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        aria-label="اعلان‌ها"
+      <Link
+        href="/notes"
+        aria-label={
+          unreadNotificationCount
+            ? `اعلان‌ها، ${unreadNotificationCount} خوانده‌نشده`
+            : "اعلان‌ها"
+        }
         title="اعلان‌ها"
-        className="relative shrink-0"
+        className="text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:ring-ring relative inline-flex size-9 shrink-0 items-center justify-center rounded-md outline-none focus-visible:ring-2"
       >
         <Bell className="size-[18px]" aria-hidden="true" />
-        <span
-          className="bg-danger ring-background absolute end-2 top-2 size-2 rounded-full ring-2"
-          aria-hidden="true"
-        />
-      </Button>
+        {unreadNotificationCount > 0 && (
+          <span
+            className="bg-danger ring-background absolute -end-1 -top-1 grid min-h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] leading-none text-white ring-2"
+            aria-hidden="true"
+          >
+            {unreadNotificationCount > 9 ? "9+" : unreadNotificationCount}
+          </span>
+        )}
+      </Link>
 
       <ThemeToggle />
 

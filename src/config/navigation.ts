@@ -6,6 +6,7 @@ import {
   ChartNoAxesCombined,
   HandCoins,
   LayoutDashboard,
+  NotebookPen,
   ShieldCheck,
   Target,
   TrendingUp,
@@ -24,6 +25,7 @@ export type NavigationItem = {
     | "assets"
     | "portfolio"
     | "debts"
+    | "notes"
     | "profile"
     | "admin";
   label: string;
@@ -86,6 +88,12 @@ export const NAVIGATION_ITEMS = [
     label: "بدهی‌ها",
     href: "/debts",
     icon: HandCoins,
+  },
+  {
+    id: "notes",
+    label: "یادداشت‌ها و اعلان‌ها",
+    href: "/notes",
+    icon: NotebookPen,
   },
   {
     id: "profile",

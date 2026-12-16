@@ -1,6 +1,6 @@
-# Dara Supabase database — Phases 6-B, 9-A/B, 10-A/B, 11-A/B, 12-A/B, and 13-A
+# Dara Supabase database — Phases 6-B, 9-A/B, 10-A/B, 11-A/B, 12-A/B, 13-A/B, and 14
 
-The Supabase schema includes the core ledger, installments, goals, debts, Phase 12-A assets/manual valuations, and Phase 13-A portfolio trades/trading journal. The live project is Dara (`ubukhwyfqomoniicmrht`, `eu-central-1`). Normal authenticated app requests connect `/assets` and `/portfolio` through owner-verified RPC repositories; the `/portfolio` sample-data path is restricted to the guarded CI auth bypass. The Phase 13-A trade/journal schema is applied and rollback-tested.
+The Supabase schema includes the core ledger, installments, goals, debts, assets/manual valuations, portfolio trades/trading journal, and Phase 14 notes/in-app due notifications. The live project is Dara (`ubukhwyfqomoniicmrht`, `eu-central-1`). Authenticated app requests connect `/assets`, `/portfolio`, and `/notes` through owner-verified RPC repositories; mock data is restricted to the guarded CI auth bypass. Phase 14 schema and rollback SQL contracts are applied and verified.
 
 ## Remote migration ledger
 
@@ -233,3 +233,16 @@ Phase 13-A is applied on Dara. Owner decisions recorded for the contract: trade 
 Public RPC signatures: `create_portfolio_trade(text,text,text,text,text,text,text,date,text,text,text) → uuid`; `close_portfolio_trade(uuid,text) → uuid`; `void_portfolio_trade(uuid,text) → uuid`; `save_trading_journal_entry(uuid,date,text,text,text,text) → uuid`; and `get_portfolio_trades(boolean DEFAULT false)`. Each derives ownership from `auth.uid()`, uses `SECURITY DEFINER` with an empty search path, and is executable only by `authenticated`. Direct authenticated DML is revoked. Trade quantity/price/fee/idempotency fields are not directly SELECT-granted; all financial values cross RPCs as decimal text.
 
 `23-portfolio-anon-permissions.sql` passed 13/13 denials. `24-portfolio-contract.sql` passed 21/21 assertions for create/idempotency, quantity/currency validation, close retry/state, journal uniqueness/upsert, cross-owner isolation, void-history behavior, safe-column/no-DML grants, and no account-balance/ledger transaction effect. Both scripts ended in `ROLLBACK`; synthetic Auth rows were not retained. Read-only catalog verification confirmed both tables have forced RLS, no direct authenticated DML, no anon SELECT, and all five public RPCs have empty `search_path`, `SECURITY DEFINER`, authenticated EXECUTE and no anon EXECUTE. The complete per-file SQL suite for existing modules was not rerun in this phase.
+
+## Phase 14 notes, notifications, and due reminders
+
+Phase 14 is applied on Dara. Notes support create/update, soft archive, pinning, search, and at most one optional typed link to a transaction, account, goal, installment, debt, asset, or portfolio trade. Notifications are in-app only. Each due date is emitted at most once; debt lead time uses its `reminder_days`, while installment lead time is user-configurable from 0–30 days (default 3). Authenticated app requests synchronize due notifications using the Tehran business date; this is catch-up-on-visit behavior, not push delivery or an independently scheduled background job.
+
+| Repository migration                                         |   Remote version | Contract                                                                    |
+| ------------------------------------------------------------ | ---------------: | --------------------------------------------------------------------------- |
+| `20261218140000_phase14a_notes_notifications_tables.sql`     | `20261216181110` | Owner-scoped notes, notification preferences/inbox, constraints and indexes |
+| `20261218140100_phase14a_notes_notifications_rls_guards.sql` | `20261216181121` | Forced owner RLS, no direct table grants, immutable/archive guards          |
+| `20261218140200_phase14a_notes_notifications_write_rpcs.sql` | `20261216181241` | Note create/update/archive, reminder preference/sync, read/dismiss RPCs     |
+| `20261218140300_phase14a_notes_notifications_read_rpcs.sql`  | `20261216181251` | Owner-scoped notes/inbox reads, unread count and preference reads           |
+
+`25-notes-notifications-anon-permissions.sql` passed 23/23 anonymous-denial assertions. A rollback-only remote contract probe passed 22/22 assertions for note idempotency and owner links, reminders/window/idempotency, preferences, notifications and ownership isolation; `26-notes-notifications-contract.sql` is the corresponding maintained repository test. Synthetic users/rows were rolled back. Catalog checks confirmed forced RLS, no direct SELECT/DML for `anon` or `authenticated`, and all 11 public RPCs use `SECURITY DEFINER`, empty search path, authenticated EXECUTE and no anon EXECUTE.

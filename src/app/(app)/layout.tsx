@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
 import { getSafeRedirectPath } from "@/lib/auth/redirect";
 import { getAuthenticatedContext } from "@/lib/auth/server-user";
+import { getRepositories } from "@/features/shared/data-repositories";
+import { getTodayIso } from "@/lib/format/today";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const [{ appUser }, requestHeaders] = await Promise.all([
@@ -15,5 +17,13 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     redirect(`/login?next=${encodeURIComponent(next)}`);
   }
 
-  return <AppShell user={appUser}>{children}</AppShell>;
+  const notesRepository = (await getRepositories()).notes;
+  await notesRepository.syncDueNotifications(getTodayIso());
+  const unreadNotificationCount =
+    await notesRepository.unreadNotificationCount();
+  return (
+    <AppShell user={appUser} unreadNotificationCount={unreadNotificationCount}>
+      {children}
+    </AppShell>
+  );
 }
