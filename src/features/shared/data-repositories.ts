@@ -21,7 +21,11 @@ import { SupabaseGoalsRepository } from "@/features/goals/supabase-repository";
 import { MockInstallmentsRepository } from "@/features/installments/repository";
 import { SupabaseInstallmentsRepository } from "@/features/installments/supabase-repository";
 import type { InstallmentsDataRepository } from "@/features/installments/data";
-import { portfolioRepository } from "@/features/portfolio/repository";
+import {
+  portfolioRepository,
+  type PortfolioRepository,
+} from "@/features/portfolio/repository";
+import { SupabasePortfolioRepository } from "@/features/portfolio/supabase-repository";
 import type { AccountsRepository } from "@/features/accounts/repository";
 import type { CategoriesRepository } from "@/features/categories/repository";
 import type {
@@ -510,7 +514,7 @@ export type DaraRepositories = {
   debts: DebtsRepository;
   goals: GoalsRepository;
   installments: InstallmentsDataRepository;
-  portfolio: typeof portfolioRepository;
+  portfolio: PortfolioRepository;
 };
 
 // Only the CI-only auth bypass receives mocks for every repository domain.
@@ -539,7 +543,7 @@ export async function getRepositories(): Promise<DaraRepositories> {
     debts: new SupabaseDebtsRepository(),
     goals: new SupabaseGoalsRepository(),
     installments: new SupabaseInstallmentsRepository(),
-    portfolio: portfolioRepository,
+    portfolio: new SupabasePortfolioRepository(),
   };
 }
 

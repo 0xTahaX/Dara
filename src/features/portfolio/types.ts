@@ -16,6 +16,16 @@ export type Trade = {
   date: string;
   status: TradeStatus;
   exitPricePerUnit?: Money;
+  journal?: {
+    journal_id: string;
+    entry_date: string;
+    strategy: string | null;
+    mental_state: string | null;
+    thesis: string | null;
+    notes: string | null;
+    created_at: string;
+    updated_at: string;
+  };
 };
 
 export type PortfolioPosition = {

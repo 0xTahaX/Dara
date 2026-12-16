@@ -126,9 +126,11 @@ function TradeSideBadge({ trade }: { trade: Trade }) {
 export function PortfolioPageClient({
   trades,
   today,
+  isMockData,
 }: {
   trades: Trade[];
   today: string;
+  isMockData: boolean;
 }) {
   const [period, setPeriod] = useState<PortfolioPeriod>("all");
   const summary = useMemo(
@@ -149,11 +151,17 @@ export function PortfolioPageClient({
     <main className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
       <PageHeader
         title="پورتفولیو معاملاتی"
-        subtitle="مرور عملکرد معاملات نمونه؛ بدون قیمت زنده"
+        subtitle={
+          isMockData
+            ? "مرور عملکرد معاملات نمونه؛ بدون قیمت زنده"
+            : "عملکرد بر پایهٔ معاملات و ژورنال ثبت‌شدهٔ شما؛ بدون قیمت زنده"
+        }
         icon={ChartNoAxesCombined}
       />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Badge variant="info">داده نمایشی</Badge>
+        <Badge variant="info">
+          {isMockData ? "داده نمایشی" : "معاملات ثبت‌شده"}
+        </Badge>
         <Tabs
           value={period}
           onValueChange={(value) => setPeriod(value as PortfolioPeriod)}
@@ -170,7 +178,7 @@ export function PortfolioPageClient({
 
       <section className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          title="ارزش نمونهٔ سبد"
+          title={isMockData ? "ارزش نمونهٔ سبد" : "ارزش سبد برآوردی"}
           value={<MoneyText value={summary.portfolioValue} />}
           unit="بهای تمام‌شدهٔ موقعیت‌های باز + سود و زیان محقق‌شده"
           icon={WalletCards}
@@ -199,13 +207,23 @@ export function PortfolioPageClient({
       </section>
 
       <section className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(18rem,1fr)]">
-        <SectionCard title="روند عملکرد نمونه" icon={Activity}>
+        <SectionCard
+          title={isMockData ? "روند عملکرد نمونه" : "روند عملکرد"}
+          icon={Activity}
+        >
           {summary.chart.length ? (
             <ChartContainer
               config={{
-                portfolio: { label: "ارزش نمونه", color: "--chart-1" },
+                portfolio: {
+                  label: isMockData ? "ارزش نمونه" : "ارزش برآوردی",
+                  color: "--chart-1",
+                },
               }}
-              label="نمودار روند نمونهٔ پورتفولیو بر حسب تومان"
+              label={
+                isMockData
+                  ? "نمودار روند نمونهٔ پورتفولیو بر حسب تومان"
+                  : "نمودار روند برآوردی پورتفولیو بر حسب تومان"
+              }
               className="h-72 w-full min-w-0"
             >
               <ResponsiveContainer width="100%" height="100%">
@@ -242,7 +260,7 @@ export function PortfolioPageClient({
                         key="value"
                         value={{ amount: Number(value ?? 0), currency: "IRT" }}
                       />,
-                      "ارزش نمونه",
+                      isMockData ? "ارزش نمونه" : "ارزش برآوردی",
                     ]}
                     labelFormatter={(value) =>
                       formatJalaliDate(String(value), "long")
@@ -272,8 +290,9 @@ export function PortfolioPageClient({
             <EmptyState title="معامله‌ای در این بازه نیست" />
           )}
           <p className="text-caption text-muted-foreground mt-3">
-            روند از معاملات ثبت‌شده و بهای نمونه ساخته شده است؛ قیمت بازار زنده
-            نمایش داده نمی‌شود.
+            {isMockData
+              ? "روند از معاملات نمونه و بهای ورود ساخته شده؛ قیمت بازار زنده نمایش داده نمی‌شود."
+              : "ارزش بازها بر مبنای بهای ورود و ارزش بسته‌ها بر مبنای قیمت خروج است؛ قیمت بازار زنده نمایش داده نمی‌شود."}
           </p>
         </SectionCard>
 
@@ -287,7 +306,11 @@ export function PortfolioPageClient({
                     { label: item.name, color: colors[index % colors.length] },
                   ]),
                 )}
-                label="توزیع موقعیت‌های باز نمونه"
+                label={
+                  isMockData
+                    ? "توزیع موقعیت‌های باز نمونه"
+                    : "ترکیب برآوردی موقعیت‌های باز"
+                }
                 className="h-48 w-full"
               >
                 <ResponsiveContainer width="100%" height="100%">
@@ -317,7 +340,7 @@ export function PortfolioPageClient({
                             currency: "IRT",
                           }}
                         />,
-                        "بهای نمونه",
+                        isMockData ? "بهای نمونه" : "بهای ورود",
                       ]}
                     />
                   </PieChart>
@@ -387,7 +410,9 @@ export function PortfolioPageClient({
             <EmptyState title="عملکردی برای نمایش نیست" />
           )}
           <p className="text-caption text-muted-foreground mt-4">
-            ارزش موقعیت‌های باز بر اساس قیمت ورود نمونه است.
+            {isMockData
+              ? "ارزش موقعیت‌های باز بر اساس قیمت ورود نمونه است."
+              : "این برآورد بر اساس قیمت ورود ثبت‌شده است، نه قیمت زندهٔ بازار."}
           </p>
         </SectionCard>
 
@@ -458,8 +483,9 @@ export function PortfolioPageClient({
         </SectionCard>
       </section>
       <p className="text-caption text-muted-foreground">
-        همهٔ معاملات، کارمزدها و ارزش‌ها نمونه‌اند؛ در این صفحه هیچ قیمت زنده‌ای
-        دریافت نمی‌شود.
+        {isMockData
+          ? "همهٔ معاملات، کارمزدها و ارزش‌ها نمونه‌اند؛ در این صفحه هیچ قیمت زنده‌ای دریافت نمی‌شود."
+          : "ارزش‌ها بر اساس اطلاعات ثبت‌شده محاسبه شده‌اند؛ در این صفحه قیمت زنده دریافت نمی‌شود."}
       </p>
     </main>
   );
