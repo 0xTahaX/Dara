@@ -66,14 +66,14 @@ All public RPCs reject missing auth with `UNAUTHORIZED`, derive the owner only f
 
 ### Live SQL checks and limitations
 
-The two new rollback-only tests passed 20/20 anonymous permission checks and 18/18 debt/payment/charge/ledger/status checks (38/38 total). After the final migration, all 22 core, installment, goals, and debt SQL test files were rerun individually on Dara; every transaction ended with `ROLLBACK` and no test failed:
+The two new rollback-only tests passed 20/20 anonymous permission checks and 19/19 debt/payment/charge/ledger/status checks (39/39 total). After the final migration, all 22 core, installment, goals, and debt SQL test files were rerun individually on Dara; every transaction ended with `ROLLBACK` and no test failed:
 
 | Suite        | Files                                                                                                                               |                             Result |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------: |
 | Core         | `01`–`12`                                                                                                                           |                              92/92 |
 | Installments | `13-installment-anon-permissions`, `13-installment-crud-contract`, `13-installment-rls-grants`, `14-installment-hardening-contract` | 49/49 numbered + 7 named scenarios |
 | Goals        | `15`–`18`                                                                                                                           |                              70/70 |
-| Debts        | `19-debts-anon-permissions`, `20-debt-rpc-contract`                                                                                 |                              38/38 |
+| Debts        | `19-debts-anon-permissions`, `20-debt-rpc-contract`                                                                                 |                              39/39 |
 
 Catalog verification observed all three debt tables with `relrowsecurity=true` and `relforcerowsecurity=true`, one owner-only SELECT policy each, no authenticated INSERT/UPDATE/DELETE, no anon/service-role SELECT, and no authenticated SELECT on money columns. RPC inspection observed empty search path, `SECURITY DEFINER`, no anon EXECUTE, authenticated EXECUTE only for public RPCs, and no app EXECUTE for the private remaining helper. The read-back generic void definition contained both debt and installment dedicated-void guards. Final read-only inventory found zero matching synthetic users/rows across Auth, core, installment, goals, and debt tables; total `debts`, `debt_charges`, and `debt_payments` counts were each zero. No live browser/app integration is claimed.
 
