@@ -1,6 +1,27 @@
-# Data access verification (historical Phase 8 baseline; current resolver and contracts through Phase 11-B)
+# Data access verification (historical Phase 8 baseline; current resolver and contracts through Phase 13-B)
 
-> **Current resolver state:** Normal authenticated requests use Supabase for accounts, categories, transactions, reports, installments, goals, and debts. Only assets and portfolio remain mock-backed. The full mock resolver applies only when `E2E_AUTH_BYPASS=true` and `VERCEL` is absent. Phase 8 descriptions below record the earlier snapshot and are superseded where later phase notes differ.
+> **Current resolver state:** Normal authenticated requests use Supabase for accounts, categories, transactions, reports, installments, goals, debts, assets, portfolio trades and their journal entries. The full mock resolver applies only when `E2E_AUTH_BYPASS=true` and `VERCEL` is absent. Earlier phase descriptions below are historical snapshots and are superseded by the latest Phase 12-B/13-B entries.
+
+## Current phase status (Phase 12-B and Phase 13-B)
+
+### Phase 12-B assets application integration
+
+`/assets` resolves through `getRepositories()` and `SupabaseAssetsRepository` for normal authenticated requests. The repository validates `auth.getUser()`, reads `get_assets(false)` and `get_account_balances()` with Zod response contracts, maps money from exact decimal text to the checked existing IRT display model, and derives cash from IRT account balances only. Cash remains ledger data, never an `assets` row. The form writes a noncash asset plus its first valuation using the authenticated `create_asset` RPC with a retry-stable idempotency key. Categories offered by the form match the database contract: `crypto`, `investment`, `gold_fx`, `other`—never `cash`. No new schema or market-price behavior was introduced. Unit and CI checks passed; a real owner browser session was not run.
+
+### Phase 13-A/B portfolio/trading-journal integration
+
+The Phase 13-A contract is applied on Dara (`ubukhwyfqomoniicmrht`, `eu-central-1`), and Phase 13-B connects normal authenticated `/portfolio` requests to `SupabasePortfolioRepository`. It validates the signed-in user, reads `get_portfolio_trades(false)`, validates RPC rows with Zod, safely maps decimal quantity text into the existing thousandths model, and rejects amounts outside the UI's exact integer range. Server actions validate and authenticate before create, close, and journal upsert calls. The page offers trade creation and one editable structured journal per trade; the CI auth bypass retains read-only sample data. Owner-approved quantity precision is three decimal places and journal cardinality is one optional entry per trade. Trades remain IRT-only and do not create ledger transactions or change balances. No real-owner browser session was run.
+
+| Repository migration                               |   Remote version | Purpose                                                                                            |
+| -------------------------------------------------- | ---------------: | -------------------------------------------------------------------------------------------------- |
+| `20261217130000_phase13a_portfolio_tables.sql`     | `20261216172410` | Trade and per-trade journal tables, exact checks, indexes and updated-at triggers                  |
+| `20261217130100_phase13a_portfolio_rls_guards.sql` | `20261216172422` | Forced owner RLS, safe column grants, no direct DML, immutable trade-state/journal-identity guards |
+| `20261217130200_phase13a_portfolio_write_rpcs.sql` | `20261216172442` | Text parsers; idempotent create, one-way close, retained void and journal upsert RPCs              |
+| `20261217130300_phase13a_portfolio_read_rpc.sql`   | `20261216172449` | Owner-scoped text-safe trade read with optional nested journal and void history                    |
+
+Public RPCs are `create_portfolio_trade(text,text,text,text,text,text,text,date,text,text,text) → uuid`, `close_portfolio_trade(uuid,text) → uuid`, `void_portfolio_trade(uuid,text) → uuid`, `save_trading_journal_entry(uuid,date,text,text,text,text) → uuid`, and `get_portfolio_trades(boolean DEFAULT false)`. All are authenticated-only `SECURITY DEFINER` functions with `search_path=''`, derive the owner from `auth.uid()`, and do not use direct client DML. Exact quantity and monetary inputs/outputs use decimal text; IRT is currently the only persisted trade currency. Open→closed is the only close transition; void is separately retained and excludes the trade by default. Journal save upserts the unique entry for a trade.
+
+The complete rollback-only files `23-portfolio-anon-permissions.sql` and `24-portfolio-contract.sql` passed **13/13 anonymous denials** and **21/21** contract checks respectively. The contract covers idempotent create, malformed quantity/currency rejection, one-way close/retry, one-entry-per-trade upsert, owner isolation, void/history visibility, restricted direct amount/DML access, and no balance/transaction effect. Catalog verification confirmed forced RLS, no direct authenticated DML, no anon SELECT, `SECURITY DEFINER`, empty search path, authenticated EXECUTE only, and 22 safe authenticated SELECT columns. All synthetic fixtures were wrapped in `BEGIN … ROLLBACK`; no owner financial rows were read or changed. Phase 13-B application integration is implemented; local typecheck, lint, production build, Prettier check and Vitest pass (**63 files / 314 tests**). Real-owner browser verification is still pending.
 
 ## Scope and repository selection
 
@@ -8,7 +29,7 @@
 
 A file with `'use server'` may export only async functions. Keep shared constants, objects, and types in a separate ordinary module; do not export values or types from Server Action modules. This prevents Next.js from rejecting the module at runtime.
 
-`src/features/shared/data-repositories.ts` is the server-only resolver. The established authenticated Supabase repositories cover accounts, categories, transactions, reports, installments, goals, and now debts. Assets and portfolio remain mocked. The request-scoped Supabase client is created from the SSR cookie session and each repository validates `auth.getUser()` before a read or write. No service-role key or caller-provided `user_id` is used. The complete mock set is selected only when `E2E_AUTH_BYPASS=true` and `VERCEL` is absent.
+`src/features/shared/data-repositories.ts` is the server-only resolver. Authenticated Supabase repositories cover accounts, categories, transactions, reports, installments, goals, debts, assets, portfolio trades and their journal. The request-scoped Supabase client is created from the SSR cookie session and each repository validates `auth.getUser()` before a read or write. No service-role key or caller-provided `user_id` is used. The complete mock set is selected only when `E2E_AUTH_BYPASS=true` and `VERCEL` is absent.
 
 Server Components load data and pass serializable props to Client Components. Database money is parsed from decimal TEXT and retained as integer text in reports; report amounts are not converted to floating point. Legacy number-based ledger views still use the checked safe-integer adapter and fail closed rather than rounding or truncating. The app writes only IRT. Account summaries group balances by currency and never sum different currencies. Transaction, dashboard, and report ledger views intentionally select IRT rows only; no FX conversion or mixed-currency chart is performed.
 

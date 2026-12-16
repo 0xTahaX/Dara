@@ -1,6 +1,6 @@
-# Dara Supabase database — Phases 6-B, 9-A, 9-B, 10-A, 11-A, and 12-A
+# Dara Supabase database — Phases 6-B, 9-A/B, 10-A/B, 11-A/B, 12-A/B, and 13-A
 
-The Supabase schema includes the core ledger, installments, goals, debts, and Phase 12-A assets/manual valuation history. The live project is Dara (`ubukhwyfqomoniicmrht`, `eu-central-1`). Phases 9-B, 10-B, and 11-B connect installments, goals, and debts to their existing authenticated RPCs. Phase 12-A is database-only: `/assets` remains mock-backed until Phase 12-B.
+The Supabase schema includes the core ledger, installments, goals, debts, Phase 12-A assets/manual valuations, and Phase 13-A portfolio trades/trading journal. The live project is Dara (`ubukhwyfqomoniicmrht`, `eu-central-1`). Normal authenticated app requests connect `/assets` and `/portfolio` through owner-verified RPC repositories; the `/portfolio` sample-data path is restricted to the guarded CI auth bypass. The Phase 13-A trade/journal schema is applied and rollback-tested.
 
 ## Remote migration ledger
 
@@ -218,3 +218,18 @@ Phase 12-A is applied on the confirmed Dara project (`ubukhwyfqomoniicmrht`, `eu
 The six repository migrations map to remote versions `20261216121338`, `20261216121419`, `20261216121505`, `20261216121519`, `20261216121717`, and `20261216122259` respectively; migration names are recorded in the ledger table above. The last repository filename prefix `20261216121604` differs from its remote version `20261216121717`.
 
 Live rollback verification so far: `21-assets-anon-permissions.sql` passed 14/14 denials and `22-assets-contract.sql` ran individually with 26/26 lifecycle/security/read assertions plus four constraint assertions. Separate focused probes also passed 11/11 lifecycle/read-shape assertions, 6/6 edge cases, four constraints for cash category/fractional amount/non-IRT/cross-owner FK, standalone-ledger/balance isolation, smoke create/read, and the corrective archived-history rejection. The corrective RPC migration's archived-valuation-void rejection passed its own rollback probe. Catalog checks confirmed forced RLS, one owner policy per table, no authenticated direct DML, no anon/service-role SELECT, and no direct reads of cost/value amounts, idempotency keys, or tie-order internals. Final synthetic inventory and zero total asset rows were verified. The complete per-file core/installment/goals/debt SQL suite rerun is still required before this record is complete. No real owner data was read or modified.
+
+## Phase 13-A portfolio and trading-journal schema
+
+Phase 13-A is applied on Dara. Owner decisions recorded for the contract: trade quantity retains the existing three-decimal (thousandths) model; each trade has at most one structured journal entry. Persisted trades are IRT-only and have no ledger effect; P&L, holdings, distribution, and performance remain derived in TypeScript. Phase 13-B connects authenticated repository reads and trade create/close/void plus journal-save actions, with create, close, void and journal UI. Market pricing remains out of scope.
+
+| Repository migration                               |   Remote version | Contract                                                                                   |
+| -------------------------------------------------- | ---------------: | ------------------------------------------------------------------------------------------ |
+| `20261217130000_phase13a_portfolio_tables.sql`     | `20261216172410` | `portfolio_trades`, `trading_journal_entries`, constraints, indexes and timestamp triggers |
+| `20261217130100_phase13a_portfolio_rls_guards.sql` | `20261216172422` | Forced owner RLS, safe column grants, immutable state/history guards                       |
+| `20261217130200_phase13a_portfolio_write_rpcs.sql` | `20261216172442` | Idempotent create, one-way close, retained void, journal upsert and exact text parsers     |
+| `20261217130300_phase13a_portfolio_read_rpc.sql`   | `20261216172449` | Owner-scoped text-safe read, nested journal, optional voided history                       |
+
+Public RPC signatures: `create_portfolio_trade(text,text,text,text,text,text,text,date,text,text,text) → uuid`; `close_portfolio_trade(uuid,text) → uuid`; `void_portfolio_trade(uuid,text) → uuid`; `save_trading_journal_entry(uuid,date,text,text,text,text) → uuid`; and `get_portfolio_trades(boolean DEFAULT false)`. Each derives ownership from `auth.uid()`, uses `SECURITY DEFINER` with an empty search path, and is executable only by `authenticated`. Direct authenticated DML is revoked. Trade quantity/price/fee/idempotency fields are not directly SELECT-granted; all financial values cross RPCs as decimal text.
+
+`23-portfolio-anon-permissions.sql` passed 13/13 denials. `24-portfolio-contract.sql` passed 21/21 assertions for create/idempotency, quantity/currency validation, close retry/state, journal uniqueness/upsert, cross-owner isolation, void-history behavior, safe-column/no-DML grants, and no account-balance/ledger transaction effect. Both scripts ended in `ROLLBACK`; synthetic Auth rows were not retained. Read-only catalog verification confirmed both tables have forced RLS, no direct authenticated DML, no anon SELECT, and all five public RPCs have empty `search_path`, `SECURITY DEFINER`, authenticated EXECUTE and no anon EXECUTE. The complete per-file SQL suite for existing modules was not rerun in this phase.
