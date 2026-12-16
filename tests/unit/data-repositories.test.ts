@@ -41,7 +41,7 @@ describe("central data repository resolver", () => {
     expect(repos.installments.constructor.name).toBe(
       "SupabaseInstallmentsRepository",
     );
-    expect(repos.debts.constructor.name).toBe("MockDebtsRepository");
+    expect(repos.debts.constructor.name).toBe("SupabaseDebtsRepository");
     expect(repos.portfolio.constructor.name).toBe("MockPortfolioRepository");
   });
 });

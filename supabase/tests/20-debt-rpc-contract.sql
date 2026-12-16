@@ -75,5 +75,5 @@ BEGIN
   IF v_checks<>19 THEN RAISE EXCEPTION 'expected 19 contract checks but ran %',v_checks; END IF;
 END $$;
 RESET ROLE;
-SELECT 13 AS checks,13 AS passed,0 AS failed;
+SELECT 19 AS checks,19 AS passed,0 AS failed;
 ROLLBACK;

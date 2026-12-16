@@ -1,10 +1,22 @@
 import { DebtsPageClient } from "@/features/debts/debts-page-client";
-import { debtsRepository } from "@/features/debts/repository";
+import { getRepositories } from "@/features/shared/data-repositories";
 import { getTodayIso } from "@/lib/format/today";
 
 export const dynamic = "force-dynamic";
 
 export default async function DebtsPage() {
-  const debts = await debtsRepository.list();
-  return <DebtsPageClient debts={debts} today={getTodayIso()} />;
+  const today = getTodayIso();
+  const repositories = await getRepositories();
+  const [debts, allAccounts] = await Promise.all([
+    repositories.debts.list(today),
+    repositories.accounts.list(),
+  ]);
+  return (
+    <DebtsPageClient
+      debts={debts}
+      accounts={allAccounts.filter((account) => account.currency === "IRT")}
+      today={today}
+      isMockData={repositories.isMockData}
+    />
+  );
 }
