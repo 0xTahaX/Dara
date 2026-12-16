@@ -1,6 +1,6 @@
-# Dara Supabase database — Phases 6-B, 9-A, 9-B, and 10-A
+# Dara Supabase database — Phases 6-B, 9-A, 9-B, 10-A, and 11-A
 
-The Supabase schema includes the core ledger, installment-purchase ledger, and goals/contribution database boundary. The live project is Dara (`ubukhwyfqomoniicmrht`, `eu-central-1`). Phase 9-A added the installment database boundary; Phase 9-B connects `/installments` through approved authenticated RPCs. Phase 10-A adds goals SQL only; `/goals` remains on mock data until Phase 10-B.
+The Supabase schema includes the core ledger, installment-purchase ledger, goals/contribution database boundary, and Phase 11-A debt database. The live project is Dara (`ubukhwyfqomoniicmrht`, `eu-central-1`). Phase 9-B connects `/installments`; Phase 10-B connects `/goals`; Phase 11-A is SQL/documentation only, so `/debts` remains mock-backed until Phase 11-B.
 
 ## Remote migration ledger
 
@@ -25,6 +25,57 @@ The connector’s `create_migration` operation executes the submitted migration 
 | `20261214210400_block_generic_installment_void.sql`  | `20261214203741` | `20261214210400_block_generic_installment_void`  | Prevent generic void of a linked installment transaction |
 
 Applied migrations are immutable. Add a new migration for any correction. Preserve the exact filename/name/version mapping above when reviewing repository state against `list_migrations`.
+
+## Phase 11-A applied debt schema and RPC contract
+
+Phase 11-A was applied to the confirmed Dara project (`ubukhwyfqomoniicmrht`, `eu-central-1`). The connector's `create_migration` ran each migration separately; after each success, read-only catalog checks verified the new objects, RLS/grants, or RPC security. Remote versions below are from `list_migrations`; values differ from repository filename timestamps.
+
+| Repository filename                                  |   Remote version | Remote name                                | Purpose                                                                           |
+| ---------------------------------------------------- | ---------------: | ------------------------------------------ | --------------------------------------------------------------------------------- |
+| `20261216210000_debt_tables.sql`                     | `20261216064723` | `phase11a_debt_tables`                     | Principal, charges, payments, indexes, exact money/owner/currency FKs, forced RLS |
+| `20261216210100_debt_rls_guards.sql`                 | `20261216064811` | `phase11a_debt_rls_guards`                 | Owner-only read policies, safe-column SELECT grants, immutable/void guards        |
+| `20261216210200_debt_write_rpcs.sql`                 | `20261216064843` | `phase11a_debt_write_rpcs`                 | Create/edit/charge/charge void/payment/payment void/archive RPCs                  |
+| `20261216210300_debt_read_rpc.sql`                   | `20261216064853` | `phase11a_debt_read_rpc`                   | Computed status and text-safe summary/history read                                |
+| `20261216210400_block_generic_debt_payment_void.sql` | `20261216064901` | `phase11a_block_generic_debt_payment_void` | Dedicated-void guard for debt and existing installment payments                   |
+
+### Data model and invariants
+
+- `debts` owns positive integer IRT principal, `i_owe|owed_to_me`, free-text counterparty, optional due date/reminder days, informational note/rate basis points, and archive metadata. Reminder days are NULL or 0–365; no reminder scheduler exists. Debt creation never changes accounts or transactions.
+- `debt_charges` are manual positive `interest|fee|adjustment` entries with date/note and retained active/void history. They neither calculate interest nor move account money. Remaining is principal + active charges − active payments.
+- `debt_payments` contain a positive amount/date, same-owner same-currency IRT debt/account/transaction references, per-user idempotency key, and retained active/void metadata. Unique `(user_id,transaction_id)` enforcement is supplied by `transaction_id UNIQUE`; both the core transaction FK and composite owner/currency FKs are deferred. Direct table writes are revoked. The RPC creates the transaction and payment together in one database transaction.
+- Payment links are always `expense` with NULL category for `i_owe`, `income` with NULL category for `owed_to_me`. Only `i_owe` is checked against account balance before insertion. Owed-to-me income is not overdraft-checked. Both appear in ordinary income/expense reports until an exclusion feature is decided.
+- The debt row is locked by charge, payment, charge-void, payment-void, archive and edit RPCs; account rows are locked by payment/void RPCs. Overpayment and account overdraft checks are inside the same atomic operation. Idempotency is unique per user and repeated identical payment payloads return the original payment/transaction IDs.
+- `void_debt_payment(uuid,text)` voids both payment and transaction atomically and keeps both rows. The additive `void_transaction` replacement rejects debt-linked transactions with `DEBT_PAYMENT_REQUIRES_DEDICATED_VOID` while preserving `INSTALLMENT_PAYMENT_REQUIRES_DEDICATED_VOID`. Owed-to-me income reversal checks the core account balance before removing income and can raise `INSUFFICIENT_FUNDS`. Charge void that would produce a negative resulting balance raises `CHARGE_VOID_WOULD_OVERPAY`.
+- Principal/direction changes are blocked with `DEBT_LOCKED_AFTER_ACTIVITY` while an active charge/payment exists. Descriptive edits are always allowed. Archive keeps history; new payments and charges fail `DEBT_ARCHIVED`. No client hard-delete is granted; row guards retain financial history.
+- `get_debts(p_today DEFAULT CURRENT_DATE)` derives `paid` when remaining is zero; `overdue` only when remaining > 0 and due date is strictly less than `p_today`; otherwise `active`. It separately returns `is_archived`. All monetary fields, including nested charge/payment histories, are serialized as decimal strings. It returns void rows for history but excludes them from remaining.
+
+### RPC signatures and stable business errors
+
+| RPC                                                                                       | Contract                                                                                        |
+| ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `create_debt(text,text,text,date,integer,text,integer) → uuid`                            | direction, counterparty, principal text, optional due date/reminder/note/rate; no ledger effect |
+| `update_debt_details(uuid,text,text,text,date,integer,text,integer) → uuid`               | full details replace; principal/direction protected after active activity                       |
+| `add_debt_charge(uuid,text,text,date,text) → uuid`                                        | debt, charge kind, positive amount text, date, optional note                                    |
+| `void_debt_charge(uuid,text) → uuid`                                                      | retained void history; refuses negative resulting remaining                                     |
+| `add_debt_payment(uuid,text,uuid,date,text) → TABLE(payment_id uuid,transaction_id uuid)` | debt, amount text, IRT account, paid date, idempotency key                                      |
+| `void_debt_payment(uuid,text) → TABLE(payment_id uuid,transaction_id uuid)`               | atomic paired void with retained reason/history                                                 |
+| `archive_debt(uuid,text) → timestamptz`                                                   | archive reason; future charges/payments barred                                                  |
+| `get_debts(date DEFAULT CURRENT_DATE)`                                                    | owner-scoped text-safe computed summaries and JSON histories                                    |
+
+All public RPCs reject missing auth with `UNAUTHORIZED`, derive the owner only from `auth.uid()`, fix `search_path=''`, and are `SECURITY DEFINER` because direct table writes and sensitive amount-column reads are intentionally withheld. `authenticated` has execute only on the public RPCs; `anon` and `service_role` have no application grants. The private `_debt_remaining_minor(uuid,uuid)` helper is not executable by application roles. Errors include `INVALID_DIRECTION`, `INVALID_AMOUNT`, `INVALID_REMINDER_DAYS`, `INVALID_CHARGE_TYPE`, `INVALID_DATE`, `INVALID_IDEMPOTENCY_KEY`, `IDEMPOTENCY_KEY_REUSED`, `DEBT_NOT_FOUND`, `DEBT_ARCHIVED`, `DEBT_LOCKED_AFTER_ACTIVITY`, `OVERPAYMENT`, `PLAN_ALREADY_COMPLETED` (shared paid-debt rejection), `INSUFFICIENT_FUNDS`, `CHARGE_VOID_WOULD_OVERPAY`, `PAYMENT_TRANSACTION_MISMATCH`, `DEBT_PAYMENT_REQUIRES_DEDICATED_VOID`, `ALREADY_VOID`, and `INVALID_ARCHIVE_REASON`.
+
+### Live SQL checks and limitations
+
+The two new rollback-only tests passed 20/20 anonymous permission checks and 18/18 debt/payment/charge/ledger/status checks (38/38 total). After the final migration, all 22 core, installment, goals, and debt SQL test files were rerun individually on Dara; every transaction ended with `ROLLBACK` and no test failed:
+
+| Suite        | Files                                                                                                                               |                             Result |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------: |
+| Core         | `01`–`12`                                                                                                                           |                              92/92 |
+| Installments | `13-installment-anon-permissions`, `13-installment-crud-contract`, `13-installment-rls-grants`, `14-installment-hardening-contract` | 49/49 numbered + 7 named scenarios |
+| Goals        | `15`–`18`                                                                                                                           |                              70/70 |
+| Debts        | `19-debts-anon-permissions`, `20-debt-rpc-contract`                                                                                 |                              38/38 |
+
+Catalog verification observed all three debt tables with `relrowsecurity=true` and `relforcerowsecurity=true`, one owner-only SELECT policy each, no authenticated INSERT/UPDATE/DELETE, no anon/service-role SELECT, and no authenticated SELECT on money columns. RPC inspection observed empty search path, `SECURITY DEFINER`, no anon EXECUTE, authenticated EXECUTE only for public RPCs, and no app EXECUTE for the private remaining helper. The read-back generic void definition contained both debt and installment dedicated-void guards. Final read-only inventory found zero matching synthetic users/rows across Auth, core, installment, goals, and debt tables; total `debts`, `debt_charges`, and `debt_payments` counts were each zero. No live browser/app integration is claimed.
 
 ## Phase 10-A goals schema and invariants
 

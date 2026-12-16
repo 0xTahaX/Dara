@@ -181,19 +181,25 @@ For **every** table with money, do not expose a raw `numeric` as a JavaScript nu
 
 ### Debts, assets, portfolio
 
-#### `debts` — principal record (semantics remain an owner decision)
+#### `debts` — applied principal and lifecycle record (Phase 11-A)
 
-- **Columns:** `id uuid PK`; `user_id`; `direction text NOT NULL`; `counterparty text NOT NULL`; `principal_minor numeric NOT NULL`; `currency_code text NOT NULL`; `due_date date NOT NULL`; `note text NULL`; `created_at`, `updated_at`.
-- **Rules/FKs:** positive integer principal; direction CHECK `i_owe|owed_to_me` reflects the current mock only and must be owner-approved; same-owner unique key; user RESTRICT. Derived paid/overdue/active status is not stored as canonical state.
-- **Indexes:** `(user_id,due_date)`; `(user_id,direction,due_date)`.
-- **Access:** owner RLS; authenticated reads and owner RPC writes. Deletion restricted after payments.
+- **Columns:** `id`, `user_id`, `direction` (`i_owe|owed_to_me`), free-text `counterparty`, positive integer `principal_amount_minor`, IRT `currency_code`, nullable `due_date`, nullable `reminder_days` (0–365), note, informational `rate_basis_points`, archive timestamp/reason, and timestamps.
+- **Rules/FKs:** principal is an integer below `10^38`; same-owner `(user_id,id)` and `(user_id,id,currency_code)` keys support child FKs. Status is computed by `get_debts(p_today)`; no canonical status is stored. Active charges and payments gate principal/direction edits with `DEBT_LOCKED_AFTER_ACTIVITY`. Archive preserves history and blocks future charges/payments.
+- **Indexes/access:** user/due and user/direction/due indexes; forced RLS; owner-only policy. Authenticated receives safe non-money columns only; all writes are through narrowly granted RPCs. There is no delete path.
 
-#### `debt_payments` — dated debt-payment records
+#### `debt_charges` — manually recorded positive liability additions
 
-- **Columns:** `id uuid PK`; `user_id`; `debt_id uuid NOT NULL`; `payment_date date NOT NULL`; `amount_minor numeric NOT NULL`; `currency_code text NOT NULL`; `idempotency_key text NOT NULL`; `created_at` (append-only).
-- **Rules/FKs:** positive integer, same currency as debt, non-overpaying only if that provisional debt rule is approved; unique `(user_id,idempotency_key)`; debt/user composite FK RESTRICT. No account/transaction FK in the recommended default (see OWNER DECISION).
-- **Indexes:** `(user_id,debt_id,payment_date)` and idempotency unique.
-- **Access:** owner RLS; reads via text-safe RPC, writes via `add_debt_payment`; no direct update/delete.
+- **Columns:** owner/debt IDs, `charge_type` (`interest|fee|adjustment`), positive integer `amount_minor`, date, optional note, active/void state and void metadata.
+- **Rules/FKs:** composite `(user_id,debt_id)` FK; amount range/integer and void-shape checks. Charges do not accrue automatically and do not create ledger entries. `void_debt_charge` rejects `CHARGE_VOID_WOULD_OVERPAY` if removing the charge would make remaining negative; void history is retained.
+- **Indexes/access:** owner/debt/date index; forced owner RLS, safe-column SELECT only, RPC writes only.
+
+#### `debt_payments` — account-linked, idempotent actual debt payments
+
+- **Columns:** owner/debt IDs, date, positive integer amount, IRT currency, required account and unique linked transaction IDs, per-user idempotency key, active/void state and void metadata.
+- **Rules/FKs:** composite owner/currency foreign keys to debt/account and same-owner transaction FK; unique transaction and per-user idempotency constraints. `add_debt_payment` locks the debt and account, checks remaining and IRT currency, then atomically creates one `expense` transaction for `i_owe` or `income` for `owed_to_me`, always with NULL category. Only expense payments run overdraft validation. Debt creation has no ledger effect. `void_debt_payment` atomically voids both linked rows; generic transaction void rejects linked debt and installment payments. Income reversal uses the core negative-balance guard.
+- **Indexes/access:** `(user_id,debt_id,paid_on,id)`; forced owner RLS, safe-column SELECT only, no direct DML, and RPC-only writes. Every public debt RPC derives owner from `auth.uid()`, has an empty search path, and is `authenticated`-only.
+
+Debt payments affect the ordinary income/expense reports until an exclusion feature is explicitly decided. Reminder days are stored only; no reminder behavior is implied. `/debts` remains mock-backed in Phase 11-A.
 
 #### `assets` — non-cash asset metadata/current valuation inputs
 
