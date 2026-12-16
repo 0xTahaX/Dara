@@ -61,6 +61,8 @@ BEGIN
   SELECT * INTO v_retry FROM public.add_debt_payment(v_due_today,'10',v_account,v_today,'debt-paid-status');
   SELECT * INTO v_row FROM public.get_debts(v_today) WHERE debt_id=v_due_today;
   IF v_row.status<>'paid' OR v_row.remaining_amount_minor<>'0' THEN RAISE EXCEPTION 'paid debt status/remaining wrong'; END IF; v_checks:=v_checks+1;
+  v_error:=NULL; BEGIN PERFORM * FROM public.add_debt_payment(v_due_today,'1',v_account,v_today,'debt-paid-retry'); EXCEPTION WHEN SQLSTATE 'P0001' THEN v_error:=SQLERRM; END;
+  IF v_error IS DISTINCT FROM 'PLAN_ALREADY_COMPLETED' THEN RAISE EXCEPTION 'payment on paid debt code %',v_error; END IF; v_checks:=v_checks+1;
 
   v_debt:=public.create_debt('i_owe','Archive target','1000',NULL,0,NULL,NULL);
   PERFORM public.archive_debt(v_debt,'done');
@@ -70,7 +72,7 @@ BEGIN
   IF v_error IS DISTINCT FROM 'DEBT_ARCHIVED' THEN RAISE EXCEPTION 'archived payment accepted: %',v_error; END IF; v_checks:=v_checks+1;
   SELECT * INTO v_row FROM public.get_debts(v_today) WHERE debt_id=v_debt;
   IF NOT v_row.is_archived OR v_row.remaining_amount_minor<>'1000' OR v_row.status<>'active' THEN RAISE EXCEPTION 'archive/status read mismatch'; END IF; v_checks:=v_checks+1;
-  IF v_checks<>18 THEN RAISE EXCEPTION 'expected 18 contract checks but ran %',v_checks; END IF;
+  IF v_checks<>19 THEN RAISE EXCEPTION 'expected 19 contract checks but ran %',v_checks; END IF;
 END $$;
 RESET ROLE;
 SELECT 13 AS checks,13 AS passed,0 AS failed;
