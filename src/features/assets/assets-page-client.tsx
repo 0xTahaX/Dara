@@ -88,9 +88,11 @@ function growthLabel(basisPoints?: bigint) {
 export function AssetsPageClient({
   assets,
   today,
+  isMockData,
 }: {
   assets: Asset[];
   today: string;
+  isMockData: boolean;
 }) {
   const [period, setPeriod] = useState<AssetPeriod>("1m");
   const summary = useMemo(() => getAssetSummary(assets), [assets]);
@@ -108,14 +110,18 @@ export function AssetsPageClient({
     <main className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
       <PageHeader
         title="دارایی‌ها"
-        subtitle="نمایش یکپارچهٔ دارایی‌های نمونهٔ شما"
+        subtitle="نمایش یکپارچهٔ دارایی‌های غیرنقدی و موجودی حساب‌ها"
         icon={Gem}
-        action={<AssetCreateDialog />}
+        action={<AssetCreateDialog today={today} isMockData={isMockData} />}
       />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Badge variant="info">داده نمایشی</Badge>
+        {isMockData ? (
+          <Badge variant="info">دادهٔ نمایشی</Badge>
+        ) : (
+          <Badge variant="success">متصل به حساب شما</Badge>
+        )}
         <p className="text-caption text-muted-foreground">
-          ارزش‌ها نمونه‌اند و قیمت زنده نیستند.
+          قیمت بازار به‌صورت زنده دریافت نمی‌شود.
         </p>
       </div>
 
@@ -123,26 +129,26 @@ export function AssetsPageClient({
         <StatCard
           title="ارزش کل دارایی‌ها"
           value={<MoneyText value={summary.total} />}
-          unit="جمع ارزش نمونهٔ همهٔ گروه‌ها"
+          unit="جمع ارزش همهٔ گروه‌ها"
           icon={WalletCards}
           className="surface-glow"
         />
         <StatCard
           title={`وجه نقد · ${formatNumberFa(summary.categoryShares.cash)}٪`}
           value={<MoneyText value={summary.categoryTotals.cash} />}
-          unit="از ارزش کل نمونه"
+          unit="از ارزش کل"
           icon={WalletCards}
         />
         <StatCard
           title={`رمزارزها · ${formatNumberFa(summary.categoryShares.crypto)}٪`}
           value={<MoneyText value={summary.categoryTotals.crypto} />}
-          unit="از ارزش کل نمونه"
+          unit="از ارزش کل"
           icon={Coins}
         />
         <StatCard
           title={`سرمایه‌گذاری · ${formatNumberFa(summary.categoryShares.investment)}٪`}
           value={<MoneyText value={summary.categoryTotals.investment} />}
-          unit="از ارزش کل نمونه"
+          unit="از ارزش کل"
           icon={Landmark}
         />
       </section>
@@ -168,8 +174,10 @@ export function AssetsPageClient({
         >
           {history.length ? (
             <ChartContainer
-              config={{ assets: { label: "ارزش نمونه", color: "--chart-1" } }}
-              label="روند نمونهٔ ارزش دارایی‌ها به تومان"
+              config={{
+                assets: { label: "ارزش دارایی‌ها", color: "--chart-1" },
+              }}
+              label="روند ارزش دارایی‌ها به تومان"
               className="h-72 w-full min-w-0"
             >
               <ResponsiveContainer width="100%" height="100%">
@@ -204,7 +212,7 @@ export function AssetsPageClient({
                         key="value"
                         value={{ amount: Number(value ?? 0), currency: "IRT" }}
                       />,
-                      "ارزش نمونه",
+                      "ارزش دارایی‌ها",
                     ]}
                     labelFormatter={(label) => periodDate(String(label))}
                     contentStyle={{
@@ -243,7 +251,7 @@ export function AssetsPageClient({
                     { label: item.label, color: groupColors[item.category] },
                   ]),
                 )}
-                label="ترکیب درصدی دارایی‌های نمونه"
+                label="ترکیب درصدی دارایی‌ها"
                 className="h-52 w-full"
               >
                 <ResponsiveContainer width="100%" height="100%">
@@ -277,7 +285,7 @@ export function AssetsPageClient({
                             currency: "IRT",
                           }}
                         />,
-                        "ارزش نمونه",
+                        "ارزش دارایی‌ها",
                       ]}
                     />
                   </PieChart>
@@ -354,7 +362,7 @@ export function AssetsPageClient({
                         <p
                           className={`text-caption mt-1 ${growth?.growth.amount === undefined ? "text-muted-foreground" : growth.growth.amount >= 0 ? "text-success" : "text-danger"}`}
                         >
-                          رشد نمونه: {growthLabel(growth?.growthBasisPoints)}
+                          رشد: {growthLabel(growth?.growthBasisPoints)}
                         </p>
                       </div>
                     </div>
@@ -374,7 +382,7 @@ export function AssetsPageClient({
         </SectionCard>
 
         <div className="space-y-5">
-          <SectionCard title="بهترین رشد نمونه" icon={ArrowUpRight}>
+          <SectionCard title="بهترین عملکرد" icon={ArrowUpRight}>
             {summary.bestPerformer ? (
               <div className="space-y-3">
                 <Badge
@@ -390,7 +398,7 @@ export function AssetsPageClient({
                   {summary.bestPerformer.asset.name}
                 </p>
                 <p className="text-caption text-muted-foreground">
-                  بر پایهٔ بهای تمام‌شده و ارزش نمونه؛ بدون قیمت زنده.
+                  بر پایهٔ بهای تمام‌شده و ارزش ثبت‌شده؛ بدون قیمت زنده.
                 </p>
                 <p>
                   <MoneyText
@@ -411,14 +419,14 @@ export function AssetsPageClient({
           <div className="surface-glow from-primary/15 to-card rounded-2xl border bg-gradient-to-br p-5">
             <h2 className="font-semibold">دارایی‌ها را آگاهانه دنبال کنید</h2>
             <p className="text-caption text-muted-foreground mt-2">
-              ارزش‌ها فقط نمونه‌اند. قیمت زنده و توصیهٔ سرمایه‌گذاری در این فاز
-              ارائه نمی‌شود.
+              قیمت زنده و توصیهٔ سرمایه‌گذاری ارائه نمی‌شود.
             </p>
           </div>
         </div>
       </section>
       <p className="text-caption text-muted-foreground">
-        موجودی وجه نقد از جمع موجودی حساب‌های نمایشی محاسبه شده است.
+        وجه نقد از موجودی حساب‌های تومانی محاسبه شده و به‌عنوان دارایی مستقل ثبت
+        نمی‌شود.
       </p>
     </main>
   );

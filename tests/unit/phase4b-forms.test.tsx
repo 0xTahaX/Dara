@@ -15,6 +15,9 @@ import {
 } from "@/features/debts/debt-dialogs";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@/app/actions/assets", () => ({
+  createAssetAction: vi.fn().mockResolvedValue({ ok: true, id: "asset-id" }),
+}));
 vi.mock("@/app/actions/debts", () => ({
   createDebtAction: vi.fn().mockResolvedValue({ ok: true, result: "debt-id" }),
   updateDebtAction: vi.fn().mockResolvedValue({ ok: true, result: "debt-id" }),
@@ -63,10 +66,9 @@ async function pickToday(
 }
 
 describe("Phase 4-B forms", () => {
-  it("validates an asset with a MoneyInput amount and picker date", async () => {
+  it("submits a non-cash asset and its initial valuation through the action", async () => {
     const user = userEvent.setup();
-    const onPreview = vi.fn();
-    render(<AssetCreateDialog onPreview={onPreview} />);
+    render(<AssetCreateDialog today={getTodayIsoDate()} isMockData={false} />);
     await user.click(
       screen.getByRole("button", { name: "افزودن دارایی جدید" }),
     );
@@ -78,20 +80,26 @@ describe("Phase 4-B forms", () => {
       "دارایی آزمایشی",
     );
     await user.type(
-      within(dialog).getByLabelText("ارزش نمونه (تومان)"),
+      within(dialog).getByLabelText("ارزش فعلی (تومان)"),
       "123456",
     );
-    await pickToday(user, dialog, "تاریخ ثبت");
+    await pickToday(user, dialog, "تاریخ ارزش‌گذاری");
     await user.click(
-      within(dialog).getByRole("button", { name: "ثبت نمایشی" }),
+      within(dialog).getByRole("button", { name: "ثبت دارایی" }),
     );
-    expect(onPreview).toHaveBeenCalledWith({
-      name: "دارایی آزمایشی",
-      category: "investment",
-      amount: 123456,
-      date: getTodayIsoDate(),
-    });
-    expect(isIsoDate(onPreview.mock.calls[0][0].date)).toBe(true);
+    const { createAssetAction } = await import("@/app/actions/assets");
+    await waitFor(() =>
+      expect(createAssetAction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: "دارایی آزمایشی",
+          category: "investment",
+          amountMinor: "123456",
+          costBasisMinor: "0",
+          valuedOn: getTodayIsoDate(),
+        }),
+      ),
+    );
+    expect(isIsoDate(getTodayIsoDate())).toBe(true);
   });
 
   it("creates a real debt through the form with an optional selected due date", async () => {

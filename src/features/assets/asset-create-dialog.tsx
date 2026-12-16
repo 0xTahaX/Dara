@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -27,52 +27,86 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { JalaliDatePicker, MoneyInput } from "@/components/dara";
+import { createAssetAction } from "@/app/actions/assets";
+import { useIdempotencyKey } from "@/lib/idempotency/use-idempotency-key";
 import { isIsoDate } from "@/lib/format/jalali-date";
 import type { AssetCategory } from "./types";
 
 const assetSchema = z.object({
-  name: z.string().trim().min(1, "نام دارایی را وارد کنید."),
-  category: z.enum(["cash", "crypto", "investment", "gold_fx", "other"]),
+  name: z.string().trim().min(1, "نام دارایی را وارد کنید.").max(120),
+  category: z.enum(["crypto", "investment", "gold_fx", "other"]),
   amount: z
     .number()
     .int()
     .refine(Number.isSafeInteger, "مبلغ از محدودهٔ مجاز بیشتر است.")
-    .positive("مبلغ باید بیشتر از صفر باشد."),
+    .positive("ارزش باید بیشتر از صفر باشد."),
+  costBasis: z
+    .number()
+    .int()
+    .refine(Number.isSafeInteger, "مبلغ از محدودهٔ مجاز بیشتر است.")
+    .min(0, "بهای تمام‌شده نمی‌تواند منفی باشد."),
   date: z.string().refine(isIsoDate, "تاریخ را انتخاب کنید."),
 });
 export type AssetFormValues = z.infer<typeof assetSchema>;
 
-const categories: Array<{ value: AssetCategory; label: string }> = [
-  { value: "cash", label: "وجه نقد و حساب‌ها" },
+const categories: Array<{
+  value: Exclude<AssetCategory, "cash">;
+  label: string;
+}> = [
   { value: "crypto", label: "رمزارز" },
   { value: "investment", label: "سرمایه‌گذاری" },
   { value: "gold_fx", label: "طلا و ارز" },
   { value: "other", label: "سایر دارایی‌ها" },
 ];
 
-// Collects a valid sample asset without persisting it.
 export function AssetCreateDialog({
-  onPreview,
+  today,
+  isMockData,
 }: {
-  onPreview?: (values: AssetFormValues) => void;
+  today: string;
+  isMockData: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const idempotency = useIdempotencyKey();
   const form = useForm<AssetFormValues>({
     resolver: zodResolver(assetSchema),
     defaultValues: {
       name: "",
       category: "investment",
       amount: undefined,
-      date: "",
+      costBasis: 0,
+      date: today,
     },
   });
   const submit = form.handleSubmit((values) => {
-    onPreview?.(values);
-    toast.info("نمایشی: ذخیره نشد", {
-      description: "دارایی در این نسخه ذخیره نمی‌شود.",
+    const payload = {
+      name: values.name.trim(),
+      category: values.category,
+      amountMinor: String(values.amount),
+      costBasisMinor: String(values.costBasis),
+      valuedOn: values.date,
+    };
+    startTransition(async () => {
+      const result = await createAssetAction({
+        ...payload,
+        idempotencyKey: idempotency.keyFor(payload),
+      });
+      if (!result.ok) {
+        toast.error(result.message);
+        return;
+      }
+      toast.success("دارایی ثبت شد.");
+      idempotency.reset();
+      form.reset({
+        name: "",
+        category: "investment",
+        amount: undefined,
+        costBasis: 0,
+        date: today,
+      });
+      setOpen(false);
     });
-    form.reset();
-    setOpen(false);
   });
   const errors = form.formState.errors;
 
@@ -88,16 +122,18 @@ export function AssetCreateDialog({
         <DialogHeader>
           <div className="flex items-center justify-between gap-3">
             <DialogTitle>افزودن دارایی جدید</DialogTitle>
-            <Badge>داده نمایشی</Badge>
+            {isMockData && <Badge>دادهٔ نمایشی</Badge>}
           </div>
           <DialogDescription>
-            این فرم فقط برای پیش‌نمایش است و اطلاعاتی ذخیره نمی‌کند.
+            {isMockData
+              ? "در حالت نمایشی، ثبت واقعی دارایی در دسترس نیست."
+              : "ثبت دارایی غیرنقدی و نخستین ارزش‌گذاری آن."}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="asset-name">نام دارایی</Label>
-            <Input id="asset-name" {...form.register("name")} />
+            <Input id="asset-name" maxLength={120} {...form.register("name")} />
             {errors.name && (
               <p role="alert" className="text-danger text-caption">
                 {errors.name.message}
@@ -129,7 +165,7 @@ export function AssetCreateDialog({
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="asset-amount">ارزش نمونه (تومان)</Label>
+            <Label htmlFor="asset-amount">ارزش فعلی (تومان)</Label>
             <Controller
               control={form.control}
               name="amount"
@@ -146,7 +182,24 @@ export function AssetCreateDialog({
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="asset-date">تاریخ ثبت</Label>
+            <Label htmlFor="asset-cost-basis">بهای تمام‌شده (تومان)</Label>
+            <Controller
+              control={form.control}
+              name="costBasis"
+              render={({ field, fieldState }) => (
+                <MoneyInput
+                  id="asset-cost-basis"
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  placeholder="در صورت نامشخص بودن، صفر بگذارید"
+                  error={fieldState.error?.message}
+                />
+              )}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="asset-date">تاریخ ارزش‌گذاری</Label>
             <Controller
               control={form.control}
               name="date"
@@ -155,14 +208,16 @@ export function AssetCreateDialog({
                   id="asset-date"
                   value={field.value}
                   onChange={(value) => field.onChange(value ?? "")}
-                  label="تاریخ ثبت"
+                  label="تاریخ ارزش‌گذاری"
                   error={fieldState.error?.message}
                 />
               )}
             />
           </div>
           <DialogFooter>
-            <Button type="submit">ثبت نمایشی</Button>
+            <Button type="submit" disabled={pending || isMockData}>
+              {pending ? "در حال ثبت…" : "ثبت دارایی"}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>
