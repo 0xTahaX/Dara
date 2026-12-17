@@ -121,7 +121,8 @@ export function AssetsPageClient({
           <Badge variant="success">متصل به حساب شما</Badge>
         )}
         <p className="text-caption text-muted-foreground">
-          قیمت بازار به‌صورت زنده دریافت نمی‌شود.
+          نرخ مرجع جداگانه نمایش داده می‌شود و ارزش ثبت‌شده را خودکار تغییر
+          نمی‌دهد.
         </p>
       </div>
 

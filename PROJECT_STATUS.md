@@ -23,7 +23,7 @@ Current browser status: calendar modal/touch coverage is verified in GitHub Acti
 | Phase 13-A: portfolio and trading journal schema/RPCs                                      | Implemented & DB-verified                                          |
 | Phase 13-B: authenticated `/portfolio` repository, actions, and journal UI                 | Implemented; local checks pass; owner browser verification pending |
 | Phase 14: notes, in-app notifications, and installment/debt due reminders                  | Implemented & DB-verified; owner browser verification pending      |
-| Phase 15: market data                                                                      | Not started                                                        |
+| Phase 15: market data                                                                      | Partial (reference boards delivered; symbol-to-record DB wiring pending approval) |
 | Phase 16: FINAL HARDENING                                                                  | Not started                                                        |
 | Phase 2: app route group, shell layout, and product routes                                 | Implemented & tested                                               |
 | Phase 2: single-source RTL navigation and active route state                               | Implemented & tested                                               |
@@ -84,7 +84,7 @@ Current browser status: calendar modal/touch coverage is verified in GitHub Acti
 | Phase 10-B: authenticated goals repository, actions, page, dashboard and reports           | Implemented; local lint/typecheck/test/build pass                  |
 | Phase 11-A: debt schema, forced RLS/grants, RPCs and rollback SQL tests                    | Applied to Dara; database-verified                                 |
 | Phase 11-B: authenticated `/debts` RPC repository, actions, UI and ledger reconciliation   | Implemented; local/CI and owner checklist below                    |
-| Market data providers, freshness, and error handling                                       | Not started                                                        |
+| Market data providers, freshness, and error handling                                       | Partial; provider boards wired, DB linkage awaits approval          |
 | Security, accessibility, and full final E2E hardening                                      | Not started                                                        |
 
 ## Phase 7 authentication (2026-12-07)
@@ -326,3 +326,12 @@ Current browser status: calendar modal/touch coverage is verified in GitHub Acti
 - **Applied migration map on Dara (`ubukhwyfqomoniicmrht`, `eu-central-1`):** `20261217130000_phase13a_portfolio_tables.sql` → remote `20261216172410`; `20261217130100_phase13a_portfolio_rls_guards.sql` → `20261216172422`; `20261217130200_phase13a_portfolio_write_rpcs.sql` → `20261216172442`; `20261217130300_phase13a_portfolio_read_rpc.sql` → `20261216172449`.
 - **Contract:** `portfolio_trades` stores exact quantity and IRT minor-unit prices/fees, open/closed state, optional exit value, idempotency and retained void metadata. `trading_journal_entries` is one-to-one with a trade and stores entry date, strategy, mental state, thesis and notes. Create, one-way close (same-exit retry), void and journal-upsert plus nested owner read RPCs enforce `auth.uid()`, `SECURITY DEFINER`, empty search path and authenticated-only execution. Forced owner RLS, safe-column SELECT only, and no direct authenticated DML were catalog-verified. Trades/journal operations do not affect ledger rows or account balances.
 - **Remote SQL checks:** rollback-only `23-portfolio-anon-permissions.sql` passed 13/13 denials; `24-portfolio-contract.sql` passed 21/21 assertions for idempotency, quantity/currency checks, close transitions, journal cardinality/upsert, owner isolation, void history, safe columns and no ledger effect. Both transactions ended with `ROLLBACK`; synthetic identities/rows were not retained. The pre-existing core/installment/goals/debt SQL files were not rerun in this phase. Local typecheck, lint, production build, Prettier check, and Vitest all pass: **63 files / 314 tests**. The unit suite initially exposed an outdated resolver expectation (it still expected the mock portfolio repository in production); this was updated and RPC mapping coverage added. No real owner trading data was read or changed.
+
+## Phase 15 market data (in progress; only symbol-to-record database wiring awaits approval)
+
+- Owner confirmed rates date/time, requested Nobitex `BTC/RLS`, `ETH/RLS`, and `USDT/RLS`, and selected Nobitex as the sole USDT source. The UI labels Nobitex timestamps «زمان دریافت قیمت» because `market/stats` does not provide a last-trade time.
+- The server-only `MarketDataProvider` adapters, `/api/market/quotes`, per-provider 60-second cache, five-second timeout, stale/error states, and recorded response fixtures are implemented. Nerkhsanj Toman values map to IRT unchanged; Nobitex `latest` RLS is divided by 10 exactly to IRT. No quote is auto-written.
+- `/assets` shows the نرخ‌سنج FX/gold/coin/silver reference board. `/portfolio` shows Nobitex BTC/ETH/USDT Rial-market cards. Provider, timestamp, stale/error status and missing-market rows are explicit; missing Nobitex values never fall back to another source. Manual valuations and trade values remain independent.
+- No SQL, database, RPC, grant, environment, or schema change has been applied. Persisting a user's `market_symbol`, showing per-asset/per-trade quotes, and prefilled valuation/mark dialogs remain gated on owner approval of the proposed migration/RPC changes.
+- The provider tests use only owner-supplied fixtures and synthetic failure responses; no live provider call or real app sign-in was performed. Nobitex `fetchedAt` is response-receipt time, not a verified trade timestamp.
+- PR [#36](https://github.com/0xTahaX/Dara-/pull/36) was opened as Draft after commit `7eaf20f` was pushed. The same PR is now being extended with the independent UI boards. No merge, migration, or Production deployment has occurred.
