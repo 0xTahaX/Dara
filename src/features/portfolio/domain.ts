@@ -23,6 +23,7 @@ export type Trade = Readonly<{
   date: string;
   status: TradeStatus;
   exitPricePerUnit?: Money;
+  markPricePerUnit?: Money;
 }>;
 export type PortfolioPosition = Readonly<{
   symbol: string;
@@ -68,6 +69,17 @@ export function tradeNotional(
   if (trade.pricePerUnit.amount <= 0n)
     return fail("INVALID_PRICE", "pricePerUnit");
   return mulDecimal(trade.pricePerUnit, quantity, rounding);
+}
+
+export function tradeCurrentValue(
+  trade: Trade,
+  rounding: RoundingMode = PORTFOLIO_QUANTITY_ROUNDING,
+): Result<Money> {
+  if (trade.status !== "open" || !trade.markPricePerUnit)
+    return tradeNotional(trade, rounding);
+  if (trade.markPricePerUnit.currency !== trade.pricePerUnit.currency)
+    return fail("CURRENCY_MISMATCH", "markPricePerUnit");
+  return mulDecimal(trade.markPricePerUnit, trade.quantity, rounding);
 }
 
 export function tradeProfitLoss(
@@ -157,7 +169,9 @@ export function getPortfolioSummary(
     if (
       trade.fee.currency !== trade.pricePerUnit.currency ||
       (trade.exitPricePerUnit &&
-        trade.exitPricePerUnit.currency !== trade.pricePerUnit.currency)
+        trade.exitPricePerUnit.currency !== trade.pricePerUnit.currency) ||
+      (trade.markPricePerUnit &&
+        trade.markPricePerUnit.currency !== trade.pricePerUnit.currency)
     )
       return fail("CURRENCY_MISMATCH", "trade.currency");
     if (trade.status === "closed" && !trade.exitPricePerUnit)
@@ -191,7 +205,7 @@ export function getPortfolioSummary(
   }
   let openValue = zero(currency);
   for (const trade of open) {
-    const notional = tradeNotional(trade);
+    const notional = tradeCurrentValue(trade);
     if (!notional.ok) return notional;
     const next = add(openValue, notional.value);
     if (!next.ok) return next;
@@ -215,7 +229,7 @@ export function getPortfolioSummary(
       sparkline: [],
     };
     if (trade.status === "open") {
-      const notional = tradeNotional(trade);
+      const notional = tradeCurrentValue(trade);
       if (!notional.ok) return notional;
       const next = add(position.openValue, notional.value);
       if (!next.ok) return next;

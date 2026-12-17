@@ -6,6 +6,8 @@ import { getRepositories } from "@/features/shared/data-repositories";
 import { isE2eAuthBypassEnabled } from "@/lib/auth/e2e-bypass";
 import { getVerifiedAuthUser } from "@/lib/auth/server-user";
 import { isIsoDate } from "@/lib/format/jalali-date";
+import { getTodayIso } from "@/lib/format/today";
+import { TRADE_MARKET_SYMBOLS } from "@/lib/market-data/market-link";
 
 const uuid = z.string().uuid();
 const minor = z
@@ -33,6 +35,17 @@ async function run(operation: () => Promise<string>) {
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
     const code = message.match(/[A-Z][A-Z_]{2,}/)?.[0];
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "PGRST202"
+    )
+      return {
+        ok: false as const,
+        message:
+          "اتصال نمادهای بازار هنوز در پایگاه داده فعال نشده است؛ تغییری ذخیره نشد.",
+      };
     const messages: Record<string, string> = {
       UNAUTHORIZED: "برای انجام این کار وارد حساب شوید.",
       INVALID_AMOUNT: "مبلغ واردشده معتبر نیست.",
@@ -45,6 +58,16 @@ async function run(operation: () => Promise<string>) {
       TRADE_VOIDED: "معاملهٔ ابطال‌شده قابل ویرایش نیست.",
       INVALID_VOID_REASON: "برای ابطال، دلیل معتبری وارد کنید.",
       TRADE_ALREADY_VOID: "این معامله قبلاً باطل شده است.",
+      INVALID_MARKET_SYMBOL: "نماد بازار انتخاب‌شده پشتیبانی نمی‌شود.",
+      TRADE_MARKET_SYMBOL_MISMATCH:
+        "نماد بازار باید با نماد همین معامله مطابقت داشته باشد.",
+      UNSUPPORTED_MARKET_CURRENCY:
+        "اتصال بازار و ثبت قیمت فقط برای معاملات با واحد پول تومان (IRT) مجاز است.",
+      TRADE_NOT_OPEN: "فقط برای معاملهٔ باز می‌توان نماد یا قیمت مرجع ثبت کرد.",
+      MARKET_SYMBOL_REQUIRED: "ابتدا نماد بازار را به معامله متصل کنید.",
+      INVALID_MARK_PRICE: "قیمت بازار معتبر نیست.",
+      INVALID_MARK_DATE: "تاریخ قیمت بازار معتبر نیست.",
+      INVALID_MARK_PROVENANCE: "منبع یا زمان دریافت قیمت معتبر نیست.",
       IDEMPOTENCY_KEY_REUSED:
         "درخواست تکراری با اطلاعات متفاوت بود؛ دوباره تلاش کنید.",
     };
@@ -133,6 +156,90 @@ export async function closePortfolioTradeAction(input: unknown) {
   return run(() =>
     getRepositories().then((repos) =>
       repos.portfolio.close(parsed.data.tradeId, parsed.data.exitPriceMinor),
+    ),
+  );
+}
+
+export async function setPortfolioTradeMarketSymbolAction(input: unknown) {
+  const parsed = z
+    .object({
+      tradeId: uuid,
+      currencyCode: z.enum(["IRT", "USD", "IRR"]),
+      marketSymbol: z
+        .string()
+        .nullable()
+        .refine(
+          (symbol) =>
+            symbol === null ||
+            TRADE_MARKET_SYMBOLS.some(([candidate]) => candidate === symbol),
+        ),
+    })
+    .safeParse(input);
+  if (!parsed.success)
+    return { ok: false as const, message: "نماد بازار انتخاب‌شده معتبر نیست." };
+  if (parsed.data.currencyCode !== "IRT")
+    return {
+      ok: false as const,
+      message:
+        "اتصال بازار و ثبت قیمت فقط برای معاملات با واحد پول تومان (IRT) مجاز است.",
+    };
+  return run(() =>
+    getRepositories().then((repos) =>
+      repos.portfolio.setMarketSymbol(parsed.data),
+    ),
+  );
+}
+
+export async function savePortfolioMarkPriceAction(input: unknown) {
+  const parsed = z
+    .object({
+      tradeId: uuid,
+      currencyCode: z.enum(["IRT", "USD", "IRR"]),
+      markPriceMinor: z
+        .string()
+        .max(38)
+        .regex(/^[1-9][0-9]*$/)
+        .nullable(),
+      markPriceOn: date.nullable(),
+      source: z.literal("Nobitex").nullable(),
+      fetchedAt: z.string().datetime({ offset: true }).nullable(),
+    })
+    .refine(
+      (value) =>
+        (value.markPriceMinor === null &&
+          value.markPriceOn === null &&
+          value.source === null &&
+          value.fetchedAt === null) ||
+        (value.markPriceMinor !== null &&
+          value.markPriceOn !== null &&
+          ((value.source === null && value.fetchedAt === null) ||
+            (value.source === "Nobitex" && value.fetchedAt !== null))),
+    )
+    .safeParse(input);
+  if (
+    !parsed.success ||
+    BigInt(
+      parsed.success && parsed.data.markPriceMinor
+        ? parsed.data.markPriceMinor
+        : "0",
+    ) >=
+      10n ** 38n
+  )
+    return { ok: false as const, message: "قیمت یا زمان دریافت معتبر نیست." };
+  if (parsed.data.currencyCode !== "IRT")
+    return {
+      ok: false as const,
+      message:
+        "اتصال بازار و ثبت قیمت فقط برای معاملات با واحد پول تومان (IRT) مجاز است.",
+    };
+  if (parsed.data.markPriceOn && parsed.data.markPriceOn > getTodayIso())
+    return {
+      ok: false as const,
+      message: "تاریخ قیمت بازار نمی‌تواند در آینده باشد.",
+    };
+  return run(() =>
+    getRepositories().then((repos) =>
+      repos.portfolio.setMarkPrice(parsed.data),
     ),
   );
 }

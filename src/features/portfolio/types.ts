@@ -16,6 +16,11 @@ export type Trade = {
   date: string;
   status: TradeStatus;
   exitPricePerUnit?: Money;
+  marketSymbol?: string | null;
+  markPricePerUnit?: Money;
+  markPriceOn?: string | null;
+  markPriceSource?: string | null;
+  markPriceFetchedAt?: string | null;
   journal?: {
     journal_id: string;
     entry_date: string;

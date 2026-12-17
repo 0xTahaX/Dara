@@ -11,6 +11,11 @@ import { formatJalaliDate } from "@/lib/format/dates";
 import type { Trade } from "./types";
 import { CloseTradeForm } from "./close-trade-form";
 import { VoidTradeForm } from "./void-trade-form";
+import { TradeMarketControls } from "@/features/market-data/trade-market-controls";
+import type {
+  MarketQuote,
+  ProviderMarketSnapshot,
+} from "@/lib/market-data/types";
 import {
   createPortfolioTradeAction,
   savePortfolioJournalAction,
@@ -42,10 +47,16 @@ export function PortfolioEditor({
   trades,
   today,
   isMockData,
+  marketLinksAvailable,
+  marketQuotes,
+  marketProvider,
 }: {
   trades: Trade[];
   today: string;
   isMockData: boolean;
+  marketLinksAvailable: boolean;
+  marketQuotes: MarketQuote[];
+  marketProvider?: ProviderMarketSnapshot;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -232,6 +243,15 @@ export function PortfolioEditor({
                         today={today}
                         onResult={(result) => setResult(result)}
                       />
+                      {trade.status === "open" && !isMockData && (
+                        <TradeMarketControls
+                          trade={trade}
+                          quotes={marketQuotes}
+                          provider={marketProvider}
+                          linksAvailable={marketLinksAvailable}
+                          today={today}
+                        />
+                      )}
                       {trade.status === "open" && (
                         <CloseTradeForm trade={trade} onResult={setResult} />
                       )}

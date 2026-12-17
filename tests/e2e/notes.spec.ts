@@ -17,7 +17,10 @@ test("notes and notifications route renders searchable notes and reminder prefer
     page.getByRole("searchbox", { name: "جستجو در یادداشت‌ها" }),
   ).toBeVisible();
   await expect(
-    page.getByText("یادآوری قسط، چند روز پیش از سررسید؟"),
+    page
+      .locator("label")
+      .filter({ hasText: "یادآوری قسط، چند روز پیش از سررسید؟" })
+      .getByRole("spinbutton"),
   ).toBeVisible();
   await expect(page.locator('header a[href="/notes"]')).toHaveAttribute(
     "href",

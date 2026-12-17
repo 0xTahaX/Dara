@@ -49,6 +49,14 @@ function toDomainTrade(trade: Trade): domain.Trade {
           ),
         }
       : {}),
+    ...(trade.markPricePerUnit
+      ? {
+          markPricePerUnit: fromInteger(
+            trade.markPricePerUnit.amount,
+            trade.markPricePerUnit.currency,
+          ),
+        }
+      : {}),
   };
 }
 

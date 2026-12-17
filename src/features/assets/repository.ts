@@ -11,10 +11,30 @@ export type CreateAssetInput = {
   costBasisMinor: string;
   valuedOn: string;
   idempotencyKey: string;
+  quantity?: string;
+  unit?: string;
+};
+export type AssetMarketLinks = {
+  available: boolean;
+  symbols: Record<string, string | null>;
+};
+export type AddAssetValuationInput = {
+  assetId: string;
+  amountMinor: string;
+  valuedOn: string;
+  note: string;
+  idempotencyKey: string;
 };
 
 export interface AssetsRepository {
   list(today?: string): Promise<Asset[]>;
+  marketLinks(): Promise<AssetMarketLinks>;
+  setMarketSymbol(
+    assetId: string,
+    marketSymbol: string | null,
+    currencyCode: string,
+  ): Promise<string>;
+  addValuation(input: AddAssetValuationInput): Promise<string>;
   create(input: CreateAssetInput): Promise<string>;
 }
 
@@ -39,6 +59,26 @@ export class MockAssetsRepository implements AssetsRepository {
         })),
       })),
     ];
+  }
+
+  async marketLinks(): Promise<AssetMarketLinks> {
+    return { available: false, symbols: {} };
+  }
+
+  async setMarketSymbol(
+    assetId: string,
+    marketSymbol: string | null,
+    currencyCode: string,
+  ): Promise<string> {
+    void assetId;
+    void marketSymbol;
+    void currencyCode;
+    throw new Error("نماد بازار فقط با اتصال پایگاه داده فعال است.");
+  }
+
+  async addValuation(input: AddAssetValuationInput): Promise<string> {
+    void input;
+    throw new Error("ثبت ارزش فقط با اتصال پایگاه داده فعال است.");
   }
 
   async create(input: CreateAssetInput): Promise<string> {

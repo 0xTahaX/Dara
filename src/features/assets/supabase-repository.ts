@@ -5,7 +5,12 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isIsoDate } from "@/lib/format/jalali-date";
 import { getTodayIso } from "@/lib/format/today";
 import type { Asset, AssetCategory } from "./types";
-import type { AssetsRepository, CreateAssetInput } from "./repository";
+import type {
+  AddAssetValuationInput,
+  AssetMarketLinks,
+  AssetsRepository,
+  CreateAssetInput,
+} from "./repository";
 
 const uuid = z.string().uuid();
 const minorText = z
@@ -72,8 +77,12 @@ export function mapAssetRpcRow(row: z.infer<typeof assetRowSchema>): Asset {
     name: row.name,
     category: row.category as AssetCategory,
     ...(row.quantity
-      ? { quantityLabel: `${row.quantity}${row.unit ? ` ${row.unit}` : ""}` }
+      ? {
+          quantityLabel: `${row.quantity}${row.unit ? ` ${row.unit}` : ""}`,
+          quantityDecimal: row.quantity,
+        }
       : {}),
+    ...(row.unit ? { unit: row.unit } : {}),
     value: { amount: displayAmount(current), currency: "IRT" },
     costBasis: {
       amount: displayAmount(row.cost_basis_amount_minor),
@@ -137,13 +146,60 @@ export class SupabaseAssetsRepository implements AssetsRepository {
     return assets;
   }
 
+  async marketLinks(): Promise<AssetMarketLinks> {
+    const supabase = await ownerClient();
+    const { data, error } = await supabase.rpc("get_asset_market_symbols");
+    if (error) {
+      if ((error as { code?: string }).code === "PGRST202")
+        return { available: false, symbols: {} };
+      throw error;
+    }
+    const rows = z
+      .array(z.object({ asset_id: uuid, market_symbol: z.string().nullable() }))
+      .parse(data ?? []);
+    return {
+      available: true,
+      symbols: Object.fromEntries(
+        rows.map((row) => [row.asset_id, row.market_symbol]),
+      ),
+    };
+  }
+
+  async setMarketSymbol(
+    assetId: string,
+    marketSymbol: string | null,
+    currencyCode: string,
+  ) {
+    const supabase = await ownerClient();
+    const { data, error } = await supabase.rpc("set_asset_market_symbol", {
+      p_asset_id: assetId,
+      p_market_symbol: marketSymbol,
+      p_currency_code: currencyCode,
+    });
+    if (error) throw error;
+    return uuidResult.parse(data);
+  }
+
+  async addValuation(input: AddAssetValuationInput) {
+    const supabase = await ownerClient();
+    const { data, error } = await supabase.rpc("add_asset_valuation", {
+      p_asset_id: input.assetId,
+      p_value_amount_minor: input.amountMinor,
+      p_valued_on: input.valuedOn,
+      p_note: input.note,
+      p_idempotency_key: input.idempotencyKey,
+    });
+    if (error) throw error;
+    return uuidResult.parse(data);
+  }
+
   async create(input: CreateAssetInput) {
     const supabase = await ownerClient();
     const { data, error } = await supabase.rpc("create_asset", {
       p_name: input.name,
       p_category: input.category,
-      p_quantity: null,
-      p_unit: null,
+      p_quantity: input.quantity ?? null,
+      p_unit: input.unit ?? null,
       p_cost_basis_minor: input.costBasisMinor,
       p_opened_on: null,
       p_note: null,
