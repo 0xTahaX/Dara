@@ -92,7 +92,7 @@ jobs:
         run: pnpm test:e2e:auth
       - name: Upload calendar and auth screenshots and Playwright reports
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: browser-e2e-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
