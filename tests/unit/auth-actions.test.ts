@@ -24,17 +24,15 @@ function makeClient({
     data: { session: null, user: { id: "auth-user" } },
     error: null,
   }),
-  update = vi
-    .fn()
-    .mockReturnValue({ eq: vi.fn().mockResolvedValue({ error: null }) }),
+  rpc = vi.fn().mockResolvedValue({ error: null }),
 }: {
   signInWithPassword?: ReturnType<typeof vi.fn>;
   signUp?: ReturnType<typeof vi.fn>;
-  update?: ReturnType<typeof vi.fn>;
+  rpc?: ReturnType<typeof vi.fn>;
 } = {}) {
   return {
     auth: { signInWithPassword, signUp },
-    from: vi.fn(() => ({ update })),
+    rpc,
   };
 }
 
@@ -86,10 +84,12 @@ describe("auth server actions with mocked Supabase", () => {
       message: "ایمیل یا رمز عبور اشتباه است.",
     });
     expect(JSON.stringify(result)).not.toContain("sensitive provider detail");
-    expect(warn).toHaveBeenCalledWith(
-      "Auth action failed",
-      { action: "login", code: "invalid_credentials", status: null, name: null },
-    );
+    expect(warn).toHaveBeenCalledWith("Auth action failed", {
+      action: "login",
+      code: "invalid_credentials",
+      status: null,
+      name: null,
+    });
     expect(mockedRedirect).not.toHaveBeenCalled();
   });
 
@@ -122,15 +122,13 @@ describe("auth server actions with mocked Supabase", () => {
   });
 
   it("handles confirmation-disabled signup with a returned session", async () => {
-    const update = vi
-      .fn()
-      .mockReturnValue({ eq: vi.fn().mockResolvedValue({ error: null }) });
+    const rpc = vi.fn().mockResolvedValue({ error: null });
     const client = makeClient({
       signUp: vi.fn().mockResolvedValue({
         data: { session: {}, user: { id: "auth-user" } },
         error: null,
       }),
-      update,
+      rpc,
     });
     mockedClient.mockResolvedValue(client as never);
     await signupAction(
@@ -142,7 +140,9 @@ describe("auth server actions with mocked Supabase", () => {
         passwordConfirmation: "StrongPass8",
       }),
     );
-    expect(update).toHaveBeenCalledWith({ display_name: "نام کامل" });
+    expect(rpc).toHaveBeenCalledWith("update_my_profile_name", {
+      p_display_name: "نام کامل",
+    });
     expect(mockedRedirect).toHaveBeenCalledWith("/dashboard");
   });
 });

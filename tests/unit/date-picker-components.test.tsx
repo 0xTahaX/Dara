@@ -31,6 +31,7 @@ import { MOCK_CATEGORIES } from "@/features/categories/mock-data";
 import { AccountsPageClient } from "@/features/accounts/accounts-page-client";
 import { getAccountOverview } from "@/features/accounts/selectors";
 import AppError from "@/app/(app)/error";
+import ReportsError from "@/app/(app)/reports/error";
 
 vi.mock("@/components/ui/chart", () => {
   const passthrough = ({ children }: { children?: React.ReactNode }) => (
@@ -418,7 +419,9 @@ describe("real form picker entry points", () => {
   it("selects ISO start and valid later end dates in the goal dialog", async () => {
     const user = userEvent.setup();
     render(<GoalsPageClient goals={[]} today={getTodayIsoDate()} />);
-    await user.click(screen.getAllByRole("button", { name: "ایجاد هدف جدید" })[0]);
+    await user.click(
+      screen.getAllByRole("button", { name: "ایجاد هدف جدید" })[0],
+    );
 
     const start = screen.getByRole("button", { name: "تاریخ شروع هدف" });
     await user.click(start);
@@ -585,18 +588,30 @@ describe("real form picker entry points", () => {
   });
 });
 
-describe("app error boundary", () => {
-  it("logs the original error and only exposes its message in development", () => {
+describe("app error boundaries", () => {
+  it("never logs or renders the app error details", () => {
     const error = new Error("internal test detail");
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     vi.stubEnv("NODE_ENV", "development");
     render(<AppError error={error} retry={vi.fn()} />);
-    expect(log).toHaveBeenCalledWith(error);
-    expect(screen.getByText("internal test detail")).toBeInTheDocument();
+    expect(log).toHaveBeenCalledWith("App route rendering failed.");
+    expect(log).not.toHaveBeenCalledWith(error);
+    expect(screen.queryByText("internal test detail")).not.toBeInTheDocument();
 
     cleanup();
     vi.stubEnv("NODE_ENV", "production");
     render(<AppError error={error} retry={vi.fn()} />);
     expect(screen.queryByText("internal test detail")).not.toBeInTheDocument();
+  });
+
+  it("never logs or renders report error details", () => {
+    const error = new Error("database secret detail");
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    render(<ReportsError error={error} reset={vi.fn()} />);
+    expect(log).toHaveBeenCalledWith("Reports page failed to load.");
+    expect(log).not.toHaveBeenCalledWith("Reports page failed to load.", error);
+    expect(
+      screen.queryByText("database secret detail"),
+    ).not.toBeInTheDocument();
   });
 });

@@ -62,10 +62,23 @@ test("auth layout has no horizontal overflow at 375px and captures light/dark st
   }
 });
 
-test("design system remains public and retains its Phase 12 reminder", async ({
+test("security headers are present on public app responses", async ({
   page,
 }) => {
-  await page.goto("/design-system");
-  await expect(page).toHaveURL(/\/design-system$/);
-  await expect(page.getByText(/Phase 12/i)).toBeVisible();
+  const response = await page.goto("/login");
+  expect(response).not.toBeNull();
+  const headers = response!.headers();
+  expect(headers["content-security-policy"]).toContain(
+    "frame-ancestors 'none'",
+  );
+  expect(headers["strict-transport-security"]).toContain("max-age=63072000");
+  expect(headers["x-frame-options"]).toBe("DENY");
+  expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+  expect(headers["permissions-policy"]).toContain("camera=()");
+  expect(headers["x-content-type-options"]).toBe("nosniff");
+});
+
+test("internal design-system route is removed", async ({ page }) => {
+  const response = await page.goto("/design-system");
+  expect(response?.status()).toBe(404);
 });

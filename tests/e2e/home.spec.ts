@@ -37,18 +37,6 @@ test("root redirects and app routes highlight their sidebar links", async ({
   }
 });
 
-test("design system remains available outside the app shell", async ({
-  page,
-}) => {
-  await page.goto("/design-system");
-  await expect(
-    page.getByRole("heading", { name: "سیستم طراحی دارا" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("navigation", { name: "ناوبری اصلی" }),
-  ).toHaveCount(0);
-});
-
 test("mobile navigation opens as a sheet and closes after navigation", async ({
   page,
 }) => {

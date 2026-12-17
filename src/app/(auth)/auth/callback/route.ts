@@ -26,10 +26,9 @@ export async function GET(request: NextRequest) {
     fullName.trim().length > 1 &&
     fullName.length <= 120
   ) {
-    await supabase
-      .from("profiles")
-      .update({ display_name: fullName.trim() })
-      .eq("user_id", data.user.id);
+    await supabase.rpc("update_my_profile_name", {
+      p_display_name: fullName.trim(),
+    });
   }
 
   const recovery = url.searchParams.get("flow") === "recovery";

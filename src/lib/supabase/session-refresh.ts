@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { isE2eAuthBypassEnabled } from "@/lib/auth/e2e-bypass";
 import { getSupabasePublicConfig } from "./config";
+import { getSupabaseCookieOptions } from "./cookie-options";
 
 // Refreshes the SSR session and mirrors cookie updates onto request and response.
 export async function refreshSupabaseSession(request: NextRequest) {
@@ -27,7 +28,10 @@ export async function refreshSupabaseSession(request: NextRequest) {
         );
         response = NextResponse.next({ request });
         cookiesToSet.forEach(({ name, value, options }) => {
-          response.cookies.set(name, value, options);
+          response.cookies.set(name, value, {
+            ...options,
+            ...getSupabaseCookieOptions(),
+          });
         });
       },
     },
