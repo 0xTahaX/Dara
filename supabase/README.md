@@ -246,3 +246,12 @@ Phase 14 is applied on Dara. Notes support create/update, soft archive, pinning,
 | `20261218140300_phase14a_notes_notifications_read_rpcs.sql`  | `20261216181251` | Owner-scoped notes/inbox reads, unread count and preference reads           |
 
 `25-notes-notifications-anon-permissions.sql` passed 23/23 anonymous-denial assertions. A rollback-only remote contract probe passed 22/22 assertions for note idempotency and owner links, reminders/window/idempotency, preferences, notifications and ownership isolation; `26-notes-notifications-contract.sql` is the corresponding maintained repository test. Synthetic users/rows were rolled back. Catalog checks confirmed forced RLS, no direct SELECT/DML for `anon` or `authenticated`, and all 11 public RPCs use `SECURITY DEFINER`, empty search path, authenticated EXECUTE and no anon EXECUTE.
+
+
+## Phase 15 market links (applied on Dara development)
+
+| Repository migration | Remote version | Purpose |
+| --- | ---: | --- |
+| `20261217150000_phase15_market_links.sql` | `20261217154626` | IRT-only asset/trade market symbols, confirmed trade marks, exact instrument mapping, owner-scoped RPCs and trade mutation-guard extension |
+
+`27-phase15-market-links.sql` passed **36/36** rollback-only assertions on the development project after application. It validates anonymous denials, owner isolation, archived-asset refusal, USD/IRR rejection, BTC/ETH/USDT symbol matching, mark rules, no direct DML and no ledger effects. The final read-only check found zero synthetic Auth users. The full historical SQL suite was not rerun as part of this focused Phase 15 check. The registered remote version is later than the filename prefix because Supabase assigns the applied migration timestamp; use the exact mapping above.

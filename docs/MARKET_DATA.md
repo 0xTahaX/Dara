@@ -1,6 +1,6 @@
-# Phase 15 market data contract (implementation in progress)
+# Phase 15 market data contract (implemented; database wiring applied on development)
 
-This document records only the provider contracts supplied by the owner and the non-database adapter currently implemented. It does not claim a fresh production fetch or a database connection.
+This document records owner-approved provider contracts and current development behavior. It does not claim a fresh provider fetch or a Production database connection.
 
 ## Provider ownership and symbols
 
@@ -40,13 +40,13 @@ The owner confirmed that the supplied Nerkhsanj date/time is correct. The adapte
 
 `GET /api/market/quotes` is a server route returning separate snapshots for نرخ‌سنج and Nobitex. Its browser-facing response is `no-store`; upstream requests are server-only and independently cached. The route does not read or write Supabase.
 
-The `/assets` page includes an independent نرخ‌سنج reference board; `/portfolio` shows the requested Nobitex BTC/RLS, ETH/RLS, and USDT/RLS markets. The in-progress per-record UI offers provider-qualified symbol selection, source/fetch time, and visible stale/error states. Asset totals are prefilled from exact quantity × quote math into an editable valuation form; the save requires explicit confirmation and adds source/time provenance. Open-trade marks are editable and saved only after explicit confirmation; only saved marks affect open-position valuation. Missing/stale/error quotes cannot be saved as fresh and never fall back across providers. Until the owner approves and the migration is applied, link controls stay visibly disabled and existing manual values remain unchanged.
+`/assets` includes an independent نرخ‌سنج reference board; `/portfolio` shows Nobitex BTC/RLS, ETH/RLS, and USDT/RLS markets. Per-record UI supports provider-qualified links, source/fetch time, and stale/error states. Asset values can be prefilled into an editable valuation form using exact quantity × quote math; saving still requires explicit confirmation and records provenance. Open-trade marks are saved only after explicit confirmation and alone affect open-position valuation. Missing/stale/error quotes cannot be saved as fresh and never fall back across providers.
 
-No market symbol or market mark is persisted in `assets` or `portfolio_trades` yet. The proposed migration, new symbol/mark RPCs, SQL test, and rollback are a local approval draft only. The application expects those RPCs but gracefully marks the linking controls unavailable until they exist. Do not execute the draft until the owner approves the full SQL below/in `docs/PHASE15_MARKET_LINKS_APPROVAL_DRAFT.md`. After approval and database verification, asset valuations and portfolio marks still require explicit user confirmation.
+The development database persists only allowlisted market symbols and user-confirmed IRT trade marks through the Phase 15 RPCs. Asset quote values are not stored as valuations. The migration is [`supabase/migrations/20261217150000_phase15_market_links.sql`](../supabase/migrations/20261217150000_phase15_market_links.sql), registered remotely as `20261217154626`; the exact contracts and rollback record are in [`docs/PHASE15_MARKET_LINKS.md`](PHASE15_MARKET_LINKS.md). Asset and trade link/mark flows reject USD and IRR, and exact BTC/ETH/USDT matching is checked both in the UI and server-side. No Production database change was made.
 
 ## Verification status
 
 - **Provider docs / unit contract:** supplied by the owner; fixtures are recorded and exact unit conversion is covered by local unit tests.
 - **Live provider request from this sandbox:** not performed. The endpoint success and latency reported earlier were the owner's Preview test, not a price-payload verification from this code.
-- **Database / migration:** no DDL, SQL, or RPC change has been run.
+- **Database / migration:** applied to Dara development; the rollback-only Phase 15 contract SQL passed 36/36 assertions. No Production database change was made.
 - **Browser behavior:** not verified; no Chromium or real-app sign-in is available in this sandbox.
