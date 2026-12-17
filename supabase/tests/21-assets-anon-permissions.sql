@@ -1,0 +1,22 @@
+BEGIN;
+SET LOCAL ROLE anon;
+DO $$ DECLARE v_checks integer:=0; BEGIN
+  BEGIN EXECUTE 'SELECT id FROM public.assets'; RAISE EXCEPTION 'anon assets read succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN EXECUTE 'INSERT INTO public.assets(user_id,name,category,cost_basis_amount_minor) VALUES(NULL,''x'',''other'',0)'; RAISE EXCEPTION 'anon assets insert succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN EXECUTE 'UPDATE public.assets SET name=''x'''; RAISE EXCEPTION 'anon assets update succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN EXECUTE 'DELETE FROM public.assets'; RAISE EXCEPTION 'anon assets delete succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN EXECUTE 'SELECT id FROM public.asset_valuations'; RAISE EXCEPTION 'anon valuation read succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN EXECUTE 'INSERT INTO public.asset_valuations(user_id,asset_id,value_amount_minor,valued_on,idempotency_key) VALUES(NULL,NULL,1,CURRENT_DATE,''x'')'; RAISE EXCEPTION 'anon valuation insert succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN EXECUTE 'UPDATE public.asset_valuations SET status=''void'''; RAISE EXCEPTION 'anon valuation update succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN EXECUTE 'DELETE FROM public.asset_valuations'; RAISE EXCEPTION 'anon valuation delete succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN PERFORM public.create_asset(NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL); RAISE EXCEPTION 'anon create_asset succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN PERFORM public.update_asset_details(NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL); RAISE EXCEPTION 'anon update_asset_details succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN PERFORM public.add_asset_valuation(NULL,NULL,NULL,NULL,NULL); RAISE EXCEPTION 'anon add_asset_valuation succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN PERFORM public.void_asset_valuation(NULL,NULL); RAISE EXCEPTION 'anon void_asset_valuation succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN PERFORM public.archive_asset(NULL,NULL); RAISE EXCEPTION 'anon archive_asset succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN PERFORM * FROM public.get_assets(false); RAISE EXCEPTION 'anon get_assets succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  IF v_checks<>14 THEN RAISE EXCEPTION 'expected 14 anonymous denials; got %',v_checks; END IF;
+END $$;
+RESET ROLE;
+SELECT 14 AS checks,14 AS passed,0 AS failed;
+ROLLBACK;

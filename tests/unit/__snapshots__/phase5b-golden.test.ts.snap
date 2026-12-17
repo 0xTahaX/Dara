@@ -1,0 +1,1598 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Phase 5-B characterization: remaining financial selector outputs > locks current outputs for goals, installments, debts, assets, portfolio, reports and dashboard cards 1`] = `
+{
+  "assets": {
+    "bestPerformer": "asset-collectible-sample",
+    "categoryShares": {
+      "cash": 62.7,
+      "crypto": 9.37,
+      "gold_fx": 5.22,
+      "investment": 20.06,
+      "other": 2.65,
+    },
+    "categoryTotals": {
+      "cash": {
+        "amount": 112700000,
+        "currency": "IRT",
+      },
+      "crypto": {
+        "amount": 16840000,
+        "currency": "IRT",
+      },
+      "gold_fx": {
+        "amount": 9380000,
+        "currency": "IRT",
+      },
+      "investment": {
+        "amount": 36070000,
+        "currency": "IRT",
+      },
+      "other": {
+        "amount": 4760000,
+        "currency": "IRT",
+      },
+    },
+    "distribution": [
+      {
+        "category": "cash",
+        "percentage": 62.7,
+        "percentageBasisPoints": 6270n,
+        "value": {
+          "amount": 112700000,
+          "currency": "IRT",
+        },
+      },
+      {
+        "category": "crypto",
+        "percentage": 9.37,
+        "percentageBasisPoints": 937n,
+        "value": {
+          "amount": 16840000,
+          "currency": "IRT",
+        },
+      },
+      {
+        "category": "investment",
+        "percentage": 20.07,
+        "percentageBasisPoints": 2007n,
+        "value": {
+          "amount": 36070000,
+          "currency": "IRT",
+        },
+      },
+      {
+        "category": "other",
+        "percentage": 7.86,
+        "percentageBasisPoints": 786n,
+        "value": {
+          "amount": 14140000,
+          "currency": "IRT",
+        },
+      },
+    ],
+    "growth": [
+      {
+        "growth": {
+          "amount": 0,
+          "currency": "IRT",
+        },
+        "growthBasisPoints": 0n,
+        "id": "asset-cash-accounts",
+      },
+      {
+        "growth": {
+          "amount": 1640000,
+          "currency": "IRT",
+        },
+        "growthBasisPoints": 1078n,
+        "id": "asset-btc-sample",
+      },
+      {
+        "growth": {
+          "amount": 1750000,
+          "currency": "IRT",
+        },
+        "growthBasisPoints": 764n,
+        "id": "asset-fund-sample",
+      },
+      {
+        "growth": {
+          "amount": 620000,
+          "currency": "IRT",
+        },
+        "growthBasisPoints": 707n,
+        "id": "asset-gold-sample",
+      },
+      {
+        "growth": {
+          "amount": -580000,
+          "currency": "IRT",
+        },
+        "growthBasisPoints": -484n,
+        "id": "asset-startup-sample",
+      },
+      {
+        "growth": {
+          "amount": 510000,
+          "currency": "IRT",
+        },
+        "growthBasisPoints": 1200n,
+        "id": "asset-collectible-sample",
+      },
+    ],
+    "history": {
+      "all": [
+        {
+          "date": "2025-12-07",
+          "value": {
+            "amount": 136544000,
+            "currency": "IRT",
+          },
+        },
+        {
+          "date": "2026-02-07",
+          "value": {
+            "amount": 142592000,
+            "currency": "IRT",
+          },
+        },
+        {
+          "date": "2026-04-07",
+          "value": {
+            "amount": 147763000,
+            "currency": "IRT",
+          },
+        },
+        {
+          "date": "2026-06-07",
+          "value": {
+            "amount": 152631000,
+            "currency": "IRT",
+          },
+        },
+        {
+          "date": "2026-08-07",
+          "value": {
+            "amount": 158582000,
+            "currency": "IRT",
+          },
+        },
+        {
+          "date": "2026-10-07",
+          "value": {
+            "amount": 166597000,
+            "currency": "IRT",
+          },
+        },
+        {
+          "date": "2026-11-07",
+          "value": {
+            "amount": 173482000,
+            "currency": "IRT",
+          },
+        },
+        {
+          "date": "2026-12-07",
+          "value": {
+            "amount": 179750000,
+            "currency": "IRT",
+          },
+        },
+      ],
+      "oneMonth": [
+        {
+          "date": "2026-11-07",
+          "value": {
+            "amount": 173482000,
+            "currency": "IRT",
+          },
+        },
+        {
+          "date": "2026-12-07",
+          "value": {
+            "amount": 179750000,
+            "currency": "IRT",
+          },
+        },
+      ],
+      "threeMonths": [
+        {
+          "date": "2026-10-07",
+          "value": {
+            "amount": 166597000,
+            "currency": "IRT",
+          },
+        },
+        {
+          "date": "2026-11-07",
+          "value": {
+            "amount": 173482000,
+            "currency": "IRT",
+          },
+        },
+        {
+          "date": "2026-12-07",
+          "value": {
+            "amount": 179750000,
+            "currency": "IRT",
+          },
+        },
+      ],
+    },
+    "total": {
+      "amount": 179750000,
+      "currency": "IRT",
+    },
+  },
+  "debts": {
+    "dueInNext30Days": 1,
+    "items": [
+      {
+        "direction": "i_owe",
+        "id": "debt-family",
+        "paid": {
+          "amount": 3600000,
+          "currency": "IRT",
+        },
+        "remaining": {
+          "amount": 14800000,
+          "currency": "IRT",
+        },
+        "status": "active",
+        "total": {
+          "amount": 18400000,
+          "currency": "IRT",
+        },
+      },
+      {
+        "direction": "i_owe",
+        "id": "debt-store",
+        "paid": {
+          "amount": 0,
+          "currency": "IRT",
+        },
+        "remaining": {
+          "amount": 9750000,
+          "currency": "IRT",
+        },
+        "status": "overdue",
+        "total": {
+          "amount": 9750000,
+          "currency": "IRT",
+        },
+      },
+      {
+        "direction": "owed_to_me",
+        "id": "owed-cousin",
+        "paid": {
+          "amount": 1250000,
+          "currency": "IRT",
+        },
+        "remaining": {
+          "amount": 6000000,
+          "currency": "IRT",
+        },
+        "status": "active",
+        "total": {
+          "amount": 7250000,
+          "currency": "IRT",
+        },
+      },
+      {
+        "direction": "owed_to_me",
+        "id": "owed-paid",
+        "paid": {
+          "amount": 2800000,
+          "currency": "IRT",
+        },
+        "remaining": {
+          "amount": 0,
+          "currency": "IRT",
+        },
+        "status": "paid",
+        "total": {
+          "amount": 2800000,
+          "currency": "IRT",
+        },
+      },
+    ],
+    "overdueCount": 1,
+    "totalIOwe": {
+      "amount": 24550000,
+      "currency": "IRT",
+    },
+    "totalOwedToMe": {
+      "amount": 6000000,
+      "currency": "IRT",
+    },
+  },
+  "goals": {
+    "displayedOverallProgress": 44,
+    "donut": {
+      "displayedPercent": 44,
+      "remaining": 613000000,
+      "saved": 477000000,
+    },
+    "items": [
+      {
+        "current": {
+          "amount": 225000000,
+          "currency": "IRT",
+        },
+        "displayedProgress": 32,
+        "estimatedCompletion": "2028-12-06T12:00:00.000Z",
+        "id": "goal-car",
+        "progress": 32.14,
+        "remaining": {
+          "amount": 475000000,
+          "currency": "IRT",
+        },
+        "status": "in_progress",
+      },
+      {
+        "current": {
+          "amount": 80000000,
+          "currency": "IRT",
+        },
+        "displayedProgress": 50,
+        "estimatedCompletion": "2028-01-06T12:00:00.000Z",
+        "id": "goal-travel",
+        "progress": 50,
+        "remaining": {
+          "amount": 80000000,
+          "currency": "IRT",
+        },
+        "status": "in_progress",
+      },
+      {
+        "current": {
+          "amount": 150000000,
+          "currency": "IRT",
+        },
+        "displayedProgress": 100,
+        "estimatedCompletion": null,
+        "id": "goal-laptop",
+        "progress": 100,
+        "remaining": {
+          "amount": 0,
+          "currency": "IRT",
+        },
+        "status": "completed",
+      },
+      {
+        "current": {
+          "amount": 22000000,
+          "currency": "IRT",
+        },
+        "displayedProgress": 28,
+        "estimatedCompletion": "2029-05-05T12:00:00.000Z",
+        "id": "goal-learning",
+        "progress": 27.5,
+        "remaining": {
+          "amount": 58000000,
+          "currency": "IRT",
+        },
+        "status": "in_progress",
+      },
+    ],
+    "overall": {
+      "percentage": 43.76,
+      "percentageBp": 4376n,
+      "saved": {
+        "amount": 477000000,
+        "currency": "IRT",
+      },
+      "target": {
+        "amount": 1090000000,
+        "currency": "IRT",
+      },
+    },
+    "savedThisMonth": {
+      "amount": 140000000,
+      "currency": "IRT",
+    },
+  },
+  "installments": {
+    "donutLegend": [
+      {
+        "amount": 0,
+        "label": "در حال پرداخت",
+        "percentage": "0.00",
+        "percentageBasisPoints": 0n,
+      },
+      {
+        "amount": 2,
+        "label": "معوق",
+        "percentage": "66.67",
+        "percentageBasisPoints": 6667n,
+      },
+      {
+        "amount": 0,
+        "label": "در انتظار پرداخت",
+        "percentage": "0.00",
+        "percentageBasisPoints": 0n,
+      },
+      {
+        "amount": 1,
+        "label": "پرداخت کامل",
+        "percentage": "33.33",
+        "percentageBasisPoints": 3333n,
+      },
+      {
+        "amount": 0,
+        "label": "لغوشده",
+        "percentage": "0.00",
+        "percentageBasisPoints": 0n,
+      },
+    ],
+    "installments": [
+      {
+        "badge": "پرداخت‌شده",
+        "id": "laptop-i1",
+        "paid": {
+          "amount": 10000000,
+          "currency": "IRT",
+        },
+        "remaining": {
+          "amount": 0,
+          "currency": "IRT",
+        },
+        "status": "paid",
+      },
+      {
+        "badge": "پرداخت‌شده",
+        "id": "laptop-i2",
+        "paid": {
+          "amount": 10000000,
+          "currency": "IRT",
+        },
+        "remaining": {
+          "amount": 0,
+          "currency": "IRT",
+        },
+        "status": "paid",
+      },
+      {
+        "badge": "پرداخت‌شده",
+        "id": "laptop-i3",
+        "paid": {
+          "amount": 10000000,
+          "currency": "IRT",
+        },
+        "remaining": {
+          "amount": 0,
+          "currency": "IRT",
+        },
+        "status": "paid",
+      },
+      {
+        "badge": "پرداخت‌شده",
+        "id": "laptop-i4",
+        "paid": {
+          "amount": 10000000,
+          "currency": "IRT",
+        },
+        "remaining": {
+          "amount": 0,
+          "currency": "IRT",
+        },
+        "status": "paid",
+      },
+      {
+        "badge": "پرداخت‌شده",
+        "id": "laptop-i5",
+        "paid": {
+          "amount": 10000000,
+          "currency": "IRT",
+        },
+        "remaining": {
+          "amount": 0,
+          "currency": "IRT",
+        },
+        "status": "paid",
+      },
+      {
+        "badge": "پرداخت‌شده",
+        "id": "phone-i1",
+        "paid": {
+          "amount": 4000000,
+          "currency": "IRT",
+        },
+        "remaining": {
+          "amount": 0,
+          "currency": "IRT",
+        },
+        "status": "paid",
+      },
+      {
+        "badge": "پرداخت‌شده",
+        "id": "phone-i2",
+        "paid": {
+          "amount": 4000000,
+          "currency": "IRT",
+        },
+        "remaining": {
+          "amount": 0,
+          "currency": "IRT",
+        },
+        "status": "paid",
+      },
+      {
+        "badge": "معوق",
+        "id": "phone-i3",
+        "paid": {
+          "amount": 0,
+          "currency": "IRT",
+        },
+        "remaining": {
+          "amount": 4000000,
+          "currency": "IRT",
+        },
+        "status": "overdue",
+      },
+      {
+        "badge": "معوق",
+        "id": "phone-i4",
+        "paid": {
+          "amount": 0,
+          "currency": "IRT",
+        },
+        "remaining": {
+          "amount": 4000000,
+          "currency": "IRT",
+        },
+        "status": "overdue",
+      },
+      {
+        "badge": "معوق",
+        "id": "phone-i5",
+        "paid": {
+          "amount": 0,
+          "currency": "IRT",
+        },
+        "remaining": {
+          "amount": 4000000,
+          "currency": "IRT",
+        },
+        "status": "overdue",
+      },
+      {
+        "badge": "در انتظار",
+        "id": "phone-i6",
+        "paid": {
+          "amount": 0,
+          "currency": "IRT",
+        },
+        "remaining": {
+          "amount": 4000000,
+          "currency": "IRT",
+        },
+        "status": "upcoming",
+      },
+      {
+        "badge": "معوق",
+        "id": "washer-i1",
+        "paid": {
+          "amount": 1000000,
+          "currency": "IRT",
+        },
+        "remaining": {
+          "amount": 2000000,
+          "currency": "IRT",
+        },
+        "status": "overdue",
+      },
+      {
+        "badge": "معوق",
+        "id": "washer-i2",
+        "paid": {
+          "amount": 0,
+          "currency": "IRT",
+        },
+        "remaining": {
+          "amount": 3000000,
+          "currency": "IRT",
+        },
+        "status": "overdue",
+      },
+      {
+        "badge": "معوق",
+        "id": "washer-i3",
+        "paid": {
+          "amount": 0,
+          "currency": "IRT",
+        },
+        "remaining": {
+          "amount": 3000000,
+          "currency": "IRT",
+        },
+        "status": "overdue",
+      },
+      {
+        "badge": "در انتظار",
+        "id": "washer-i4",
+        "paid": {
+          "amount": 0,
+          "currency": "IRT",
+        },
+        "remaining": {
+          "amount": 3000000,
+          "currency": "IRT",
+        },
+        "status": "upcoming",
+      },
+      {
+        "badge": "در انتظار",
+        "id": "washer-i5",
+        "paid": {
+          "amount": 0,
+          "currency": "IRT",
+        },
+        "remaining": {
+          "amount": 3000000,
+          "currency": "IRT",
+        },
+        "status": "upcoming",
+      },
+    ],
+    "overdueIds": [
+      "phone-i3",
+      "phone-i4",
+      "phone-i5",
+      "washer-i1",
+      "washer-i2",
+      "washer-i3",
+    ],
+    "overdueNote": "6 قسط نمونه از موعد گذشته است.",
+    "overview": {
+      "activeInstallmentsAmount": {
+        "amount": 30000000,
+        "currency": "IRT",
+      },
+      "counts": {
+        "cancelled": 0,
+        "completed": 1,
+        "in_progress": 0,
+        "overdue": 2,
+        "pending": 0,
+      },
+      "displayedPaidPercent": 72,
+      "paidAmount": {
+        "amount": 76000000,
+        "currency": "IRT",
+      },
+      "paidPercent": 71.69,
+      "paidPercentageBp": 7169n,
+      "statusDistribution": [
+        {
+          "count": 1n,
+          "percentageBp": 3333n,
+          "status": "completed",
+        },
+        {
+          "count": 2n,
+          "percentageBp": 6667n,
+          "status": "overdue",
+        },
+        {
+          "count": 0n,
+          "percentageBp": 0n,
+          "status": "in_progress",
+        },
+        {
+          "count": 0n,
+          "percentageBp": 0n,
+          "status": "pending",
+        },
+        {
+          "count": 0n,
+          "percentageBp": 0n,
+          "status": "cancelled",
+        },
+      ],
+      "totalAmount": {
+        "amount": 106000000,
+        "currency": "IRT",
+      },
+      "totalPlans": 3,
+      "upcomingAmount": {
+        "amount": 7000000,
+        "currency": "IRT",
+      },
+    },
+    "planStatuses": [
+      {
+        "badge": "پرداخت کامل",
+        "id": "plan-laptop",
+        "paid": {
+          "amount": 60000000,
+          "currency": "IRT",
+        },
+        "paymentHistory": [
+          {
+            "amount": {
+              "amount": 10000000,
+              "currency": "IRT",
+            },
+            "date": "2026-05-25T12:00:00",
+            "id": "laptop-payment-5",
+          },
+          {
+            "amount": {
+              "amount": 10000000,
+              "currency": "IRT",
+            },
+            "date": "2026-04-25T12:00:00",
+            "id": "laptop-payment-4",
+          },
+          {
+            "amount": {
+              "amount": 10000000,
+              "currency": "IRT",
+            },
+            "date": "2026-03-25T12:00:00",
+            "id": "laptop-payment-3",
+          },
+          {
+            "amount": {
+              "amount": 10000000,
+              "currency": "IRT",
+            },
+            "date": "2026-02-25T12:00:00",
+            "id": "laptop-payment-2",
+          },
+          {
+            "amount": {
+              "amount": 10000000,
+              "currency": "IRT",
+            },
+            "date": "2026-01-25T12:00:00",
+            "id": "laptop-payment-1",
+          },
+          {
+            "amount": {
+              "amount": 10000000,
+              "currency": "IRT",
+            },
+            "date": "2025-12-26T12:00:00",
+            "id": "laptop-prepayment",
+          },
+        ],
+        "remaining": {
+          "amount": 0,
+          "currency": "IRT",
+        },
+        "status": "completed",
+      },
+      {
+        "badge": "معوق",
+        "id": "plan-phone",
+        "paid": {
+          "amount": 12000000,
+          "currency": "IRT",
+        },
+        "paymentHistory": [
+          {
+            "amount": {
+              "amount": 4000000,
+              "currency": "IRT",
+            },
+            "date": "2026-08-25T12:00:00",
+            "id": "phone-payment-2",
+          },
+          {
+            "amount": {
+              "amount": 4000000,
+              "currency": "IRT",
+            },
+            "date": "2026-07-25T12:00:00",
+            "id": "phone-payment-1",
+          },
+          {
+            "amount": {
+              "amount": 4000000,
+              "currency": "IRT",
+            },
+            "date": "2026-06-25T12:00:00",
+            "id": "phone-prepayment",
+          },
+        ],
+        "remaining": {
+          "amount": 16000000,
+          "currency": "IRT",
+        },
+        "status": "overdue",
+      },
+      {
+        "badge": "معوق",
+        "id": "plan-washer",
+        "paid": {
+          "amount": 4000000,
+          "currency": "IRT",
+        },
+        "paymentHistory": [
+          {
+            "amount": {
+              "amount": 1000000,
+              "currency": "IRT",
+            },
+            "date": "2026-09-05T12:00:00",
+            "id": "washer-payment-1",
+          },
+          {
+            "amount": {
+              "amount": 3000000,
+              "currency": "IRT",
+            },
+            "date": "2026-08-05T12:00:00",
+            "id": "washer-prepayment",
+          },
+        ],
+        "remaining": {
+          "amount": 14000000,
+          "currency": "IRT",
+        },
+        "status": "overdue",
+      },
+    ],
+    "upcomingIds": [
+      "washer-i4",
+      "phone-i6",
+    ],
+  },
+  "portfolio": {
+    "allPeriods": [
+      {
+        "closedTrades": 0,
+        "period": "1m",
+        "portfolioValue": {
+          "amount": 295622000,
+          "currency": "IRT",
+        },
+        "realizedProfitLoss": {
+          "amount": 0,
+          "currency": "IRT",
+        },
+        "recentTradeIds": [
+          "trade-gold-open",
+          "trade-fund-open",
+        ],
+        "returnBasisPoints": null,
+        "winRateBasisPoints": null,
+      },
+      {
+        "closedTrades": 0,
+        "period": "3m",
+        "portfolioValue": {
+          "amount": 295622000,
+          "currency": "IRT",
+        },
+        "realizedProfitLoss": {
+          "amount": 0,
+          "currency": "IRT",
+        },
+        "recentTradeIds": [
+          "trade-gold-open",
+          "trade-fund-open",
+          "trade-eth-open",
+          "trade-btc-open",
+        ],
+        "returnBasisPoints": null,
+        "winRateBasisPoints": null,
+      },
+      {
+        "closedTrades": 1,
+        "period": "6m",
+        "portfolioValue": {
+          "amount": 295593000,
+          "currency": "IRT",
+        },
+        "realizedProfitLoss": {
+          "amount": -29000,
+          "currency": "IRT",
+        },
+        "recentTradeIds": [
+          "trade-gold-open",
+          "trade-fund-open",
+          "trade-eth-open",
+          "trade-btc-open",
+          "trade-gold-flat",
+        ],
+        "returnBasisPoints": -2n,
+        "winRateBasisPoints": 0n,
+      },
+      {
+        "closedTrades": 4,
+        "period": "all",
+        "portfolioValue": {
+          "amount": 297476000,
+          "currency": "IRT",
+        },
+        "realizedProfitLoss": {
+          "amount": 1854000,
+          "currency": "IRT",
+        },
+        "recentTradeIds": [
+          "trade-gold-open",
+          "trade-fund-open",
+          "trade-eth-open",
+          "trade-btc-open",
+          "trade-gold-flat",
+          "trade-fund-loss",
+          "trade-eth-short",
+          "trade-btc-closed",
+        ],
+        "returnBasisPoints": 51n,
+        "winRateBasisPoints": 5000n,
+      },
+    ],
+    "distribution": [
+      {
+        "name": "بیت‌کوین",
+        "percentage": 3.95,
+        "percentageBasisPoints": 395n,
+        "symbol": "BTC",
+        "value": {
+          "amount": 11690000,
+          "currency": "IRT",
+        },
+      },
+      {
+        "name": "صندوق نمونه ب",
+        "percentage": 6.88,
+        "percentageBasisPoints": 688n,
+        "symbol": "FND-B",
+        "value": {
+          "amount": 20352000,
+          "currency": "IRT",
+        },
+      },
+      {
+        "name": "گواهی طلای نمونه",
+        "percentage": 79.85,
+        "percentageBasisPoints": 7985n,
+        "symbol": "GLD-S",
+        "value": {
+          "amount": 236040000,
+          "currency": "IRT",
+        },
+      },
+      {
+        "name": "اتریوم",
+        "percentage": 9.32,
+        "percentageBasisPoints": 932n,
+        "symbol": "ETH",
+        "value": {
+          "amount": 27540000,
+          "currency": "IRT",
+        },
+      },
+    ],
+    "positions": [
+      {
+        "name": "بیت‌کوین",
+        "openValue": {
+          "amount": 11690000,
+          "currency": "IRT",
+        },
+        "realizedProfitLoss": {
+          "amount": 955000,
+          "currency": "IRT",
+        },
+        "sparkline": [
+          955000,
+          13544000,
+        ],
+        "symbol": "BTC",
+      },
+      {
+        "name": "اتریوم",
+        "openValue": {
+          "amount": 27540000,
+          "currency": "IRT",
+        },
+        "realizedProfitLoss": {
+          "amount": 1466000,
+          "currency": "IRT",
+        },
+        "sparkline": [
+          2421000,
+          41084000,
+        ],
+        "symbol": "ETH",
+      },
+      {
+        "name": "صندوق نمونه آ",
+        "openValue": {
+          "amount": 0,
+          "currency": "IRT",
+        },
+        "realizedProfitLoss": {
+          "amount": -538000,
+          "currency": "IRT",
+        },
+        "sparkline": [
+          1883000,
+        ],
+        "symbol": "FND-A",
+      },
+      {
+        "name": "گواهی طلای نمونه",
+        "openValue": {
+          "amount": 236040000,
+          "currency": "IRT",
+        },
+        "realizedProfitLoss": {
+          "amount": -29000,
+          "currency": "IRT",
+        },
+        "sparkline": [
+          1854000,
+          297476000,
+        ],
+        "symbol": "GLD-S",
+      },
+      {
+        "name": "صندوق نمونه ب",
+        "openValue": {
+          "amount": 20352000,
+          "currency": "IRT",
+        },
+        "realizedProfitLoss": {
+          "amount": 0,
+          "currency": "IRT",
+        },
+        "sparkline": [
+          61436000,
+        ],
+        "symbol": "FND-B",
+      },
+    ],
+    "realizedTrades": [
+      {
+        "id": "trade-btc-closed",
+        "notional": {
+          "amount": 21750000,
+          "currency": "IRT",
+        },
+        "profitLoss": {
+          "amount": 955000,
+          "currency": "IRT",
+        },
+      },
+      {
+        "id": "trade-eth-short",
+        "notional": {
+          "amount": 32560000,
+          "currency": "IRT",
+        },
+        "profitLoss": {
+          "amount": 1466000,
+          "currency": "IRT",
+        },
+      },
+      {
+        "id": "trade-fund-loss",
+        "notional": {
+          "amount": 19740000,
+          "currency": "IRT",
+        },
+        "profitLoss": {
+          "amount": -538000,
+          "currency": "IRT",
+        },
+      },
+      {
+        "id": "trade-gold-flat",
+        "notional": {
+          "amount": 287000000,
+          "currency": "IRT",
+        },
+        "profitLoss": {
+          "amount": -29000,
+          "currency": "IRT",
+        },
+      },
+    ],
+    "totals": {
+      "closedTrades": 4,
+      "openPositionsValue": {
+        "amount": 295622000,
+        "currency": "IRT",
+      },
+      "portfolioValue": {
+        "amount": 297476000,
+        "currency": "IRT",
+      },
+      "realizedCostBasis": {
+        "amount": 361282000,
+        "currency": "IRT",
+      },
+      "realizedProfitLoss": {
+        "amount": 1854000,
+        "currency": "IRT",
+      },
+      "returnBasisPoints": 51n,
+      "winRateBasisPoints": 5000n,
+      "winningTrades": 2,
+    },
+  },
+  "reports": {
+    "goalHighlights": [
+      {
+        "current": {
+          "amount": 150000000,
+          "currency": "IRT",
+        },
+        "displayedProgress": 100,
+        "id": "goal-laptop",
+        "progress": 100,
+      },
+      {
+        "current": {
+          "amount": 80000000,
+          "currency": "IRT",
+        },
+        "displayedProgress": 50,
+        "id": "goal-travel",
+        "progress": 50,
+      },
+    ],
+    "netAccountBalance": {
+      "amount": 112700000,
+      "currency": "IRT",
+    },
+    "periods": {
+      "12m": {
+        "bestMonth": {
+          "expense": 19650000,
+          "income": 51500000,
+          "month": "1405-09",
+          "net": 31850000,
+        },
+        "displayedSavingsRate": 19,
+        "expenseBreakdown": {
+          "items": [
+            {
+              "amount": {
+                "amount": 113800000,
+                "currency": "IRT",
+              },
+              "categoryId": "housing",
+              "displayedPercent": 32.93,
+              "percentage": 32.93,
+            },
+            {
+              "amount": {
+                "amount": 76000000,
+                "currency": "IRT",
+              },
+              "categoryId": "installment",
+              "displayedPercent": 21.99,
+              "percentage": 21.99,
+            },
+            {
+              "amount": {
+                "amount": 71300000,
+                "currency": "IRT",
+              },
+              "categoryId": "groceries",
+              "displayedPercent": 20.63,
+              "percentage": 20.63,
+            },
+            {
+              "amount": {
+                "amount": 45850000,
+                "currency": "IRT",
+              },
+              "categoryId": "leisure",
+              "displayedPercent": 13.27,
+              "percentage": 13.27,
+            },
+            {
+              "amount": {
+                "amount": 24150000,
+                "currency": "IRT",
+              },
+              "categoryId": "transport",
+              "displayedPercent": 6.99,
+              "percentage": 6.99,
+            },
+            {
+              "amount": {
+                "amount": 14500000,
+                "currency": "IRT",
+              },
+              "categoryId": "health",
+              "displayedPercent": 4.19,
+              "percentage": 4.19,
+            },
+          ],
+          "total": {
+            "amount": 345600000,
+            "currency": "IRT",
+          },
+        },
+        "savingsRate": 19.006327630653853,
+        "savingsRateBp": 1900n,
+        "totals": {
+          "expense": {
+            "amount": 345600000,
+            "currency": "IRT",
+          },
+          "income": {
+            "amount": 426700000,
+            "currency": "IRT",
+          },
+          "net": {
+            "amount": 81100000,
+            "currency": "IRT",
+          },
+        },
+        "trend": [
+          {
+            "expense": 30500000,
+            "income": 30500000,
+            "month": "1404-10",
+          },
+          {
+            "expense": 31000000,
+            "income": 31000000,
+            "month": "1404-11",
+          },
+          {
+            "expense": 31700000,
+            "income": 31700000,
+            "month": "1404-12",
+          },
+          {
+            "expense": 32400000,
+            "income": 32400000,
+            "month": "1405-01",
+          },
+          {
+            "expense": 33400000,
+            "income": 33400000,
+            "month": "1405-02",
+          },
+          {
+            "expense": 34500000,
+            "income": 34500000,
+            "month": "1405-03",
+          },
+          {
+            "expense": 29200000,
+            "income": 29200000,
+            "month": "1405-04",
+          },
+          {
+            "expense": 33000000,
+            "income": 33000000,
+            "month": "1405-05",
+          },
+          {
+            "expense": 31800000,
+            "income": 31800000,
+            "month": "1405-06",
+          },
+          {
+            "expense": 17500000,
+            "income": 42500000,
+            "month": "1405-07",
+          },
+          {
+            "expense": 20950000,
+            "income": 45200000,
+            "month": "1405-08",
+          },
+          {
+            "expense": 19650000,
+            "income": 51500000,
+            "month": "1405-09",
+          },
+        ],
+      },
+      "1m": {
+        "bestMonth": {
+          "expense": 19650000,
+          "income": 51500000,
+          "month": "1405-09",
+          "net": 31850000,
+        },
+        "displayedSavingsRate": 62,
+        "expenseBreakdown": {
+          "items": [
+            {
+              "amount": {
+                "amount": 12000000,
+                "currency": "IRT",
+              },
+              "categoryId": "housing",
+              "displayedPercent": 61.07,
+              "percentage": 61.07,
+            },
+            {
+              "amount": {
+                "amount": 4200000,
+                "currency": "IRT",
+              },
+              "categoryId": "groceries",
+              "displayedPercent": 21.37,
+              "percentage": 21.37,
+            },
+            {
+              "amount": {
+                "amount": 1500000,
+                "currency": "IRT",
+              },
+              "categoryId": "health",
+              "displayedPercent": 7.63,
+              "percentage": 7.63,
+            },
+            {
+              "amount": {
+                "amount": 1100000,
+                "currency": "IRT",
+              },
+              "categoryId": "transport",
+              "displayedPercent": 5.6,
+              "percentage": 5.6,
+            },
+            {
+              "amount": {
+                "amount": 850000,
+                "currency": "IRT",
+              },
+              "categoryId": "leisure",
+              "displayedPercent": 4.33,
+              "percentage": 4.33,
+            },
+          ],
+          "total": {
+            "amount": 19650000,
+            "currency": "IRT",
+          },
+        },
+        "savingsRate": 61.844660194174764,
+        "savingsRateBp": 6184n,
+        "totals": {
+          "expense": {
+            "amount": 19650000,
+            "currency": "IRT",
+          },
+          "income": {
+            "amount": 51500000,
+            "currency": "IRT",
+          },
+          "net": {
+            "amount": 31850000,
+            "currency": "IRT",
+          },
+        },
+        "trend": [
+          {
+            "expense": 19650000,
+            "income": 51500000,
+            "month": "1405-09",
+          },
+        ],
+      },
+      "3m": {
+        "bestMonth": {
+          "expense": 19650000,
+          "income": 51500000,
+          "month": "1405-09",
+          "net": 31850000,
+        },
+        "displayedSavingsRate": 58,
+        "expenseBreakdown": {
+          "items": [
+            {
+              "amount": {
+                "amount": 34500000,
+                "currency": "IRT",
+              },
+              "categoryId": "housing",
+              "displayedPercent": 59.38,
+              "percentage": 59.38,
+            },
+            {
+              "amount": {
+                "amount": 14600000,
+                "currency": "IRT",
+              },
+              "categoryId": "groceries",
+              "displayedPercent": 25.13,
+              "percentage": 25.13,
+            },
+            {
+              "amount": {
+                "amount": 3150000,
+                "currency": "IRT",
+              },
+              "categoryId": "leisure",
+              "displayedPercent": 5.42,
+              "percentage": 5.42,
+            },
+            {
+              "amount": {
+                "amount": 3050000,
+                "currency": "IRT",
+              },
+              "categoryId": "transport",
+              "displayedPercent": 5.25,
+              "percentage": 5.25,
+            },
+            {
+              "amount": {
+                "amount": 2800000,
+                "currency": "IRT",
+              },
+              "categoryId": "health",
+              "displayedPercent": 4.82,
+              "percentage": 4.82,
+            },
+          ],
+          "total": {
+            "amount": 58100000,
+            "currency": "IRT",
+          },
+        },
+        "savingsRate": 58.26149425287356,
+        "savingsRateBp": 5826n,
+        "totals": {
+          "expense": {
+            "amount": 58100000,
+            "currency": "IRT",
+          },
+          "income": {
+            "amount": 139200000,
+            "currency": "IRT",
+          },
+          "net": {
+            "amount": 81100000,
+            "currency": "IRT",
+          },
+        },
+        "trend": [
+          {
+            "expense": 17500000,
+            "income": 42500000,
+            "month": "1405-07",
+          },
+          {
+            "expense": 20950000,
+            "income": 45200000,
+            "month": "1405-08",
+          },
+          {
+            "expense": 19650000,
+            "income": 51500000,
+            "month": "1405-09",
+          },
+        ],
+      },
+      "6m": {
+        "bestMonth": {
+          "expense": 19650000,
+          "income": 51500000,
+          "month": "1405-09",
+          "net": 31850000,
+        },
+        "displayedSavingsRate": 35,
+        "expenseBreakdown": {
+          "items": [
+            {
+              "amount": {
+                "amount": 63000000,
+                "currency": "IRT",
+              },
+              "categoryId": "housing",
+              "displayedPercent": 41.42,
+              "percentage": 41.42,
+            },
+            {
+              "amount": {
+                "amount": 36400000,
+                "currency": "IRT",
+              },
+              "categoryId": "groceries",
+              "displayedPercent": 23.93,
+              "percentage": 23.93,
+            },
+            {
+              "amount": {
+                "amount": 18350000,
+                "currency": "IRT",
+              },
+              "categoryId": "leisure",
+              "displayedPercent": 12.07,
+              "percentage": 12.07,
+            },
+            {
+              "amount": {
+                "amount": 16000000,
+                "currency": "IRT",
+              },
+              "categoryId": "installment",
+              "displayedPercent": 10.52,
+              "percentage": 10.52,
+            },
+            {
+              "amount": {
+                "amount": 11150000,
+                "currency": "IRT",
+              },
+              "categoryId": "transport",
+              "displayedPercent": 7.33,
+              "percentage": 7.33,
+            },
+            {
+              "amount": {
+                "amount": 7200000,
+                "currency": "IRT",
+              },
+              "categoryId": "health",
+              "displayedPercent": 4.73,
+              "percentage": 4.73,
+            },
+          ],
+          "total": {
+            "amount": 152100000,
+            "currency": "IRT",
+          },
+        },
+        "savingsRate": 34.77701543739279,
+        "savingsRateBp": 3477n,
+        "totals": {
+          "expense": {
+            "amount": 152100000,
+            "currency": "IRT",
+          },
+          "income": {
+            "amount": 233200000,
+            "currency": "IRT",
+          },
+          "net": {
+            "amount": 81100000,
+            "currency": "IRT",
+          },
+        },
+        "trend": [
+          {
+            "expense": 29200000,
+            "income": 29200000,
+            "month": "1405-04",
+          },
+          {
+            "expense": 33000000,
+            "income": 33000000,
+            "month": "1405-05",
+          },
+          {
+            "expense": 31800000,
+            "income": 31800000,
+            "month": "1405-06",
+          },
+          {
+            "expense": 17500000,
+            "income": 42500000,
+            "month": "1405-07",
+          },
+          {
+            "expense": 20950000,
+            "income": 45200000,
+            "month": "1405-08",
+          },
+          {
+            "expense": 19650000,
+            "income": 51500000,
+            "month": "1405-09",
+          },
+        ],
+      },
+    },
+  },
+}
+`;

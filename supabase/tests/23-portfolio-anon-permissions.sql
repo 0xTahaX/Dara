@@ -1,0 +1,21 @@
+BEGIN;
+SET LOCAL ROLE anon;
+DO $$ DECLARE v_checks integer:=0; BEGIN
+  BEGIN EXECUTE 'SELECT id FROM public.portfolio_trades'; RAISE EXCEPTION 'anon trade read succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN EXECUTE 'INSERT INTO public.portfolio_trades(user_id,symbol,name,side,quantity,price_per_unit_minor,trade_date,idempotency_key) VALUES(NULL,''BTC'',''Bitcoin'',''buy'',1,1,CURRENT_DATE,''x'')'; RAISE EXCEPTION 'anon trade insert succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN EXECUTE 'UPDATE public.portfolio_trades SET name=''x'''; RAISE EXCEPTION 'anon trade update succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN EXECUTE 'DELETE FROM public.portfolio_trades'; RAISE EXCEPTION 'anon trade delete succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN EXECUTE 'SELECT id FROM public.trading_journal_entries'; RAISE EXCEPTION 'anon journal read succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN EXECUTE 'INSERT INTO public.trading_journal_entries(user_id,trade_id,entry_date) VALUES(NULL,NULL,CURRENT_DATE)'; RAISE EXCEPTION 'anon journal insert succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN EXECUTE 'UPDATE public.trading_journal_entries SET notes=''x'''; RAISE EXCEPTION 'anon journal update succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN EXECUTE 'DELETE FROM public.trading_journal_entries'; RAISE EXCEPTION 'anon journal delete succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN PERFORM public.create_portfolio_trade(NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL); RAISE EXCEPTION 'anon create trade succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN PERFORM public.close_portfolio_trade(NULL,NULL); RAISE EXCEPTION 'anon close trade succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN PERFORM public.void_portfolio_trade(NULL,NULL); RAISE EXCEPTION 'anon void trade succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN PERFORM public.save_trading_journal_entry(NULL,NULL,NULL,NULL,NULL,NULL); RAISE EXCEPTION 'anon save journal succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  BEGIN PERFORM * FROM public.get_portfolio_trades(false); RAISE EXCEPTION 'anon get trades succeeded'; EXCEPTION WHEN insufficient_privilege THEN v_checks:=v_checks+1; END;
+  IF v_checks<>13 THEN RAISE EXCEPTION 'expected 13 anonymous denials; got %',v_checks; END IF;
+END $$;
+RESET ROLE;
+SELECT 13 AS checks,13 AS passed,0 AS failed;
+ROLLBACK;

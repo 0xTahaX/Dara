@@ -1,0 +1,266 @@
+@import "tailwindcss";
+@import "@fontsource-variable/vazirmatn";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --font-sans: "Vazirmatn Variable", sans-serif;
+  --text-page-title: 2rem;
+  --text-page-title--line-height: 1.25;
+  --text-section-title: 1.125rem;
+  --text-section-title--line-height: 1.5;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.65;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.5;
+  --text-stat: 2rem;
+  --text-stat--line-height: 1.2;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-elevated: var(--elevated);
+  --color-border: var(--border);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-accent: var(--accent);
+  --color-success: var(--success);
+  --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-foreground);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
+  --color-ring: var(--ring);
+  --color-deep-green: var(--deep-green);
+  --color-brand-black: var(--brand-black);
+  --color-brand-white: var(--brand-white);
+  --color-surface-light: var(--surface-light);
+}
+
+:root {
+  color-scheme: light;
+  --deep-green: #082410;
+  --brand-black: #000000;
+  --brand-white: #ffffff;
+  --surface-light: #f5f6f5;
+  --background: #f5f6f5;
+  --foreground: #14231b;
+  --card: #ffffff;
+  --card-foreground: #14231b;
+  --popover: #ffffff;
+  --popover-foreground: #14231b;
+  --elevated: #ffffff;
+  --border: #d9e1dc;
+  --muted: #edf1ee;
+  --muted-foreground: #526158;
+  --primary: #05e64d;
+  --primary-foreground: #062411;
+  --primary-hover: #04c943;
+  --accent: #06e64e;
+  --success: #087a3a;
+  --danger: #c62836;
+  --danger-foreground: #ffffff;
+  --warning: #9a5700;
+  --info: #155eb5;
+  --chart-1: #087a3a;
+  --chart-2: #12966a;
+  --chart-3: #1678c7;
+  --chart-4: #e8a11a;
+  --chart-5: #8254d8;
+  --chart-6: #d34f86;
+  --ring: #07863b;
+}
+
+.dark {
+  color-scheme: dark;
+  --deep-green: #082410;
+  --brand-black: #000000;
+  --brand-white: #ffffff;
+  --surface-light: #f5f6f5;
+  --background: #050b08;
+  --foreground: #f5faf7;
+  --card: #111111;
+  --card-foreground: #f5faf7;
+  --popover: #111111;
+  --popover-foreground: #f5faf7;
+  --elevated: #1c1a1b;
+  --border: #29332e;
+  --muted: #18211b;
+  --muted-foreground: #a5b4aa;
+  --primary: #05e64d;
+  --primary-foreground: #03190a;
+  --primary-hover: #04c943;
+  --accent: #06e64e;
+  --success: #22c879;
+  --danger: #ff6675;
+  --warning: #ffc45d;
+  --info: #63b5ff;
+  --chart-1: #05e64d;
+  --chart-2: #64d5a4;
+  --chart-3: #50a9ff;
+  --chart-4: #ffbd4a;
+  --chart-5: #b58bff;
+  --chart-6: #ff7fa8;
+  --ring: #05e64d;
+}
+
+/* Preview panels lock each palette so light and dark can be reviewed together. */
+.theme-preview.theme-light {
+  color-scheme: light;
+  --background: #f5f6f5;
+  --foreground: #14231b;
+  --card: #ffffff;
+  --card-foreground: #14231b;
+  --popover: #ffffff;
+  --popover-foreground: #14231b;
+  --elevated: #ffffff;
+  --border: #d9e1dc;
+  --muted: #edf1ee;
+  --muted-foreground: #526158;
+  --primary: #05e64d;
+  --primary-foreground: #062411;
+  --primary-hover: #04c943;
+  --accent: #06e64e;
+  --success: #087a3a;
+  --danger: #c62836;
+  --warning: #9a5700;
+  --info: #155eb5;
+  --chart-1: #087a3a;
+  --chart-2: #12966a;
+  --chart-3: #1678c7;
+  --chart-4: #e8a11a;
+  --chart-5: #8254d8;
+  --chart-6: #d34f86;
+  --ring: #07863b;
+}
+
+.theme-preview.theme-dark {
+  color-scheme: dark;
+  --background: #050b08;
+  --foreground: #f5faf7;
+  --card: #111111;
+  --card-foreground: #f5faf7;
+  --popover: #111111;
+  --popover-foreground: #f5faf7;
+  --elevated: #1c1a1b;
+  --border: #29332e;
+  --muted: #18211b;
+  --muted-foreground: #a5b4aa;
+  --primary: #05e64d;
+  --primary-foreground: #03190a;
+  --primary-hover: #04c943;
+  --accent: #06e64e;
+  --success: #22c879;
+  --danger: #ff6675;
+  --warning: #ffc45d;
+  --info: #63b5ff;
+  --chart-1: #05e64d;
+  --chart-2: #64d5a4;
+  --chart-3: #50a9ff;
+  --chart-4: #ffbd4a;
+  --chart-5: #b58bff;
+  --chart-6: #ff7fa8;
+  --ring: #05e64d;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-height: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: "Vazirmatn Variable", sans-serif;
+  font-size: 0.9375rem;
+  line-height: 1.65;
+}
+
+.scrollbar-thin {
+  scrollbar-color: color-mix(in srgb, var(--muted-foreground) 45%, transparent)
+    transparent;
+  scrollbar-width: thin;
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  width: 6px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background-color: color-mix(
+    in srgb,
+    var(--muted-foreground) 40%,
+    transparent
+  );
+}
+
+.scrollbar-thin:hover::-webkit-scrollbar-thumb {
+  background-color: color-mix(
+    in srgb,
+    var(--muted-foreground) 65%,
+    transparent
+  );
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+.font-financial {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.surface-glow {
+  background-image: radial-gradient(
+    ellipse at 100% 0%,
+    color-mix(in srgb, var(--primary) 10%, transparent),
+    transparent 55%
+  );
+}
+
+[data-variant="pills"] [data-state="active"] {
+  border-radius: 9999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: 0 2px 12px color-mix(in srgb, var(--primary) 18%, transparent);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--primary) 36%, transparent);
+}
+
+.dark {
+  --danger-foreground: #24060a;
+}
+
+.theme-preview.theme-light {
+  --danger-foreground: #ffffff;
+}
+
+.theme-preview.theme-dark {
+  --danger-foreground: #24060a;
+}

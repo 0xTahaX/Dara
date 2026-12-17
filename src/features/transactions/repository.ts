@@ -1,0 +1,79 @@
+import { MOCK_TRANSACTIONS } from "./mock-data";
+import type { Transaction } from "./types";
+import { paginateTransactionRows } from "./pagination";
+
+export type TransactionListFilters = {
+  fromDate?: string;
+  toDate?: string;
+  type?: Transaction["type"];
+  categoryId?: string;
+  accountId?: string;
+  query?: string;
+  page?: number;
+  pageSize?: number;
+};
+
+export type TransactionPage = {
+  items: Transaction[];
+  page: number;
+  pageSize: number;
+  total: number;
+};
+
+export interface TransactionsRepository {
+  list(filters?: TransactionListFilters): Promise<Transaction[]>;
+  page?(filters?: TransactionListFilters): Promise<TransactionPage>;
+  create?(input: {
+    type: "income" | "expense";
+    date: string;
+    amountMinor: string;
+    accountId: string;
+    categoryId: string;
+    description: string | null;
+    idempotencyKey: string;
+  }): Promise<string>;
+  transfer?(input: {
+    date: string;
+    amountMinor: string;
+    fromAccountId: string;
+    toAccountId: string;
+    description: string | null;
+    idempotencyKey: string;
+  }): Promise<string>;
+  void?(transactionId: string, reason?: string): Promise<string>;
+  periodTotals?(fromDate: string, toDate: string): Promise<unknown>;
+}
+
+// Exposes mock ledger records behind the future-swappable repository contract.
+export class MockTransactionsRepository implements TransactionsRepository {
+  async list(filters: TransactionListFilters = {}) {
+    return MOCK_TRANSACTIONS.map((transaction) => ({ ...transaction })).filter(
+      (tx) =>
+        (!filters.fromDate || tx.date >= filters.fromDate) &&
+        (!filters.toDate || tx.date <= filters.toDate),
+    );
+  }
+
+  async page(filters: TransactionListFilters = {}): Promise<TransactionPage> {
+    const rows = await this.list(filters);
+    const filtered = rows.filter(
+      (tx) =>
+        (!filters.type || tx.type === filters.type) &&
+        (!filters.categoryId ||
+          (tx.type !== "transfer" && tx.categoryId === filters.categoryId)) &&
+        (!filters.accountId ||
+          (tx.type === "transfer"
+            ? tx.fromAccountId === filters.accountId ||
+              tx.toAccountId === filters.accountId
+            : tx.accountId === filters.accountId)) &&
+        (!filters.query ||
+          tx.description
+            .toLocaleLowerCase("fa-IR")
+            .includes(filters.query.toLocaleLowerCase("fa-IR"))),
+    );
+    return paginateTransactionRows(filtered, filters.page);
+  }
+}
+
+export const transactionsRepository: TransactionsRepository =
+  new MockTransactionsRepository();
