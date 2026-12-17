@@ -30,12 +30,24 @@ for (const colorScheme of ["light", "dark"] as const) {
       const response = await page.goto(route);
       expect(response, `Expected a response for ${route}`).not.toBeNull();
       const results = await new AxeBuilder({ page }).analyze();
-      const failures = results.violations
-        .filter(
-          (violation) =>
-            violation.impact === "serious" || violation.impact === "critical",
-        )
-        .map(({ id, impact, help }) => `${impact} ${id} — ${help}`);
+      const violations = results.violations.filter(
+        (violation) =>
+          violation.impact === "serious" || violation.impact === "critical",
+      );
+      const failures = violations.map(({ id, impact, help, nodes }) => ({
+        id,
+        impact,
+        help,
+        nodes: nodes.map(({ target, failureSummary }) => ({
+          target,
+          failureSummary,
+        })),
+      }));
+      if (failures.length > 0) {
+        process.stdout.write(
+          `::error title=Axe ${route} ${colorScheme}::${JSON.stringify(failures)}\n`,
+        );
+      }
       expect(
         failures,
         `${colorScheme} accessibility issues on ${route}`,
