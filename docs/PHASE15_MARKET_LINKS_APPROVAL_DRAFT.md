@@ -9,6 +9,8 @@ Scope: retain only provider-qualified reference symbols; persist a market-derive
 ## Proposed migration: `20261217150000_phase15_market_links.sql`
 
 ```sql
+BEGIN;
+
 -- Phase 15: owner-selected provider symbols and user-confirmed portfolio marks.
 -- No quote values are stored for assets; valuation history remains the existing source of record.
 
@@ -110,11 +112,14 @@ BEGIN
 END; $$;
 
 CREATE OR REPLACE FUNCTION public.set_asset_market_symbol(
-  p_asset_id uuid, p_market_symbol text
+  p_asset_id uuid, p_market_symbol text, p_currency_code text
 ) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE v_user uuid:=auth.uid(); v_asset public.assets%ROWTYPE;
 BEGIN
   IF v_user IS NULL THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='UNAUTHORIZED'; END IF;
+  IF p_currency_code IS DISTINCT FROM 'IRT' THEN
+    RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='UNSUPPORTED_MARKET_CURRENCY';
+  END IF;
   IF p_market_symbol IS NOT NULL AND p_market_symbol NOT IN (
     'nerkhsanj:dollar','nerkhsanj:euro','nerkhsanj:yuan','nerkhsanj:aed',
     'nerkhsanj:lira','nerkhsanj:pound','nerkhsanj:cad','nerkhsanj:aud',
@@ -127,6 +132,9 @@ BEGIN
   SELECT a.* INTO v_asset FROM public.assets a
     WHERE a.user_id=v_user AND a.id=p_asset_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ASSET_NOT_FOUND'; END IF;
+  IF v_asset.currency_code IS DISTINCT FROM 'IRT' THEN
+    RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='UNSUPPORTED_MARKET_CURRENCY';
+  END IF;
   IF v_asset.archived_at IS NOT NULL THEN
     RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ASSET_ARCHIVED';
   END IF;
@@ -147,19 +155,36 @@ BEGIN
 END; $$;
 
 CREATE OR REPLACE FUNCTION public.set_portfolio_trade_market_symbol(
-  p_trade_id uuid, p_market_symbol text
+  p_trade_id uuid, p_market_symbol text, p_currency_code text
 ) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE v_user uuid:=auth.uid(); v_trade public.portfolio_trades%ROWTYPE;
+  v_expected_symbol text;
 BEGIN
   IF v_user IS NULL THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='UNAUTHORIZED'; END IF;
+  IF p_currency_code IS DISTINCT FROM 'IRT' THEN
+    RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='UNSUPPORTED_MARKET_CURRENCY';
+  END IF;
   IF p_market_symbol IS NOT NULL AND p_market_symbol NOT IN (
     'nobitex:btc-rls','nobitex:eth-rls','nobitex:usdt-rls'
   ) THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='INVALID_MARKET_SYMBOL'; END IF;
   SELECT t.* INTO v_trade FROM public.portfolio_trades t
     WHERE t.user_id=v_user AND t.id=p_trade_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='TRADE_NOT_FOUND'; END IF;
+  IF v_trade.currency_code IS DISTINCT FROM 'IRT' THEN
+    RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='UNSUPPORTED_MARKET_CURRENCY';
+  END IF;
   IF v_trade.voided_at IS NOT NULL THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='TRADE_VOIDED'; END IF;
   IF v_trade.trade_status<>'open' THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='TRADE_NOT_OPEN'; END IF;
+  v_expected_symbol:=CASE pg_catalog.upper(pg_catalog.btrim(v_trade.symbol))
+    WHEN 'BTC' THEN 'nobitex:btc-rls'
+    WHEN 'ETH' THEN 'nobitex:eth-rls'
+    WHEN 'USDT' THEN 'nobitex:usdt-rls'
+    ELSE NULL
+  END;
+  IF p_market_symbol IS NOT NULL
+     AND (v_expected_symbol IS NULL OR p_market_symbol IS DISTINCT FROM v_expected_symbol) THEN
+    RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='TRADE_MARKET_SYMBOL_MISMATCH';
+  END IF;
   IF v_trade.market_symbol IS DISTINCT FROM p_market_symbol THEN
     UPDATE public.portfolio_trades SET market_symbol=p_market_symbol,
       mark_price_per_unit_minor=NULL,mark_price_on=NULL,
@@ -188,15 +213,20 @@ END; $$;
 
 CREATE OR REPLACE FUNCTION public.set_portfolio_trade_mark_price(
   p_trade_id uuid,
+  p_currency_code text,
   p_mark_price_per_unit_minor text,
   p_mark_price_on date,
   p_mark_price_source text DEFAULT NULL,
   p_mark_price_fetched_at timestamptz DEFAULT NULL
 ) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE v_user uuid:=auth.uid(); v_trade public.portfolio_trades%ROWTYPE;
-  v_price numeric; v_today date:=(pg_catalog.statement_timestamp() AT TIME ZONE 'Asia/Tehran')::date;
+  v_price numeric; v_expected_symbol text;
+  v_today date:=(pg_catalog.statement_timestamp() AT TIME ZONE 'Asia/Tehran')::date;
 BEGIN
   IF v_user IS NULL THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='UNAUTHORIZED'; END IF;
+  IF p_currency_code IS DISTINCT FROM 'IRT' THEN
+    RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='UNSUPPORTED_MARKET_CURRENCY';
+  END IF;
   IF p_mark_price_per_unit_minor IS NULL THEN
     IF p_mark_price_on IS NOT NULL OR p_mark_price_source IS NOT NULL
        OR p_mark_price_fetched_at IS NOT NULL THEN
@@ -221,36 +251,56 @@ BEGIN
   SELECT t.* INTO v_trade FROM public.portfolio_trades t
     WHERE t.user_id=v_user AND t.id=p_trade_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='TRADE_NOT_FOUND'; END IF;
+  IF v_trade.currency_code IS DISTINCT FROM 'IRT' THEN
+    RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='UNSUPPORTED_MARKET_CURRENCY';
+  END IF;
   IF v_trade.voided_at IS NOT NULL THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='TRADE_VOIDED'; END IF;
   IF v_trade.trade_status<>'open' THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='TRADE_NOT_OPEN'; END IF;
+  v_expected_symbol:=CASE pg_catalog.upper(pg_catalog.btrim(v_trade.symbol))
+    WHEN 'BTC' THEN 'nobitex:btc-rls'
+    WHEN 'ETH' THEN 'nobitex:eth-rls'
+    WHEN 'USDT' THEN 'nobitex:usdt-rls'
+    ELSE NULL
+  END;
   IF v_trade.market_symbol IS NULL AND p_mark_price_per_unit_minor IS NOT NULL THEN
     RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='MARKET_SYMBOL_REQUIRED';
+  END IF;
+  IF p_mark_price_per_unit_minor IS NOT NULL
+     AND (v_expected_symbol IS NULL OR v_trade.market_symbol IS DISTINCT FROM v_expected_symbol) THEN
+    RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='TRADE_MARKET_SYMBOL_MISMATCH';
   END IF;
   IF p_mark_price_source='Nobitex' AND v_trade.market_symbol NOT LIKE 'nobitex:%' THEN
     RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='INVALID_MARK_PROVENANCE';
   END IF;
-  UPDATE public.portfolio_trades SET
-    mark_price_per_unit_minor=v_price,mark_price_on=p_mark_price_on,
-    mark_price_source=p_mark_price_source,mark_price_fetched_at=p_mark_price_fetched_at
-    WHERE user_id=v_user AND id=p_trade_id;
+  IF ROW(v_trade.mark_price_per_unit_minor,v_trade.mark_price_on,
+         v_trade.mark_price_source,v_trade.mark_price_fetched_at)
+     IS DISTINCT FROM
+     ROW(v_price,p_mark_price_on,p_mark_price_source,p_mark_price_fetched_at) THEN
+    UPDATE public.portfolio_trades SET
+      mark_price_per_unit_minor=v_price,mark_price_on=p_mark_price_on,
+      mark_price_source=p_mark_price_source,mark_price_fetched_at=p_mark_price_fetched_at
+      WHERE user_id=v_user AND id=p_trade_id;
+  END IF;
   RETURN p_trade_id;
 END; $$;
 
-REVOKE ALL ON FUNCTION public.set_asset_market_symbol(uuid,text) FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON FUNCTION public.set_asset_market_symbol(uuid,text,text) FROM PUBLIC,anon,authenticated,service_role;
 REVOKE ALL ON FUNCTION public.get_asset_market_symbols() FROM PUBLIC,anon,authenticated,service_role;
-REVOKE ALL ON FUNCTION public.set_portfolio_trade_market_symbol(uuid,text) FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON FUNCTION public.set_portfolio_trade_market_symbol(uuid,text,text) FROM PUBLIC,anon,authenticated,service_role;
 REVOKE ALL ON FUNCTION public.get_portfolio_market_data() FROM PUBLIC,anon,authenticated,service_role;
-REVOKE ALL ON FUNCTION public.set_portfolio_trade_mark_price(uuid,text,date,text,timestamptz) FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION public.set_asset_market_symbol(uuid,text) TO authenticated;
+REVOKE ALL ON FUNCTION public.set_portfolio_trade_mark_price(uuid,text,text,date,text,timestamptz) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.set_asset_market_symbol(uuid,text,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_asset_market_symbols() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.set_portfolio_trade_market_symbol(uuid,text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.set_portfolio_trade_market_symbol(uuid,text,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_portfolio_market_data() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.set_portfolio_trade_mark_price(uuid,text,date,text,timestamptz) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.set_portfolio_trade_mark_price(uuid,text,text,date,text,timestamptz) TO authenticated;
+
+COMMIT;
 ```
 
 ## New stable error codes
 
-`INVALID_MARKET_SYMBOL`, `INVALID_MARK_PRICE`, `INVALID_MARK_DATE`, `INVALID_MARK_PROVENANCE`, `TRADE_NOT_OPEN`, `MARKET_SYMBOL_REQUIRED`. Existing `UNAUTHORIZED`, `ASSET_NOT_FOUND`, `ASSET_ARCHIVED`, `TRADE_NOT_FOUND`, and `TRADE_VOIDED` are reused.
+`INVALID_MARKET_SYMBOL`, `UNSUPPORTED_MARKET_CURRENCY`, `TRADE_MARKET_SYMBOL_MISMATCH`, `INVALID_MARK_PRICE`, `INVALID_MARK_DATE`, `INVALID_MARK_PROVENANCE`, `TRADE_NOT_OPEN`, `MARKET_SYMBOL_REQUIRED`. Existing `UNAUTHORIZED`, `ASSET_NOT_FOUND`, `ASSET_ARCHIVED`, `TRADE_NOT_FOUND`, and `TRADE_VOIDED` are reused.
 
 ## Rollback draft (only before any user has saved a symbol or mark)
 
@@ -269,11 +319,11 @@ BEGIN
   END IF;
 END; $$;
 
-DROP FUNCTION public.set_portfolio_trade_mark_price(uuid,text,date,text,timestamptz);
+DROP FUNCTION public.set_portfolio_trade_mark_price(uuid,text,text,date,text,timestamptz);
 DROP FUNCTION public.get_portfolio_market_data();
-DROP FUNCTION public.set_portfolio_trade_market_symbol(uuid,text);
+DROP FUNCTION public.set_portfolio_trade_market_symbol(uuid,text,text);
 DROP FUNCTION public.get_asset_market_symbols();
-DROP FUNCTION public.set_asset_market_symbol(uuid,text);
+DROP FUNCTION public.set_asset_market_symbol(uuid,text,text);
 
 -- Restore the original Phase 13 mutation guard exactly.
 CREATE OR REPLACE FUNCTION public.guard_portfolio_trade_mutation()
@@ -324,6 +374,6 @@ COMMIT;
 
 ## Verification required after separate owner approval (not run)
 
-The proposed `supabase/tests/27-phase15-market-links.sql` checks all five RPCs are denied to `anon`; synthetic owner A can set/read only their supported symbols; owner B cannot set/read A's asset/trade; invalid sources are rejected; closed/void trades reject linking/mark writes; switching a trade symbol clears its former mark; marks require a symbol, valid IRT integer amount, nonfuture date and paired provenance; retrying the same confirmed mark is stable; direct authenticated DML remains denied; and no ledger rows change. It currently has 19 authenticated assertions plus five anonymous-denial checks (24 total). The complete post-approval run must additionally verify archived assets, existing portfolio close/void/journal and asset-valuation RPC behavior, no balance/valuation regressions, and zero synthetic rows after `ROLLBACK`; rerun the entire existing SQL suite and inventory checks.
+The proposed `supabase/tests/27-phase15-market-links.sql` checks all five RPCs are denied to `anon`; synthetic owner A can set/read only their supported symbols; owner B cannot set/read A's asset/trade; invalid sources are rejected; closed/void trades reject linking/mark writes; switching a trade symbol clears its former mark; marks require a symbol, valid IRT integer amount, nonfuture date and paired provenance; retrying the same confirmed mark is stable; direct authenticated DML remains denied; and no ledger rows change. It currently has 31 authenticated assertions plus five anonymous-denial checks (36 total), including archived-asset refusal, USD/IRR rejection and exact BTC/ETH/USDT trade-symbol matching. The complete post-approval run must additionally verify existing portfolio close/void/journal and asset-valuation RPC behavior, no balance/valuation regressions, and zero synthetic rows after `ROLLBACK`; rerun the entire existing SQL suite and inventory checks.
 
 **No migration has been executed.**

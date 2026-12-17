@@ -32,6 +32,7 @@ export interface AssetsRepository {
   setMarketSymbol(
     assetId: string,
     marketSymbol: string | null,
+    currencyCode: string,
   ): Promise<string>;
   addValuation(input: AddAssetValuationInput): Promise<string>;
   create(input: CreateAssetInput): Promise<string>;
@@ -67,9 +68,11 @@ export class MockAssetsRepository implements AssetsRepository {
   async setMarketSymbol(
     assetId: string,
     marketSymbol: string | null,
+    currencyCode: string,
   ): Promise<string> {
     void assetId;
     void marketSymbol;
+    void currencyCode;
     throw new Error("نماد بازار فقط با اتصال پایگاه داده فعال است.");
   }
 

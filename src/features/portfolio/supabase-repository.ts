@@ -10,6 +10,7 @@ import type {
   SaveJournalInput,
   PortfolioMarketData,
   SetTradeMarkInput,
+  SetTradeMarketSymbolInput,
 } from "./repository";
 
 const uuid = z.string().uuid();
@@ -145,13 +146,14 @@ export class SupabasePortfolioRepository implements PortfolioRepository {
       ),
     };
   }
-  async setMarketSymbol(tradeId: string, marketSymbol: string | null) {
+  async setMarketSymbol(input: SetTradeMarketSymbolInput) {
     const supabase = await ownerClient();
     const { data, error } = await supabase.rpc(
       "set_portfolio_trade_market_symbol",
       {
-        p_trade_id: tradeId,
-        p_market_symbol: marketSymbol,
+        p_trade_id: input.tradeId,
+        p_market_symbol: input.marketSymbol,
+        p_currency_code: input.currencyCode,
       },
     );
     if (error) throw error;
@@ -163,6 +165,7 @@ export class SupabasePortfolioRepository implements PortfolioRepository {
       "set_portfolio_trade_mark_price",
       {
         p_trade_id: input.tradeId,
+        p_currency_code: input.currencyCode,
         p_mark_price_per_unit_minor: input.markPriceMinor,
         p_mark_price_on: input.markPriceOn,
         p_mark_price_source: input.source,

@@ -13,8 +13,11 @@ import { formatJalaliDate } from "@/lib/format/dates";
 import { formatNumberFa } from "@/lib/format/numbers";
 import {
   decimalToMinor,
+  expectedTradeMarketSymbol,
   formatMarketFetchedAt,
+  TRADE_MARKET_SYMBOLS,
   getMarketQuote,
+  isIrtMarketCurrency,
 } from "@/lib/market-data/market-link";
 import type { Trade } from "@/features/portfolio/types";
 import type {
@@ -28,21 +31,34 @@ export function TradeMarketControls({
   provider,
   linksAvailable,
   today,
+  currencyCode: providedCurrencyCode,
 }: {
   trade: Trade;
   quotes: MarketQuote[];
   provider: ProviderMarketSnapshot | undefined;
   linksAvailable: boolean;
   today: string;
+  currencyCode?: string;
 }) {
   const router = useRouter();
-  const [selection, setSelection] = useState(trade.marketSymbol ?? "");
+  const currencyCode = providedCurrencyCode ?? trade.pricePerUnit.currency;
+  const expectedSymbol = expectedTradeMarketSymbol(trade.symbol);
+  const currencyEligible = isIrtMarketCurrency(currencyCode);
+  const symbolEligible = currencyEligible && expectedSymbol !== null;
+  const [selection, setSelection] = useState(
+    trade.marketSymbol && trade.marketSymbol === expectedSymbol
+      ? trade.marketSymbol
+      : "",
+  );
   const [price, setPrice] = useState("");
   const [showMark, setShowMark] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState(false);
   const [pending, startTransition] = useTransition();
-  const quote = getMarketQuote(quotes, selection);
+  const quote =
+    symbolEligible && selection === expectedSymbol
+      ? getMarketQuote(quotes, selection)
+      : undefined;
   const fresh = Boolean(quote && !quote.stale && provider?.status === "ok");
 
   function setSymbol(event: React.FormEvent<HTMLFormElement>) {
@@ -50,6 +66,7 @@ export function TradeMarketControls({
     startTransition(async () => {
       const result = await setPortfolioTradeMarketSymbolAction({
         tradeId: trade.id,
+        currencyCode,
         marketSymbol: selection || null,
       });
       setError(!result.ok);
@@ -74,6 +91,7 @@ export function TradeMarketControls({
     startTransition(async () => {
       const result = await savePortfolioMarkPriceAction({
         tradeId: trade.id,
+        currencyCode,
         markPriceMinor: price,
         markPriceOn: today,
         source: "Nobitex",
@@ -102,13 +120,17 @@ export function TradeMarketControls({
             id={`trade-market-${trade.id}`}
             value={selection}
             onChange={(event) => setSelection(event.target.value)}
-            disabled={!linksAvailable || pending}
+            disabled={!linksAvailable || !symbolEligible || pending}
             className="border-input bg-background h-10 w-full rounded-md border px-3 text-sm"
           >
             <option value="">بدون اتصال به بازار</option>
-            <option value="nobitex:btc-rls">BTC/RLS · بیت‌کوین</option>
-            <option value="nobitex:eth-rls">ETH/RLS · اتریوم</option>
-            <option value="nobitex:usdt-rls">USDT/RLS · تتر</option>
+            {TRADE_MARKET_SYMBOLS.filter(
+              ([symbol]) => symbol === expectedSymbol,
+            ).map(([symbol, label]) => (
+              <option key={symbol} value={symbol}>
+                {label}
+              </option>
+            ))}
           </select>
         </div>
         <Button
@@ -116,6 +138,7 @@ export function TradeMarketControls({
           variant="outline"
           disabled={
             !linksAvailable ||
+            !symbolEligible ||
             pending ||
             selection === (trade.marketSymbol ?? "")
           }
@@ -123,6 +146,16 @@ export function TradeMarketControls({
           ذخیرهٔ نماد
         </Button>
       </form>
+      {!currencyEligible && (
+        <p role="alert" className="text-caption text-warning">
+          اتصال بازار و ثبت mark فقط برای معاملات با واحد پول IRT مجاز است.
+        </p>
+      )}
+      {currencyEligible && !expectedSymbol && (
+        <p role="alert" className="text-caption text-warning">
+          برای این نماد معامله بازار Nobitex متناظر پشتیبانی نمی‌شود.
+        </p>
+      )}
       {!linksAvailable && (
         <p className="text-caption text-muted-foreground">
           اتصال نمادها و نشان‌گذاری پس از اعمال migration تأییدشده فعال می‌شود؛

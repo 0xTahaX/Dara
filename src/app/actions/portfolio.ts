@@ -59,6 +59,10 @@ async function run(operation: () => Promise<string>) {
       INVALID_VOID_REASON: "برای ابطال، دلیل معتبری وارد کنید.",
       TRADE_ALREADY_VOID: "این معامله قبلاً باطل شده است.",
       INVALID_MARKET_SYMBOL: "نماد بازار انتخاب‌شده پشتیبانی نمی‌شود.",
+      TRADE_MARKET_SYMBOL_MISMATCH:
+        "نماد بازار باید با نماد همین معامله مطابقت داشته باشد.",
+      UNSUPPORTED_MARKET_CURRENCY:
+        "اتصال بازار و ثبت قیمت فقط برای معاملات با واحد پول تومان (IRT) مجاز است.",
       TRADE_NOT_OPEN: "فقط برای معاملهٔ باز می‌توان نماد یا قیمت مرجع ثبت کرد.",
       MARKET_SYMBOL_REQUIRED: "ابتدا نماد بازار را به معامله متصل کنید.",
       INVALID_MARK_PRICE: "قیمت بازار معتبر نیست.",
@@ -160,6 +164,7 @@ export async function setPortfolioTradeMarketSymbolAction(input: unknown) {
   const parsed = z
     .object({
       tradeId: uuid,
+      currencyCode: z.enum(["IRT", "USD", "IRR"]),
       marketSymbol: z
         .string()
         .nullable()
@@ -172,12 +177,15 @@ export async function setPortfolioTradeMarketSymbolAction(input: unknown) {
     .safeParse(input);
   if (!parsed.success)
     return { ok: false as const, message: "نماد بازار انتخاب‌شده معتبر نیست." };
+  if (parsed.data.currencyCode !== "IRT")
+    return {
+      ok: false as const,
+      message:
+        "اتصال بازار و ثبت قیمت فقط برای معاملات با واحد پول تومان (IRT) مجاز است.",
+    };
   return run(() =>
     getRepositories().then((repos) =>
-      repos.portfolio.setMarketSymbol(
-        parsed.data.tradeId,
-        parsed.data.marketSymbol,
-      ),
+      repos.portfolio.setMarketSymbol(parsed.data),
     ),
   );
 }
@@ -186,6 +194,7 @@ export async function savePortfolioMarkPriceAction(input: unknown) {
   const parsed = z
     .object({
       tradeId: uuid,
+      currencyCode: z.enum(["IRT", "USD", "IRR"]),
       markPriceMinor: z
         .string()
         .max(38)
@@ -217,6 +226,12 @@ export async function savePortfolioMarkPriceAction(input: unknown) {
       10n ** 38n
   )
     return { ok: false as const, message: "قیمت یا زمان دریافت معتبر نیست." };
+  if (parsed.data.currencyCode !== "IRT")
+    return {
+      ok: false as const,
+      message:
+        "اتصال بازار و ثبت قیمت فقط برای معاملات با واحد پول تومان (IRT) مجاز است.",
+    };
   if (parsed.data.markPriceOn && parsed.data.markPriceOn > getTodayIso())
     return {
       ok: false as const,

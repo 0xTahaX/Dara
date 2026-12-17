@@ -32,8 +32,14 @@ export type PortfolioMarketData = {
     }
   >;
 };
+export type SetTradeMarketSymbolInput = {
+  tradeId: string;
+  marketSymbol: string | null;
+  currencyCode: string;
+};
 export type SetTradeMarkInput = {
   tradeId: string;
+  currencyCode: string;
   markPriceMinor: string | null;
   markPriceOn: string | null;
   source: string | null;
@@ -74,10 +80,7 @@ export function applyPortfolioMarketData(
 export interface PortfolioRepository {
   listTrades(): Promise<Trade[]>;
   marketData(): Promise<PortfolioMarketData>;
-  setMarketSymbol(
-    tradeId: string,
-    marketSymbol: string | null,
-  ): Promise<string>;
+  setMarketSymbol(input: SetTradeMarketSymbolInput): Promise<string>;
   setMarkPrice(input: SetTradeMarkInput): Promise<string>;
   create(input: CreatePortfolioTradeInput): Promise<string>;
   saveJournal(input: SaveJournalInput): Promise<string>;
@@ -100,12 +103,8 @@ export class MockPortfolioRepository implements PortfolioRepository {
   async marketData(): Promise<PortfolioMarketData> {
     return { available: false, byTradeId: {} };
   }
-  async setMarketSymbol(
-    tradeId: string,
-    marketSymbol: string | null,
-  ): Promise<string> {
-    void tradeId;
-    void marketSymbol;
+  async setMarketSymbol(input: SetTradeMarketSymbolInput): Promise<string> {
+    void input;
     throw new Error("نماد بازار فقط با اتصال پایگاه داده فعال است.");
   }
   async setMarkPrice(input: SetTradeMarkInput): Promise<string> {

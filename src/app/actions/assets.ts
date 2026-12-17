@@ -65,6 +65,8 @@ function messageFor(error: unknown) {
       "درخواست تکراری با اطلاعات متفاوت بود؛ دوباره تلاش کنید.",
     UNAUTHORIZED: "برای ثبت دارایی وارد حساب شوید.",
     INVALID_MARKET_SYMBOL: "نماد بازار انتخاب‌شده پشتیبانی نمی‌شود.",
+    UNSUPPORTED_MARKET_CURRENCY:
+      "اتصال بازار فقط برای دارایی‌های با واحد پول تومان (IRT) مجاز است.",
     ASSET_NOT_FOUND: "دارایی پیدا نشد.",
     ASSET_ARCHIVED: "دارایی بایگانی‌شده قابل تغییر نیست.",
   };
@@ -76,6 +78,7 @@ export async function setAssetMarketSymbolAction(value: unknown) {
   const parsed = z
     .object({
       assetId: z.string().uuid(),
+      currencyCode: z.enum(["IRT", "USD", "IRR"]),
       marketSymbol: z
         .string()
         .nullable()
@@ -88,6 +91,12 @@ export async function setAssetMarketSymbolAction(value: unknown) {
     .safeParse(value);
   if (!parsed.success)
     return { ok: false as const, message: "نماد بازار انتخاب‌شده معتبر نیست." };
+  if (parsed.data.currencyCode !== "IRT")
+    return {
+      ok: false as const,
+      message:
+        "اتصال بازار فقط برای دارایی‌های با واحد پول تومان (IRT) مجاز است.",
+    };
   try {
     if (!isE2eAuthBypassEnabled() && !(await getVerifiedAuthUser()))
       throw new Error("UNAUTHORIZED");
@@ -95,6 +104,7 @@ export async function setAssetMarketSymbolAction(value: unknown) {
     const id = await repositories.assets.setMarketSymbol(
       parsed.data.assetId,
       parsed.data.marketSymbol,
+      parsed.data.currencyCode,
     );
     for (const route of ["/assets", "/dashboard", "/reports"])
       revalidatePath(route);
@@ -108,6 +118,7 @@ export async function addAssetValuationAction(value: unknown) {
   const parsed = z
     .object({
       assetId: z.string().uuid(),
+      currencyCode: z.enum(["IRT", "USD", "IRR"]),
       amountMinor: z
         .string()
         .max(38)
@@ -122,6 +133,11 @@ export async function addAssetValuationAction(value: unknown) {
     BigInt(parsed.success ? parsed.data.amountMinor : "0") >= 10n ** 38n
   )
     return { ok: false as const, message: "مبلغ ارزش‌گذاری معتبر نیست." };
+  if (parsed.data.currencyCode !== "IRT")
+    return {
+      ok: false as const,
+      message: "ثبت ارزش با نرخ بازار فقط برای دارایی IRT مجاز است.",
+    };
   if (parsed.data.valuedOn > getTodayIso())
     return {
       ok: false as const,

@@ -387,6 +387,7 @@ export function AssetsPageClient({
                     {asset.category !== "cash" && (
                       <AssetMarketControls
                         assetId={asset.id}
+                        currencyCode={asset.value.currency}
                         marketSymbol={asset.marketSymbol}
                         quantity={asset.quantityDecimal}
                         unit={asset.unit}

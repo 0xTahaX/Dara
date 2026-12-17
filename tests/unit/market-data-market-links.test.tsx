@@ -87,6 +87,7 @@ describe("market-link math and confirmed-save UI", () => {
     render(
       <AssetMarketControls
         assetId="00000000-0000-4000-8000-000000000002"
+        currencyCode="IRT"
         marketSymbol={quote.symbol}
         quantity="1.5"
         unit="عدد"
@@ -107,6 +108,7 @@ describe("market-link math and confirmed-save UI", () => {
       expect(addValuation).toHaveBeenCalledWith(
         expect.objectContaining({
           assetId: "00000000-0000-4000-8000-000000000002",
+          currencyCode: "IRT",
           amountMinor: "431370",
           valuedOn: "2026-12-17",
           note: expect.stringContaining("نرخ‌سنج"),
@@ -120,6 +122,7 @@ describe("market-link math and confirmed-save UI", () => {
     render(
       <AssetMarketControls
         assetId="00000000-0000-4000-8000-000000000002"
+        currencyCode="IRT"
         marketSymbol={quote.symbol}
         quantity="1.5"
         quotes={[staleQuote]}
@@ -133,6 +136,78 @@ describe("market-link math and confirmed-save UI", () => {
     ).toBeNull();
     expect(screen.getByText(/نرخ تازه نیست/)).toBeTruthy();
   });
+
+  it.each(["USD", "IRR"])(
+    "disables asset market linkage for %s assets",
+    (currencyCode) => {
+      render(
+        <AssetMarketControls
+          assetId="00000000-0000-4000-8000-000000000002"
+          currencyCode={currencyCode}
+          marketSymbol={quote.symbol}
+          quantity="1.5"
+          quotes={[quote]}
+          provider={goodProvider}
+          linksAvailable
+          today="2026-12-17"
+        />,
+      );
+      expect(screen.getByLabelText("نماد نرخ مرجع")).toBeDisabled();
+      expect(screen.getByRole("button", { name: "ذخیرهٔ نماد" })).toBeDisabled();
+      expect(
+        screen.queryByRole("button", { name: "ثبت ارزش از قیمت بازار" }),
+      ).toBeNull();
+      expect(screen.getByRole("alert").textContent).toContain("IRT");
+    },
+  );
+
+  it.each(["USD", "IRR"])(
+    "disables trade market marks for %s trades",
+    (currencyCode) => {
+      render(
+        <TradeMarketControls
+          trade={makeTrade()}
+          currencyCode={currencyCode}
+          quotes={[quote]}
+          provider={goodProvider}
+          linksAvailable
+          today="2026-12-17"
+        />,
+      );
+      expect(screen.getByLabelText("بازار مرجع Nobitex")).toBeDisabled();
+      expect(screen.getByRole("button", { name: "ذخیرهٔ نماد" })).toBeDisabled();
+      expect(
+        screen.queryByRole("button", { name: "به‌روزرسانی قیمت بازار" }),
+      ).toBeNull();
+      expect(screen.getByRole("alert").textContent).toContain("IRT");
+    },
+  );
+
+  it.each([
+    ["BTC", "nobitex:btc-rls"],
+    ["ETH", "nobitex:eth-rls"],
+    ["USDT", "nobitex:usdt-rls"],
+  ])(
+    "offers only the matching Nobitex market for %s",
+    (symbol, marketSymbol) => {
+      render(
+        <TradeMarketControls
+          trade={makeTrade({ symbol, marketSymbol: null })}
+          quotes={[]}
+          provider={goodProvider}
+          linksAvailable
+          today="2026-12-17"
+        />,
+      );
+      expect(
+        screen.getByRole("option", { name: "بدون اتصال به بازار" }),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole("option", { name: /BTC|ETH|USDT/ }),
+      ).toHaveAttribute("value", marketSymbol);
+      expect(screen.getAllByRole("option")).toHaveLength(2);
+    },
+  );
 
   it("pre-fills and confirms a Nobitex mark without treating fetched time as trade time", async () => {
     const nobitexQuote: MarketQuote = {
@@ -169,6 +244,7 @@ describe("market-link math and confirmed-save UI", () => {
       expect(saveMark).toHaveBeenCalledWith(
         expect.objectContaining({
           tradeId: "00000000-0000-4000-8000-000000000001",
+          currencyCode: "IRT",
           markPriceMinor: "294511",
           markPriceOn: "2026-12-17",
           source: "Nobitex",

@@ -35,6 +35,20 @@ export const TRADE_MARKET_SYMBOLS = [
   ["nobitex:usdt-rls", "USDT/RLS · تتر"],
 ] as const;
 
+const tradeSymbolMap: Readonly<Record<string, string>> = {
+  BTC: "nobitex:btc-rls",
+  ETH: "nobitex:eth-rls",
+  USDT: "nobitex:usdt-rls",
+};
+
+export function expectedTradeMarketSymbol(symbol: string): string | null {
+  return tradeSymbolMap[symbol.trim().toUpperCase()] ?? null;
+}
+
+export function isIrtMarketCurrency(currencyCode: string): boolean {
+  return currencyCode === "IRT";
+}
+
 function decimalParts(
   text: string,
 ): { coefficient: bigint; scale: number } | null {

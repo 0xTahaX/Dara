@@ -14,6 +14,7 @@ import {
   ASSET_MARKET_SYMBOLS,
   formatMarketFetchedAt,
   getMarketQuote,
+  isIrtMarketCurrency,
   multiplyDecimalToMinor,
 } from "@/lib/market-data/market-link";
 import type {
@@ -23,6 +24,7 @@ import type {
 
 export function AssetMarketControls({
   assetId,
+  currencyCode,
   marketSymbol,
   quantity,
   unit,
@@ -32,6 +34,7 @@ export function AssetMarketControls({
   today,
 }: {
   assetId: string;
+  currencyCode: string;
   marketSymbol?: string | null;
   quantity?: string;
   unit?: string;
@@ -48,7 +51,10 @@ export function AssetMarketControls({
   const [error, setError] = useState(false);
   const [pending, startTransition] = useTransition();
   const idempotency = useIdempotencyKey();
-  const quote = getMarketQuote(quotes, selection);
+  const currencyEligible = isIrtMarketCurrency(currencyCode);
+  const quote = currencyEligible
+    ? getMarketQuote(quotes, selection)
+    : undefined;
   const valuationMinor =
     quote && quantity ? multiplyDecimalToMinor(quote.price, quantity) : null;
   const quoteIsFresh = Boolean(
@@ -69,6 +75,7 @@ export function AssetMarketControls({
     startTransition(async () => {
       const result = await setAssetMarketSymbolAction({
         assetId,
+        currencyCode,
         marketSymbol: selection || null,
       });
       setError(!result.ok);
@@ -85,7 +92,13 @@ export function AssetMarketControls({
   function submitValuation(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!quote || !quoteIsFresh || !amount || !note) return;
-    const payload = { assetId, amountMinor: amount, valuedOn: today, note };
+    const payload = {
+      assetId,
+      currencyCode,
+      amountMinor: amount,
+      valuedOn: today,
+      note,
+    };
     startTransition(async () => {
       const result = await addAssetValuationAction({
         ...payload,
@@ -117,7 +130,7 @@ export function AssetMarketControls({
             id={`asset-market-${assetId}`}
             value={selection}
             onChange={(event) => setSelection(event.target.value)}
-            disabled={!linksAvailable || pending}
+            disabled={!linksAvailable || !currencyEligible || pending}
             className="border-input bg-background h-10 w-full rounded-md border px-3 text-sm"
           >
             <option value="">بدون اتصال به نرخ</option>
@@ -132,12 +145,20 @@ export function AssetMarketControls({
           type="submit"
           variant="outline"
           disabled={
-            !linksAvailable || pending || selection === (marketSymbol ?? "")
+            !linksAvailable ||
+            !currencyEligible ||
+            pending ||
+            selection === (marketSymbol ?? "")
           }
         >
           ذخیرهٔ نماد
         </Button>
       </form>
+      {!currencyEligible && (
+        <p role="alert" className="text-caption text-warning">
+          اتصال بازار فقط برای دارایی‌های با واحد پول IRT فعال است.
+        </p>
+      )}
       {!linksAvailable && (
         <p className="text-caption text-muted-foreground">
           اتصال نمادها پس از اعمال migration تأییدشده فعال می‌شود؛ در حال حاضر

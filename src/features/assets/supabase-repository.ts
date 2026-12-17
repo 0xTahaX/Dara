@@ -165,11 +165,16 @@ export class SupabaseAssetsRepository implements AssetsRepository {
     };
   }
 
-  async setMarketSymbol(assetId: string, marketSymbol: string | null) {
+  async setMarketSymbol(
+    assetId: string,
+    marketSymbol: string | null,
+    currencyCode: string,
+  ) {
     const supabase = await ownerClient();
     const { data, error } = await supabase.rpc("set_asset_market_symbol", {
       p_asset_id: assetId,
       p_market_symbol: marketSymbol,
+      p_currency_code: currencyCode,
     });
     if (error) throw error;
     return uuidResult.parse(data);
