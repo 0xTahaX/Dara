@@ -1,6 +1,6 @@
 # Phase 16-B security review
 
-**Status:** Phase 16-B implementation is on `arena/2f1b08c4-dara` and its migration is applied to Dara Development only (history version `20261217172345`). SQL audit 29 passed and integrity contract 30 passed all nine assertions in rollback-only transactions. Production has not been touched. PR #39 remains a draft; CI (including Playwright axe) passes. The full per-RPC cross-owner matrix and Vercel Firewall configuration remain outstanding; do not call the phase fully validated or merge until those are dispositioned with the owner.
+**Status:** Phase 16-B implementation was merged by PR #39; its migration is applied to Dara Development only (history version `20261217172345`). SQL audit 29 and integrity contract 30 previously passed; a fresh read-only catalog check confirms 19/19 forced-RLS tables, 19/19 Auth cascades, 64/64 authenticated RPC definer contracts, and no authenticated direct-DML table grants. Production has not been touched. The full per-RPC cross-owner matrix and Vercel Firewall configuration remain outstanding; do not call the phase fully validated or release until those are dispositioned with the owner.
 
 ## Evidence and current baseline
 
@@ -84,7 +84,7 @@ Source audit found no service-role key use, no token-bearing localStorage flow, 
 
 Existing rollback contracts cover representative ownership/read/write cases in `supabase/tests/02-rls-owner-isolation.sql`, `07-mass-assignment.sql`, `13-installment-crud-contract.sql`, `16-goals-owner-security.sql`, `20-debt-rpc-contract.sql`, `22-assets-contract.sql`, `24-portfolio-contract.sql`, `26-notes-notifications-contract.sql`, `27-phase15-market-links.sql`, and `28-phase16a-database-contract.sql`. The new catalog audit checks all 19 tables for forced RLS, direct DML denial, and Auth cascade, and the RPC manifest checks the whole authenticated API surface.
 
-**Important gap:** these existing behavioral tests are not a complete pairwise cross-user invocation of every one of the 64 RPCs and every table. The full Phase 16-B cross-user matrix remains unverified and must not be represented as passed. It requires owner-A fixtures and per-RPC valid call signatures/results, not only catalog/source checks. No matrix was run on Development in this work interval.
+**Important gap:** these existing behavioral tests are not a complete pairwise cross-user invocation of every one of the 64 RPCs and every table. The full Phase 16-B cross-user matrix remains unverified and must not be represented as passed. It requires owner-A fixtures and per-RPC valid call signatures/results, not only catalog/source checks. No cross-owner matrix was run on Development in this work interval; only a read-only catalog audit was refreshed.
 
 ## Abuse, supply chain, accessibility, performance
 
@@ -94,10 +94,10 @@ Existing rollback contracts cover representative ownership/read/write cases in `
 - Build output was inspected after the successful production build: `.next/static/chunks` totals about 2.1 MiB uncompressed; the largest emitted JS chunk is about 424 KiB (CSS about 60 KiB). No prior Phase 16-B bundle baseline or configured budget exists, so no regression comparison is claimed.
 - Real-database E2E remains skipped because no dedicated staging project and test-user credentials were supplied.
 
-## Required verification before merge
+## Required verification before release
 
 1. **Done:** the owner-approved migration was applied only to Dara Development; migration history records `phase16b_security_integrity` at `20261217172345`. Production was not changed.
 2. **Done:** SQL audit 29 passed against Development (19-table / 64-RPC manifest); SQL integrity contract 30 passed all nine assertions in a `BEGIN`/`ROLLBACK` transaction. The synthetic user and ledger rows were rolled back.
 3. Complete and run per-RPC cross-owner coverage or explicitly defer the acceptance criterion with owner approval.
-4. **Done:** local unit tests, lint, typecheck, production build, and hosted Playwright CI (including axe and cookie/header checks) pass; dependency audit reports no known vulnerabilities. No local Chromium run was possible.
-5. Keep the phase in progress until the cross-owner matrix is dispositioned. Production deployment and PR merge remain separate owner-approved steps.
+4. **Done locally on the current branch:** 74 Vitest files / 364 tests, ESLint, TypeScript, production build, Prettier, and `git diff --check` pass. Hosted Playwright/axe and Vercel checks passed on the Phase 16-B merge head; no local Chromium run was possible.
+5. Keep the phase in progress until the cross-owner matrix is completed and Vercel Firewall configuration is reviewed. PR #39 is already merged; Production deployment remains a separate owner-approved step.
