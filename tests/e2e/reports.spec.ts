@@ -11,7 +11,7 @@ test("reports use shareable period state and fit a 375px viewport", async ({
   await expect(
     page.getByRole("heading", { name: "گزارش‌ها و تحلیل مالی", level: 1 }),
   ).toBeVisible();
-  await expect(page.getByRole("tab", { name: "۳ ماه" })).toHaveAttribute(
+  await expect(page.getByRole("button", { name: "۳ ماه" })).toHaveAttribute(
     "data-state",
     "active",
   );
@@ -20,7 +20,7 @@ test("reports use shareable period state and fit a 375px viewport", async ({
   ).toBeVisible();
   await expect(page.getByText("لپ‌تاپ جدید")).toBeVisible();
   await expect(page.getByText("نمونه")).toHaveCount(0);
-  await page.getByRole("tab", { name: "سالانه" }).click();
+  await page.getByRole("button", { name: "سالانه" }).click();
   await expect(page).toHaveURL(/period=12m/);
 
   const dimensions = await page.evaluate(() => ({

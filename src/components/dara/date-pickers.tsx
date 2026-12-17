@@ -568,13 +568,20 @@ function DateTrigger({
 }) {
   const errorId = useId();
   const safeValue = normalizeIsoDate(value);
+  const visibleValue =
+    displayValue ?? (safeValue ? formatIsoDateJalali(safeValue) : placeholder);
+  const baseLabel = ariaLabel ?? label;
+  const accessibleName =
+    baseLabel && baseLabel !== visibleValue
+      ? `${baseLabel}: ${visibleValue}`
+      : visibleValue;
   return (
     <div className="relative">
       <button
         id={id}
         type="button"
         disabled={disabled}
-        aria-label={ariaLabel ?? label ?? placeholder}
+        aria-label={accessibleName}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={controlsId}
@@ -596,8 +603,7 @@ function DateTrigger({
             !safeValue && !displayValue && "text-muted-foreground",
           )}
         >
-          {displayValue ??
-            (safeValue ? formatIsoDateJalali(safeValue) : placeholder)}
+          {visibleValue}
         </span>
       </button>
       {clear && safeValue && !disabled && (

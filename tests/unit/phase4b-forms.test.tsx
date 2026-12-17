@@ -61,7 +61,9 @@ async function pickToday(
   dialog: HTMLElement,
   label: string,
 ) {
-  await user.click(within(dialog).getByRole("button", { name: label }));
+  await user.click(
+    within(dialog).getByRole("button", { name: new RegExp(label) }),
+  );
   await user.click(await screen.findByRole("button", { name: "امروز" }));
 }
 

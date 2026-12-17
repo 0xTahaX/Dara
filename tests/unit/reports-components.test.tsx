@@ -93,7 +93,13 @@ describe("reports page states and URL controls", () => {
   it("updates the shareable report period in the URL", async () => {
     const user = userEvent.setup();
     render(<ReportsPageClient data={data} />);
-    await user.click(screen.getByRole("tab", { name: "۶ ماه" }));
+    expect(screen.getByRole("button", { name: "۳ ماه" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    const period = screen.getByRole("button", { name: "۶ ماه" });
+    expect(period).toHaveAttribute("aria-pressed", "false");
+    await user.click(period);
     expect(routerMock.push).toHaveBeenCalledWith("/reports?period=6m", {
       scroll: false,
     });

@@ -262,7 +262,7 @@ export function AccountsPageClient({
                         addForm.setValue("type", value as AccountType)
                       }
                     >
-                      <SelectTrigger>
+                      <SelectTrigger aria-label="نوع حساب">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -437,7 +437,7 @@ export function AccountsPageClient({
                     })
                   }
                 >
-                  <SelectTrigger>
+                  <SelectTrigger aria-label="حساب مبدأ">
                     <SelectValue placeholder="انتخاب حساب" />
                   </SelectTrigger>
                   <SelectContent>
@@ -467,7 +467,7 @@ export function AccountsPageClient({
                     })
                   }
                 >
-                  <SelectTrigger>
+                  <SelectTrigger aria-label="حساب مقصد">
                     <SelectValue placeholder="انتخاب حساب" />
                   </SelectTrigger>
                   <SelectContent>
@@ -547,7 +547,12 @@ export function AccountsPageClient({
               description="تراکنش‌های نمایشی در این بخش دیده می‌شوند."
             />
           ) : (
-            <div className="overflow-x-auto">
+            <div
+              role="region"
+              aria-label="جدول گردش حساب‌ها"
+              tabIndex={0}
+              className="focus-visible:ring-ring overflow-x-auto focus-visible:ring-2 focus-visible:outline-none"
+            >
               <table className="w-full min-w-[34rem] text-sm">
                 <thead>
                   <tr className="text-muted-foreground border-b text-start">
