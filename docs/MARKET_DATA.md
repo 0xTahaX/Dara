@@ -15,7 +15,7 @@ Nerkhsanj symbols have the `nerkhsanj:` prefix; Nobitex markets use `nobitex:<ma
 
 Nerkhsanj supported IRT keys are explicitly allowlisted in the adapter: `dollar`, `euro`, `yuan`, `aed`, `lira`, `pound`, `cad`, `aud`, `chf`, `sar`, `qar`, `kwd`, `omr`, `iqd`, `afn`, `rub`, `inr`, `gold`, `gold24`, `coin`, `bahar`, `half`, `quarter`, `gram`, `mesghal`, and `silver`. Their documentation defines `gold` as one gram of 18-karat gold, `gold24` as one gram of 24-karat gold, `coin` as the Emami coin, `bahar` as Bahar Azadi, `half` and `quarter` as half/quarter coins, `gram` as the gram coin, `mesghal` as the gold mithqal, and `silver` as one gram of 999 silver. `usd.ounce` and `usd.silver-ounce` are deliberately omitted because they are USD-denominated and no verified conversion feed was provided.
 
-Nobitex markets are accepted only when the returned market key matches `<lowercase-asset>-rls`; the quote is extracted only from that same market's `latest` field. The adapter does not replace a missing/invalid `latest` with `mark`, `bestBuy`, `bestSell`, `dayClose`, or another field. The supplied `usdt-rls` market is the confirmed symbol. The supported market list beyond that sample is learned from the provider's `dstCurrency=rls` response; verify which specific crypto symbols Dara should expose in the symbol picker before connecting persisted assets/trades.
+Nobitex supports exactly the owner-selected `btc-rls`, `eth-rls`, and `usdt-rls` symbols in the application. The quote is extracted only from that market's `latest` field. The adapter does not replace a missing/invalid `latest` with `mark`, `bestBuy`, `bestSell`, `dayClose`, or another field. The supplied fixture confirms the `usdt-rls` response shape; BTC and ETH prices are not fabricated in tests and will be read only when those markets appear in the live provider response.
 
 ## Unit verification
 
@@ -34,13 +34,15 @@ Every provider request has a five-second abort timeout. The providers are cached
 
 At the threshold or after a failed refresh, a retained last-good quote is returned only with `stale: true`, its original `fetchedAt`, and a stable provider error code when applicable. It is never refreshed to a new timestamp merely because it was read from cache. Without a last-good quote, the API returns the provider error and an empty quote list. Stable error codes are `TIMEOUT`, `RATE_LIMITED`, `UPSTREAM_UNAVAILABLE`, and `INVALID_PROVIDER_PAYLOAD`.
 
-**Timestamp clarification required before calling Nerkhsanj data fresh:** the supplied fixture says `1405/09/26 15:31` (Tehran time), which corresponds to 2026-12-17, while the task environment date is 2026-12-07. The adapter preserves that source timestamp for display and currently bases its freshness age on `fetchedAt`; it does not infer or convert the Persian-calendar timestamp to UTC. Please confirm whether that timestamp is the intended provider example/date. A future implementation of source-time-based validation must convert Jalali date/time explicitly and reject future/over-age timestamps rather than assume the host timezone.
+The owner confirmed that the supplied Nerkhsanj date/time is correct. The adapter preserves the provider's Persian-calendar timestamp verbatim for display and bases staleness on `fetchedAt`; it does not reinterpret the provider string as a host-local timestamp. A future source-time-based validator must convert the Jalali date/time explicitly and use `Asia/Tehran`, never assume the host timezone.
 
 ## HTTP/UI and database boundary
 
 `GET /api/market/quotes` is a server route returning separate snapshots for نرخ‌سنج and Nobitex. Its browser-facing response is `no-store`; upstream requests are server-only and independently cached. The route does not read or write Supabase.
 
-No market symbol is persisted in `assets` or `portfolio_trades` yet. The next database-dependent part is intentionally blocked pending the owner's approval of the proposed additive migration and RPC edits. Until then the existing assets and portfolio screens remain unchanged; none of their sample values are presented as live prices. Once approved and implemented, the UI may display only provider-qualified symbols, include source and fetch time, and require explicit user confirmation before writing a market-prefilled valuation/mark price.
+The `/assets` page now includes an independent نرخ‌سنج reference board; `/portfolio` shows the requested Nobitex BTC/RLS, ETH/RLS, and USDT/RLS markets. These panels display provider, exact IRT/toman price, source/fetch time, and stale/error states. Missing Nobitex markets display an explicit unavailable row, never a rate from another provider. The panels do not associate quotes with user records, change existing manual values, or write valuations/mark prices.
+
+No market symbol is persisted in `assets` or `portfolio_trades` yet. Linking a user asset/trade to a market quote, symbol-picker persistence, and market-prefilled valuation/mark dialogs remain blocked pending owner approval of the proposed additive migration and RPC edits. After approval, the UI must require explicit user confirmation before saving any market-prefilled valuation/mark price.
 
 ## Verification status
 

@@ -25,6 +25,7 @@ type ProviderOptions = {
 const DEFAULT_TIMEOUT_MS = 5_000;
 const ONE_MINUTE_MS = 60_000;
 const TWO_MINUTES_MS = 120_000;
+const NOBITEX_MARKETS = new Set(["btc-rls", "eth-rls", "usdt-rls"]);
 
 async function getJson(
   url: string,
@@ -232,7 +233,7 @@ export class NobitexProvider implements MarketDataProvider {
     const fetchedAt = this.now().toISOString();
     const quotes: MarketQuote[] = [];
     for (const [market, rawStats] of Object.entries(data.stats)) {
-      if (!/^[a-z0-9]+-rls$/.test(market) || !isRecord(rawStats)) continue;
+      if (!NOBITEX_MARKETS.has(market) || !isRecord(rawStats)) continue;
       // The endpoint returns RLS (rial); Dara's IRT is toman, at exactly 10 RLS/IRT.
       // Use only documented `latest`; do not silently substitute mark/bestBuy/bestSell.
       const latestRials = positiveDecimal(rawStats.latest);
