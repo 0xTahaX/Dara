@@ -189,8 +189,8 @@ importers:
         specifier: ^5.3.1
         version: 5.3.1
       '@hookform/resolvers':
-        specifier: ^7.0.12
-        version: 7.0.12(@standard-schema/spec@1.1.0)(react-hook-form@7.93.0(@types/react@19.3.4)(react@19.3.1))(zod@4.6.7)
+        specifier: ^7.0.17
+        version: 7.0.17(@standard-schema/spec@1.1.0)(react-hook-form@7.93.0(@types/react@19.3.4)(react@19.3.1))(zod@4.6.7)
       '@radix-ui/react-checkbox':
         specifier: 1.4.3
         version: 1.4.3(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -488,8 +488,8 @@ packages:
   '@fontsource-variable/vazirmatn@5.3.1':
     resolution: {integrity: sha512-xchDk3DMPwF9kN3YiGnj7sVgc6SwHxtsbdYijPyBX9S6O24lw+SNt4EdUZkBABy9RyMPRBPqp5x0CwdUgIbZqg==}
 
-  '@hookform/resolvers@7.0.12':
-    resolution: {integrity: sha512-2sEml326+/Ha5OuiqXQOfpTxIAx2Y+FDhvgoI9cbiNjb6aWqBkj0KWnhP0DHuj5VoG/WXtNabWjykknfLCIy5Q==}
+  '@hookform/resolvers@7.0.17':
+    resolution: {integrity: sha512-7xcAPbCkUbenDU/m0ldNvNp1jJfv/VtGW0VlloPM1tqSbeCHQ59O9BqfdBlR/LyMt+f7TWemZeEuf3ixZVxImQ==}
     peerDependencies:
       '@standard-schema/spec': ^1.0.0
       '@vinejs/vine': ^2.0.0 || ^3.0.0 || ^4.0.0
@@ -3891,7 +3891,7 @@ snapshots:
 
   '@fontsource-variable/vazirmatn@5.3.1': {}
 
-  '@hookform/resolvers@7.0.12(@standard-schema/spec@1.1.0)(react-hook-form@7.93.0(@types/react@19.3.4)(react@19.3.1))(zod@4.6.7)':
+  '@hookform/resolvers@7.0.17(@standard-schema/spec@1.1.0)(react-hook-form@7.93.0(@types/react@19.3.4)(react@19.3.1))(zod@4.6.7)':
     dependencies:
       '@standard-schema/utils': 0.3.0
       react-hook-form: 7.93.0(@types/react@19.3.4)(react@19.3.1)
