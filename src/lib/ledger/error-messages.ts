@@ -14,6 +14,10 @@ export const ledgerErrorMessages: Record<string, string> = {
   DUPLICATE_TRANSACTION_ID:
     "کلید ثبت تکراری با اطلاعات متفاوت استفاده شده است.",
   ALREADY_VOID: "این مورد قبلاً باطل شده است.",
+  LINKED_PAYMENT_REQUIRES_DEDICATED_FLOW:
+    "این تراکنش به پرداخت قسط یا بدهی پیوند دارد و باید از صفحهٔ مربوط ویرایش یا اصلاح شود.",
+  INVALID_TRANSACTION_SHAPE:
+    "نوع حساب‌های تراکنش با نوع انتخاب‌شده سازگار نیست.",
   INVALID_VOID_REASON: "دلیل ابطال معتبر نیست.",
   INVALID_CANCEL_REASON: "دلیل لغو معتبر نیست.",
   INVALID_DATE: "تاریخ واردشده معتبر نیست.",

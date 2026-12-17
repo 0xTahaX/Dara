@@ -125,10 +125,13 @@ export function ReportsPageClient({ data }: { data: ReportPageData }) {
       completed: goal.completed ?? goal.status === "completed",
       ...getGoalDisplayMetrics(goal),
     }))
-    .sort((left, right) =>
-      right.progressPercent - left.progressPercent ||
-      (left.goal.dueDate || "9999-12-31").localeCompare(right.goal.dueDate || "9999-12-31") ||
-      left.goal.title.localeCompare(right.goal.title, "fa"),
+    .sort(
+      (left, right) =>
+        right.progressPercent - left.progressPercent ||
+        (left.goal.dueDate || "9999-12-31").localeCompare(
+          right.goal.dueDate || "9999-12-31",
+        ) ||
+        left.goal.title.localeCompare(right.goal.title, "fa"),
     )
     .slice(0, 2);
   const scale = chartScale(
@@ -198,20 +201,6 @@ export function ReportsPageClient({ data }: { data: ReportPageData }) {
           </p>
         </div>
       )}
-      {data.transactionCapHit && (
-        <div className="border-warning/30 bg-warning/5 text-caption flex items-start gap-2 rounded-xl border p-3">
-          <AlertTriangle
-            className="text-warning mt-0.5 size-4 shrink-0"
-            aria-hidden="true"
-          />
-          <p>
-            برای حفظ سرعت، تحلیل نمودار و دسته‌بندی به ۵٬۰۰۰ تراکنش اخیر محدود
-            شده است؛ کارت‌های جمع دوره از محاسبهٔ کامل پایگاه داده استفاده
-            می‌کنند.
-          </p>
-        </div>
-      )}
-
       {!data.hasTransactions && (
         <EmptyState
           title="هنوز تراکنشی در این بازه ثبت نشده است"
@@ -466,29 +455,35 @@ export function ReportsPageClient({ data }: { data: ReportPageData }) {
         <SectionCard title="وضعیت اهداف" icon={Target} className="min-w-0">
           {goalHighlights.length ? (
             <ul className="space-y-4">
-              {goalHighlights.map(({ goal, completed, progressPercent, current }) => (
-                <li key={goal.id} className="space-y-2">
-                  <div className="flex items-center justify-between gap-2 text-sm">
-                    <span className="min-w-0 break-words">{goal.title}</span>
-                    <span className="flex shrink-0 items-center gap-2">
-                      <Badge variant={completed ? "success" : "info"}>
-                        {completed ? "تکمیل‌شده" : "در مسیر"}
-                      </Badge>
-                      <span className="text-muted-foreground">
-                        {formatNumberFa(Math.round(progressPercent))}٪
+              {goalHighlights.map(
+                ({ goal, completed, progressPercent, current }) => (
+                  <li key={goal.id} className="space-y-2">
+                    <div className="flex items-center justify-between gap-2 text-sm">
+                      <span className="min-w-0 break-words">{goal.title}</span>
+                      <span className="flex shrink-0 items-center gap-2">
+                        <Badge variant={completed ? "success" : "info"}>
+                          {completed ? "تکمیل‌شده" : "در مسیر"}
+                        </Badge>
+                        <span className="text-muted-foreground">
+                          {formatNumberFa(Math.round(progressPercent))}٪
+                        </span>
                       </span>
-                    </span>
-                  </div>
-                  <Progress
-                    value={progressPercent}
-                    aria-label={`پیشرفت ${goal.title}: ${progressPercent} درصد`}
-                  />
-                  <p className="text-caption text-muted-foreground flex flex-wrap gap-x-2">
-                    <span>پس‌انداز: <MoneyText value={current} /></span>
-                    <span>از <MoneyText value={goal.targetAmount} /></span>
-                  </p>
-                </li>
-              ))}
+                    </div>
+                    <Progress
+                      value={progressPercent}
+                      aria-label={`پیشرفت ${goal.title}: ${progressPercent} درصد`}
+                    />
+                    <p className="text-caption text-muted-foreground flex flex-wrap gap-x-2">
+                      <span>
+                        پس‌انداز: <MoneyText value={current} />
+                      </span>
+                      <span>
+                        از <MoneyText value={goal.targetAmount} />
+                      </span>
+                    </p>
+                  </li>
+                ),
+              )}
             </ul>
           ) : (
             <EmptyState title="هدفی برای نمایش نیست" />
@@ -513,7 +508,6 @@ export function ReportsPageClient({ data }: { data: ReportPageData }) {
           )}
         </SectionCard>
       </section>
-
     </main>
   );
 }

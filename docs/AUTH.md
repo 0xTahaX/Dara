@@ -63,7 +63,7 @@ Server Zod validation is authoritative. Forms expose associated field errors, pe
 
 ## Profile and deferred account controls
 
-The profile route reads the user's own profile row and falls back to the email local part for display. Profile updates submit only `display_name`, which is within the authenticated grant; email remains read-only and Supabase Auth owns email/password identity. Password changes use `auth.updateUser`, with matching confirmation and email/password constraints. Current-session re-authentication, session listing/revocation, account deletion, admin operations, SMTP/domain setup and production confirmation policy remain owner/product follow-ups. Financial features still show mock data and the «داده نمایشی» badge.
+The profile route reads the user's own profile row and falls back to the email local part for display. Profile updates submit only `display_name`, which is within the authenticated grant; email remains read-only and Supabase Auth owns email/password identity. Password changes use `auth.updateUser`, with matching confirmation and email/password constraints. Phase 16-A added the Development-only `delete_my_account()` database RPC; the typed-email confirmation UI, server action, post-delete sign-out, and current-session re-authentication remain pending. Session listing/revocation, admin operations, SMTP/domain setup and production confirmation policy remain follow-ups. Financial features still show mock data and the «داده نمایشی» badge.
 
 ## Test-only bypass
 
@@ -76,7 +76,7 @@ The profile route reads the user's own profile row and falls back to the email l
 - [ ] Configure verified SMTP sender/domain, deliverability and reset/confirmation templates.
 - [ ] Run owner-controlled confirmation-on and confirmation-off signup checks; test recovery email end to end.
 - [ ] Review re-authentication requirements for password/profile-sensitive changes.
-- [ ] Define and implement sessions/revocation, account deletion/data-retention policy, and admin recovery workflows.
+- [ ] Connect the Development-only `delete_my_account()` RPC to typed-email confirmation and sign-out; review data-retention policy, sessions/revocation, and admin recovery workflows.
 - [ ] Protect or remove `/design-system` before production; verify auth pages and callback on the real production domain.
 - [ ] Complete remaining module integrations only in their assigned phases: assets (12-B), portfolio/trading journal (13), notes/notifications/reminders (14), and market data (15), with owner-approved access and RLS verification.
 

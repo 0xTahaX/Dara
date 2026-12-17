@@ -1,5 +1,5 @@
--- Requires the proposed Phase 15 market-links migration in this transaction.
--- Synthetic rows and schema changes must all be rolled back after this test.
+-- Requires the Phase 15 market-links migration to be applied first.
+-- Synthetic rows are wrapped in a transaction and rolled back after this test.
 BEGIN;
 INSERT INTO auth.users(id,aud,role,email,raw_app_meta_data,raw_user_meta_data)
 VALUES

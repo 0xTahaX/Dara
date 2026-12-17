@@ -11,7 +11,12 @@ export default async function TransactionsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const query = parseTransactionFilterQuery(await searchParams);
+  const params = await searchParams;
+  const query = parseTransactionFilterQuery(params);
+  const focus =
+    typeof params.focus === "string" && /^[0-9a-f-]{36}$/i.test(params.focus)
+      ? params.focus
+      : undefined;
   const repositories = await getRepositories();
   const today = getTodayIso();
   const todayJalali = getJalaliDateKey(today);
@@ -31,6 +36,7 @@ export default async function TransactionsPage({
         accountId: query.account,
         query: query.q,
         page: query.page,
+        transactionId: focus,
       }),
       repositories.accounts.list(),
       repositories.categories.list(),

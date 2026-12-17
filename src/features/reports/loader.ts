@@ -4,25 +4,16 @@ import type { Category } from "@/features/categories/types";
 import type { Account } from "@/features/accounts/types";
 import type { Goal } from "@/features/goals/types";
 import { getRepositories } from "@/features/shared/data-repositories";
-import type {
-  LedgerRange,
-  LedgerTransaction,
-  MonthlyPoint,
-} from "@/lib/ledger";
-import { isIsoDate } from "@/lib/format/jalali-date";
-import {
-  expenseBreakdown,
-  monthlySeries,
-  periodTotals,
-  savingsRateBp,
-} from "@/lib/ledger";
-import { unwrapOrThrow } from "@/lib/money";
+import { savingsRateBp } from "@/lib/ledger";
+import { percentBreakdown, unwrapOrThrow } from "@/lib/money";
 import { getReportPeriodBounds } from "./report-period";
 import { getGoalMonthWindow } from "@/features/goals/date-window";
 import type { ReportPeriod } from "./report-period";
-import type { ReportPeriodTotalsRow } from "./repository";
-
-export const REPORT_TRANSACTION_CAP = 5_000;
+import type {
+  ReportCategoryTotalsRow,
+  ReportMonthlyTotalsRow,
+  ReportPeriodTotalsRow,
+} from "./repository";
 
 const currencySchema = z.enum([
   "IRT",
@@ -49,39 +40,6 @@ const reportBalancesSchema = z.array(
     balance_minor: signedIntegerText,
   }),
 );
-const ledgerTransactionSchema = z.discriminatedUnion("type", [
-  z.object({
-    id: z.string().min(1),
-    status: z.enum(["active", "void"]),
-    date: z.string().refine(isIsoDate),
-    amount: z.object({ amount: z.bigint(), currency: z.literal("IRT") }),
-    description: z.string(),
-    voidedAt: z.string().optional(),
-    type: z.enum(["income", "expense"]),
-    accountId: z.string().min(1),
-    categoryId: z.string().min(1).optional(),
-  }),
-  z.object({
-    id: z.string().min(1),
-    status: z.enum(["active", "void"]),
-    date: z.string().refine(isIsoDate),
-    amount: z.object({ amount: z.bigint(), currency: z.literal("IRT") }),
-    description: z.string(),
-    voidedAt: z.string().optional(),
-    type: z.literal("transfer"),
-    fromAccountId: z.string().min(1),
-    toAccountId: z.string().min(1),
-  }),
-]);
-const reportTransactionBatchSchema = z
-  .object({
-    rows: z.array(ledgerTransactionSchema),
-    rowsFetched: z.number().int().nonnegative(),
-    hasNonIrtTransactions: z.boolean(),
-    hasActiveIrtTransactions: z.boolean(),
-  })
-  .refine((batch) => batch.rowsFetched >= batch.rows.length);
-
 export type ReportPageData = {
   period: ReportPeriod;
   from: string;
@@ -105,30 +63,21 @@ export type ReportPageData = {
   bestMonth: { month: string; netMinor: string } | null;
   hasTransactions: boolean;
   hasOtherCurrencies: boolean;
-  transactionCapHit: boolean;
   goals: Goal[];
 };
 
-function amountForCurrency(
-  values: readonly { amount: bigint; currency: string }[],
-  currency = "IRT",
-) {
-  return values.find((value) => value.currency === currency)?.amount ?? 0n;
-}
-
-function bestMonth(points: readonly MonthlyPoint[]) {
+function bestMonth(points: readonly ReportMonthlyTotalsRow[]) {
   if (
     points.every(
       (point) =>
-        amountForCurrency(point.income) === 0n &&
-        amountForCurrency(point.expense) === 0n,
+        BigInt(point.income_minor) === 0n && BigInt(point.expense_minor) === 0n,
     )
   )
     return null;
-  let best: MonthlyPoint | undefined;
+  let best: ReportMonthlyTotalsRow | undefined;
   let bestNet = 0n;
   for (const point of points) {
-    const net = amountForCurrency(point.net);
+    const net = BigInt(point.net_minor);
     if (!best || net > bestNet) {
       best = point;
       bestNet = net;
@@ -152,6 +101,31 @@ function findCategory(
   );
 }
 
+function mapCategoryBreakdown(
+  rows: readonly ReportCategoryTotalsRow[],
+  categories: readonly Category[],
+) {
+  const prepared = rows.map((row) => {
+    const categoryId = row.category_id ?? "uncategorized";
+    const category = findCategory(categories, categoryId);
+    return {
+      categoryId,
+      category,
+      amount: { amount: BigInt(row.expense_minor), currency: "IRT" as const },
+    };
+  });
+  const shares = prepared.length
+    ? unwrapOrThrow(percentBreakdown(prepared))
+    : [];
+  return shares.map((row) => ({
+    categoryId: row.categoryId,
+    name: row.category.name,
+    colorToken: row.category.colorToken,
+    amountMinor: row.amount.amount.toString(),
+    percentageBp: row.percentageBp.toString(),
+  }));
+}
+
 // Loads the IRT report through owner-scoped repositories and serializes exact integer text.
 export async function loadReportsPage(
   period: ReportPeriod,
@@ -160,18 +134,29 @@ export async function loadReportsPage(
   const bounds = getReportPeriodBounds(period, today);
   const goalMonth = getGoalMonthWindow(today);
   const repositories = await getRepositories();
-  const [rawTotals, rawBalances, accounts, categories, goals] =
-    await Promise.all([
-      repositories.reports.periodTotals(bounds.from, bounds.to),
-      repositories.reports.accountBalances(),
-      repositories.accounts.list(),
-      repositories.categories.list(),
-      repositories.goals.list({
-        today,
-        monthStart: goalMonth.from,
-        monthEnd: goalMonth.to,
-      }),
-    ]);
+  const [
+    rawTotals,
+    rawBalances,
+    monthlyRows,
+    categoryRows,
+    activity,
+    accounts,
+    categories,
+    goals,
+  ] = await Promise.all([
+    repositories.reports.periodTotals(bounds.from, bounds.to),
+    repositories.reports.accountBalances(),
+    repositories.reports.monthlyTotals(bounds.months),
+    repositories.reports.categoryTotals(bounds.from, bounds.to),
+    repositories.reports.activityFlags(bounds.from, bounds.to),
+    repositories.accounts.list(),
+    repositories.categories.list(),
+    repositories.goals.list({
+      today,
+      monthStart: goalMonth.from,
+      monthEnd: goalMonth.to,
+    }),
+  ]);
   const totals = reportTotalsSchema.parse(rawTotals);
   const balances = reportBalancesSchema.parse(rawBalances);
   const totalsByCurrency = new Map<string, ReportPeriodTotalsRow>();
@@ -186,51 +171,48 @@ export async function loadReportsPage(
     totalsByCurrency.set(row.currency_code, row);
   }
 
-  const transactionIds = new Set<string>();
-  const transactions: LedgerTransaction[] = [];
-  let rowsFetched = 0;
-  let transactionCapHit = false;
-  let hasActiveIrtTransactions = false;
-  let hasOtherCurrencies =
-    totals.some((row) => row.currency_code !== "IRT") ||
-    balances.some((row) => row.currency_code !== "IRT");
+  if (
+    monthlyRows.length !== bounds.months.length ||
+    monthlyRows.some((row, index) => {
+      const expected = bounds.months[index];
+      return (
+        !expected ||
+        row.month !== expected.month ||
+        row.from !== expected.from ||
+        row.to !== expected.to ||
+        BigInt(row.income_minor) - BigInt(row.expense_minor) !==
+          BigInt(row.net_minor)
+      );
+    })
+  )
+    throw new Error("پاسخ روند ماهانه با مرز ماه‌های درخواستی سازگار نیست.");
 
-  // Fetch newest Jalali months first so a capped report keeps the most recent rows.
-  for (const month of [...bounds.months].reverse()) {
-    const batch = reportTransactionBatchSchema.parse(
-      await repositories.reports.transactions(month.from, month.to),
-    );
-    hasOtherCurrencies ||= batch.hasNonIrtTransactions;
-    hasActiveIrtTransactions ||= batch.hasActiveIrtTransactions;
-    const remaining = Math.max(REPORT_TRANSACTION_CAP - rowsFetched, 0);
-    const rowsToKeep = batch.rows.slice(0, remaining);
-    for (const transaction of rowsToKeep) {
-      if (transactionIds.has(transaction.id))
-        throw new Error("پاسخ تراکنش‌ها شامل شناسهٔ تکراری است.");
-      transactionIds.add(transaction.id);
-      transactions.push(transaction);
-    }
-    if (batch.rowsFetched > remaining) {
-      rowsFetched = REPORT_TRANSACTION_CAP;
-      transactionCapHit = true;
-      break;
-    }
-    rowsFetched += batch.rowsFetched;
-  }
-
-  const range: LedgerRange = { from: bounds.from, to: bounds.to };
-  const totalsFromTransactions = unwrapOrThrow(
-    // Shared ledger logic is also used by the transactions summary and dashboard.
-    periodTotals(transactions, range),
-  );
-  const points = unwrapOrThrow(monthlySeries(transactions, range));
-  const expenses = unwrapOrThrow(expenseBreakdown(transactions, range)).filter(
-    (row) => row.amount.currency === "IRT",
-  );
   const rpcIrt = totalsByCurrency.get("IRT");
   const incomeMinor = rpcIrt?.income_minor ?? "0";
   const expenseMinor = rpcIrt?.expense_minor ?? "0";
   const netMinor = rpcIrt?.net_minor ?? "0";
+  const monthIncome = monthlyRows.reduce(
+    (sum, row) => sum + BigInt(row.income_minor),
+    0n,
+  );
+  const monthExpense = monthlyRows.reduce(
+    (sum, row) => sum + BigInt(row.expense_minor),
+    0n,
+  );
+  if (
+    monthIncome.toString() !== incomeMinor ||
+    monthExpense.toString() !== expenseMinor
+  )
+    throw new Error("جمع ماهانه با جمع کامل دوره هماهنگ نیست.");
+
+  const breakdown = mapCategoryBreakdown(categoryRows, categories);
+  const categorizedExpense = breakdown.reduce(
+    (sum, item) => sum + BigInt(item.amountMinor),
+    0n,
+  );
+  if (categorizedExpense.toString() !== expenseMinor)
+    throw new Error("جمع دسته‌بندی‌ها با جمع کامل هزینه‌ها هماهنگ نیست.");
+
   const rate = unwrapOrThrow(
     savingsRateBp(
       { amount: BigInt(incomeMinor), currency: "IRT" },
@@ -252,27 +234,13 @@ export async function loadReportsPage(
       };
     });
   const netBalanceMinor = accountBalances
-    .reduce((sum, row) => sum + BigInt(row.balanceMinor), 0n)
+    .reduce((sum, account) => sum + BigInt(account.balanceMinor), 0n)
     .toString();
-  const byMonth = new Map(points.map((point) => [point.month, point]));
-  const trend = bounds.months.map(({ month }) => {
-    const point = byMonth.get(month);
-    return {
-      month,
-      incomeMinor: amountForCurrency(point?.income ?? []).toString(),
-      expenseMinor: amountForCurrency(point?.expense ?? []).toString(),
-    };
-  });
-  // Period totals are authoritative RPC aggregates; this guards small uncapped reads.
-  if (!transactionCapHit) {
-    const selectedIncome = amountForCurrency(totalsFromTransactions.income);
-    const selectedExpense = amountForCurrency(totalsFromTransactions.expense);
-    if (
-      selectedIncome.toString() !== incomeMinor ||
-      selectedExpense.toString() !== expenseMinor
-    )
-      throw new Error("جمع دفتر تراکنش با جمع گزارش هماهنگ نیست.");
-  }
+  const trend = monthlyRows.map((row) => ({
+    month: row.month,
+    incomeMinor: row.income_minor,
+    expenseMinor: row.expense_minor,
+  }));
 
   return {
     period,
@@ -281,22 +249,15 @@ export async function loadReportsPage(
     totals: { incomeMinor, expenseMinor, netMinor },
     savingsRateBp: rate?.toString() ?? null,
     trend,
-    breakdown: expenses.map((item) => {
-      const category = findCategory(categories, item.categoryId);
-      return {
-        categoryId: item.categoryId,
-        name: category.name,
-        colorToken: category.colorToken,
-        amountMinor: item.amount.amount.toString(),
-        percentageBp: item.percentageBp.toString(),
-      };
-    }),
+    breakdown,
     netBalanceMinor,
     accountBalances,
-    bestMonth: bestMonth(points),
-    hasTransactions: hasActiveIrtTransactions,
-    hasOtherCurrencies,
-    transactionCapHit,
+    bestMonth: bestMonth(monthlyRows),
+    hasTransactions: activity.has_active_irt_transactions,
+    hasOtherCurrencies:
+      activity.has_non_irt_transactions ||
+      totals.some((row) => row.currency_code !== "IRT") ||
+      balances.some((row) => row.currency_code !== "IRT"),
     goals,
   };
 }

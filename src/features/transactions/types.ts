@@ -9,6 +9,8 @@ type TransactionBase = {
   date: string;
   amount: Money;
   status: TransactionStatus;
+  replacesTransactionId?: string;
+  replacedByTransactionId?: string;
 };
 
 export type IncomeExpenseTransaction = TransactionBase & {

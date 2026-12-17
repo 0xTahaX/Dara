@@ -64,6 +64,32 @@ export const resetPasswordSchema = z
     }
   });
 
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, "رمز عبور فعلی را وارد کنید."),
+    password: z.string().min(8, "رمز عبور باید دست‌کم ۸ نویسه باشد."),
+    passwordConfirmation: z.string().min(1, "تکرار رمز عبور را وارد کنید."),
+    email: emailSchema,
+  })
+  .superRefine((values, context) => {
+    if (values.password.toLowerCase() === values.email.toLowerCase()) {
+      context.addIssue({
+        code: "custom",
+        path: ["password"],
+        message: "رمز عبور نباید با ایمیل یکسان باشد.",
+      });
+    }
+    if (values.password !== values.passwordConfirmation) {
+      context.addIssue({
+        code: "custom",
+        path: ["passwordConfirmation"],
+        message: "تکرار رمز عبور با رمز عبور یکسان نیست.",
+      });
+    }
+  });
+
+export const deleteAccountSchema = z.object({ confirmationEmail: emailSchema });
+
 export const profileNameSchema = z.object({
   fullName: z
     .string()

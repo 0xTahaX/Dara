@@ -11,6 +11,7 @@ export type TransactionListFilters = {
   query?: string;
   page?: number;
   pageSize?: number;
+  transactionId?: string;
 };
 
 export type TransactionPage = {
@@ -41,6 +42,19 @@ export interface TransactionsRepository {
     idempotencyKey: string;
   }): Promise<string>;
   void?(transactionId: string, reason?: string): Promise<string>;
+  amend?(input: {
+    transactionId: string;
+    type: Transaction["type"];
+    date: string;
+    amountMinor: string;
+    accountId: string | null;
+    categoryId: string | null;
+    fromAccountId: string | null;
+    toAccountId: string | null;
+    description: string | null;
+    voidReason: string;
+    idempotencyKey: string;
+  }): Promise<string>;
   periodTotals?(fromDate: string, toDate: string): Promise<unknown>;
 }
 
@@ -50,7 +64,8 @@ export class MockTransactionsRepository implements TransactionsRepository {
     return MOCK_TRANSACTIONS.map((transaction) => ({ ...transaction })).filter(
       (tx) =>
         (!filters.fromDate || tx.date >= filters.fromDate) &&
-        (!filters.toDate || tx.date <= filters.toDate),
+        (!filters.toDate || tx.date <= filters.toDate) &&
+        (!filters.transactionId || tx.id === filters.transactionId),
     );
   }
 

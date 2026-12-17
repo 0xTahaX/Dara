@@ -243,31 +243,15 @@ Execution order: 12-A, 12-B, 13-A, 13-B, 14-A, 14-B, 15, 16-A, 16-B, 16-C.
 
 ---
 
-### PHASE 15 — Market data (live reference prices)
+### PHASE 15 — Market data (COMPLETED)
 
-**PR title:** "Phase 15: market data". **STARTS ONLY after the owner provides:** the chosen provider name and documentation link, which symbols/markets are needed (e.g. gold, coin, FX, crypto), and confirmation that the provider's API key (if any) is set in Vercel as a server-side environment variable (NOT `NEXT_PUBLIC_`). If any of this is missing, STOP and ask. Never choose a provider yourself and never invent prices or data.
-
-**Rules specific to this phase**
-- Read the provider's real documentation and limits first and summarize them in `docs/MARKET_DATA.md`. Keys are read only on the server. Provider code sits behind an interface so it can be swapped.
-- Data is shown with SOURCE and FETCH TIME; stale data (older than a documented threshold per market) is never shown as live: show the last fetch time and a stale/error state. On provider failure show an error state, never a made-up or cached-as-fresh value. No price is ever fabricated.
-- Fetch server-side only, with caching (Next data cache with revalidate or equivalent) and request timeouts; respect rate limits; no browser calls to the provider.
-- Currency: quotes in a currency other than IRT are displayed in their own currency and are converted only with an explicit `ExchangeRate` (source and time) from the provider; if no valid rate exists, show the quote unconverted and never mix it into IRT totals.
-- The only allowed schema change in this phase is ONE small additive migration: nullable `market_symbol` text on `assets` and `trades` (with a length CHECK, no new grants beyond existing column-level patterns, SQL tests extended, full suite re-run, zero leftovers). Follow R4.
-
-**Tasks**
-1. `MarketDataProvider` interface, one provider implementation, quote type `{ symbol, price (decimal string), currency, source, fetchedAt, stale }`, staleness thresholds, error mapping, unit tests with recorded fixtures (no live network in tests).
-2. Assets page: for assets with a `market_symbol`, show a reference price next to the manual value, and a button "ثبت ارزش از قیمت بازار" that opens the normal valuation dialog PRE-FILLED with `quantity x price` (computed with `mulDecimal`; requires quantity) and a note containing source and time; the user confirms. Never auto-write valuations.
-3. Portfolio: for open trades with a `market_symbol`, offer "به‌روزرسانی قیمت بازار" which pre-fills the mark-price dialog the same way.
-4. Symbol picker/validation limited to symbols the provider supports. Empty/error/stale states. Update `docs/MARKET_DATA.md`, `PROJECT_STATUS.md`.
-5. Tests: staleness at the threshold, provider errors, timeouts, rate-limit handling, currency mismatch, pre-fill math (quantity x price with rounding), no secret on the client (a test greps the client bundle config), the build works without the provider key (feature shows "not configured").
-
-**Manual checklist:** set a symbol on an asset with quantity -> reference price with source and time; click the button -> valuation dialog pre-filled and editable; simulate provider failure (owner removes the key in a preview) -> clear error state, no fake price.
+Phase 15 is implemented and applied on Dara development. Server-side provider quotes remain transient; asset and trade links plus user-confirmed portfolio marks use IRT-only owner-scoped RPCs. The live guard matched its Phase 13 baseline before the reviewed extension. Repo migration `20261217150000_phase15_market_links.sql` is registered remotely as `20261217154626`; rollback-only SQL contract `27-phase15-market-links.sql` passed 36/36 checks. Full implementation/contract record: [`docs/PHASE15_MARKET_LINKS.md`](PHASE15_MARKET_LINKS.md). No Production database or deployment was changed.
 
 ---
 
 ### PHASE 16-A — Deferred product items
 
-**PR title:** "Phase 16-A: transaction amend, SQL aggregates, profile security". One PR, but the database part and the app part are separate commits; database migrations are applied through the connector (R3, R4) and the app part follows R6-R8.
+**PR title:** "Phase 16-A: transaction amend, SQL aggregates, profile security". One PR, but the database part and the app part are separate commits; database migrations are applied through the connector (R3, R4) and the app part follows R6-R8. The database portion is now applied and rollback-tested on Dara Development only; exact migration mappings and evidence are in [`docs/PHASE16A_DATABASE.md`](PHASE16A_DATABASE.md). Transaction edit UI, report/dashboard aggregate integration, and profile-security UI/actions remain pending. No merge or Production deployment is authorized by this status.
 
 1. **Transaction editing ("ویرایش")** = atomic VOID + CREATE. New RPC `amend_transaction(...)` that voids the original and creates the replacement in one transaction, keeps an additive link `replaces_transaction_id` (nullable, composite same-owner FK, new migration), is idempotent, validates overdraft like normal expenses, refuses transactions linked to installments/debts (their dedicated flows apply), and refuses already-void transactions. UI: "ویرایش" in the transaction row menu opens the new-transaction dialog pre-filled; the history shows the replaced transaction as void with a link to the new one. Tests: balances and period totals exact before/after, double amend, concurrent safety reasoning, linked refusal.
 2. **SQL aggregates** replacing the client-side 5000-row cap on reports and dashboard: RPCs returning (as text money) monthly income/expense series and category totals for a date range, excluding transfers and void, one row per Jalali month boundary supplied by the caller as date ranges (the app computes Jalali month boundaries in TypeScript with the Tehran today and passes them in). Add SQL tests AND app tests proving the aggregates equal the existing TypeScript selectors on the same data (golden comparison with awkward numbers). Remove the cap notice only when the aggregates are used.

@@ -43,6 +43,43 @@ const voidInput = z.object({
   transactionId: z.string().uuid(),
   reason: z.string().trim().max(500).optional(),
 });
+const amendInput = z
+  .object({
+    transactionId: z.string().uuid(),
+    type: z.enum(["income", "expense", "transfer"]),
+    date: z.string().refine(isIsoDate),
+    amountMinor: z
+      .string()
+      .max(38)
+      .regex(/^[1-9][0-9]*$/),
+    accountId: z.string().uuid().nullable(),
+    categoryId: z.string().uuid().nullable(),
+    fromAccountId: z.string().uuid().nullable(),
+    toAccountId: z.string().uuid().nullable(),
+    description: z.string().trim().max(1000).nullable(),
+    voidReason: z.string().trim().min(1).max(500),
+    idempotencyKey: z.string().uuid(),
+  })
+  .superRefine((value, context) => {
+    const validShape =
+      value.type === "transfer"
+        ? value.accountId === null &&
+          value.categoryId === null &&
+          Boolean(
+            value.fromAccountId &&
+            value.toAccountId &&
+            value.fromAccountId !== value.toAccountId,
+          )
+        : Boolean(value.accountId) &&
+          value.fromAccountId === null &&
+          value.toAccountId === null;
+    if (!validShape)
+      context.addIssue({
+        code: "custom",
+        path: ["type"],
+        message: "ساختار تراکنش معتبر نیست.",
+      });
+  });
 
 function safeCode(error: unknown) {
   const raw =
@@ -125,6 +162,36 @@ export async function createTransferAction(input: unknown) {
     return { ok: true as const, id };
   } catch (error) {
     return { ok: false as const, message: safeMessage(error) };
+  }
+}
+
+export async function amendTransactionAction(input: unknown) {
+  const parsed = amendInput.safeParse(input);
+  if (!parsed.success)
+    return {
+      ok: false as const,
+      message: "اطلاعات ویرایش تراکنش را بررسی کنید.",
+    };
+  try {
+    await requireOwner();
+    const repositories = await getRepositories();
+    const id = await repositories.transactions.amend?.(parsed.data);
+    if (!id)
+      return {
+        ok: false as const,
+        message: "ویرایش تراکنش در حالت نمایشی در دسترس نیست.",
+      };
+    revalidatePath("/transactions");
+    revalidatePath("/accounts");
+    revalidatePath("/reports");
+    revalidatePath("/dashboard");
+    return { ok: true as const, id };
+  } catch (error) {
+    return {
+      ok: false as const,
+      message: safeMessage(error),
+      code: safeCode(error),
+    };
   }
 }
 

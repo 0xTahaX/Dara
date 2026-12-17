@@ -101,5 +101,5 @@ BEGIN
   IF v_checks<>21 THEN RAISE EXCEPTION 'expected 21 portfolio contract checks; got %',v_checks; END IF;
 END $$;
 RESET ROLE;
-SELECT 17 AS checks,17 AS passed,0 AS failed;
+SELECT 21 AS checks,21 AS passed,0 AS failed;
 ROLLBACK;
