@@ -164,10 +164,10 @@ BEGIN
 
   IF NOT EXISTS (
     SELECT 1 FROM pg_catalog.pg_event_trigger AS e
-    WHERE e.evtname = 'rls_auto_enable_public'
+    WHERE e.evtevent = 'ddl_command_end'
       AND e.evtfoid = 'public.rls_auto_enable()'::pg_catalog.regprocedure
   ) THEN
-    RAISE EXCEPTION 'expected public RLS auto-enable event trigger is missing';
+    RAISE EXCEPTION 'expected public RLS auto-enable DDL event trigger is missing';
   END IF;
 END;
 $$;

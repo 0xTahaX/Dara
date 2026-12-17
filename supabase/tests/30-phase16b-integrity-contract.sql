@@ -74,6 +74,10 @@ BEGIN
   IF v_code_count IS DISTINCT FROM 1 THEN RAISE EXCEPTION 'debt overpayment not detected, count=%',v_code_count; END IF;
   v_checks := v_checks + 1;
 
+  -- Flush deferred RPC constraints before altering a trigger, then disable the
+  -- immutable-ledger trigger only inside this rollback-only verifier test.
+  SET CONSTRAINTS ALL IMMEDIATE;
+  ALTER TABLE public.transactions DISABLE TRIGGER transactions_guard_mutation;
   SELECT t.amount_minor INTO v_before FROM public.transactions AS t WHERE t.id=v_installment_tx;
   UPDATE public.transactions SET amount_minor=v_before+1 WHERE id=v_installment_tx AND user_id=v_user;
   SELECT violation_count INTO v_code_count FROM public.verify_ledger_integrity()
@@ -113,11 +117,14 @@ BEGIN
   v_checks := v_checks + 1;
 
   PERFORM public.void_installment_payment(v_installment_payment,'Phase 16B verifier fixture');
-  UPDATE public.transactions SET status='active' WHERE id=v_installment_tx AND user_id=v_user;
+  UPDATE public.transactions SET status='active',voided_at=NULL,void_reason=NULL
+    WHERE id=v_installment_tx AND user_id=v_user;
   SELECT violation_count INTO v_code_count FROM public.verify_ledger_integrity()
     WHERE issue_code='ACTIVE_TRANSACTION_LINKED_TO_VOID_PAYMENT';
   IF v_code_count IS DISTINCT FROM 1 THEN RAISE EXCEPTION 'active transaction linked to void payment not detected, count=%',v_code_count; END IF;
-  UPDATE public.transactions SET status='void' WHERE id=v_installment_tx AND user_id=v_user;
+  UPDATE public.transactions SET status='void',voided_at=pg_catalog.now(),
+    void_reason='Phase 16B verifier fixture' WHERE id=v_installment_tx AND user_id=v_user;
+  ALTER TABLE public.transactions ENABLE TRIGGER transactions_guard_mutation;
   v_checks := v_checks + 1;
 
   IF v_checks <> 9 THEN RAISE EXCEPTION 'expected nine verifier assertions; got %',v_checks; END IF;
