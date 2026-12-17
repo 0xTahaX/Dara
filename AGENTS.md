@@ -1,5 +1,6 @@
 # Rules for future agents
 
+- Remaining phases and execution rules: `docs/ROADMAP.md` (read it before every task).
 - Read `docs/PRODUCT.md` and `PROJECT_STATUS.md` before any change.
 - Keep changes small, phased, and testable; do not rewrite or delete existing files without being asked.
 - A file with `'use server'` may export only async functions. Keep shared constants and objects in a separate module; do not export values or types from Server Action modules.
