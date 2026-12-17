@@ -4,8 +4,12 @@ import { describe, expect, it } from "vitest";
 import { ledgerErrorMessages } from "@/lib/ledger/error-messages";
 
 const sourceRoot = path.join(process.cwd(), "src");
-// UI modules may read current time only through this shared business-date helper.
-const currentTimeAllowlist = new Set(["src/lib/format/today.ts"]);
+// Business dates use the Tehran helper; server-only market adapters also need
+// an explicit UTC receipt timestamp for provider fetch metadata.
+const currentTimeAllowlist = new Set([
+  "src/lib/format/today.ts",
+  "src/lib/market-data/providers.ts",
+]);
 
 async function sourceFiles(directory: string): Promise<string[]> {
   const entries = await readdir(directory, { withFileTypes: true });
