@@ -84,7 +84,7 @@ Source audit found no service-role key use, no token-bearing localStorage flow, 
 
 Existing rollback contracts cover representative ownership/read/write cases in `supabase/tests/02-rls-owner-isolation.sql`, `07-mass-assignment.sql`, `13-installment-crud-contract.sql`, `16-goals-owner-security.sql`, `20-debt-rpc-contract.sql`, `22-assets-contract.sql`, `24-portfolio-contract.sql`, `26-notes-notifications-contract.sql`, `27-phase15-market-links.sql`, and `28-phase16a-database-contract.sql`. The new catalog audit checks all 19 tables for forced RLS, direct DML denial, and Auth cascade, and the RPC manifest checks the whole authenticated API surface.
 
-**Important gap:** these existing behavioral tests are not a complete pairwise cross-user invocation of every one of the 64 RPCs and every table. The full Phase 16-B cross-user matrix remains unverified and must not be represented as passed. It requires owner-A fixtures and per-RPC valid call signatures/results, not only catalog/source checks. No cross-owner matrix was run on Development in this work interval; only a read-only catalog audit was refreshed.
+**Important gap:** these existing behavioral tests are not a complete pairwise cross-user invocation of every one of the 64 RPCs and every table. The full Phase 16-B cross-user matrix remains unverified and must not be represented as passed. It requires owner-A fixtures and per-RPC valid call signatures/results, not only catalog/source checks. No complete per-RPC matrix was run on Development in this work interval. The focused core probe `supabase/tests/31-phase16b-cross-owner-core.sql` passed 13/13 rollback-only assertions; the read-only catalog audit also remains current.
 
 ## Abuse, supply chain, accessibility, performance
 
