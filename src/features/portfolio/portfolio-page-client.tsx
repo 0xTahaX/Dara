@@ -122,7 +122,7 @@ function TradeSideBadge({ trade }: { trade: Trade }) {
   );
 }
 
-// Presents sample-only positions and trade performance without live quotes.
+// Presents trade performance; live reference quotes affect saved marks only after explicit confirmation.
 export function PortfolioPageClient({
   trades,
   today,
@@ -153,8 +153,8 @@ export function PortfolioPageClient({
         title="پورتفولیو معاملاتی"
         subtitle={
           isMockData
-            ? "مرور عملکرد معاملات نمونه؛ بدون قیمت زنده"
-            : "عملکرد بر پایهٔ معاملات و ژورنال ثبت‌شدهٔ شما؛ بدون قیمت زنده"
+            ? "مرور عملکرد معاملات نمونه؛ نرخ‌های مرجع در محاسبات نمونه استفاده نمی‌شوند"
+            : "ارزش موقعیت باز با قیمت نشان‌گذاری‌شدهٔ تأییدشده محاسبه می‌شود؛ نرخ مرجع به‌تنهایی اثری بر سابقه ندارد"
         }
         icon={ChartNoAxesCombined}
       />
@@ -180,7 +180,7 @@ export function PortfolioPageClient({
         <StatCard
           title={isMockData ? "ارزش نمونهٔ سبد" : "ارزش سبد برآوردی"}
           value={<MoneyText value={summary.portfolioValue} />}
-          unit="بهای تمام‌شدهٔ موقعیت‌های باز + سود و زیان محقق‌شده"
+          unit="قیمت نشان‌گذاری‌شدهٔ تأییدشده برای موقعیت‌های باز (در نبود آن بهای ورود) + سود و زیان محقق‌شده"
           icon={WalletCards}
           className="surface-glow"
         />

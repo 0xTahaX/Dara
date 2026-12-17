@@ -14,6 +14,9 @@ export type Asset = {
   name: string;
   category: AssetCategory;
   quantityLabel?: string;
+  quantityDecimal?: string;
+  unit?: string;
+  marketSymbol?: string | null;
   value: Money;
   costBasis: Money;
   history: AssetHistoryPoint[];

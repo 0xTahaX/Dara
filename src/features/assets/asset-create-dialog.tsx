@@ -45,6 +45,15 @@ const assetSchema = z.object({
     .int()
     .refine(Number.isSafeInteger, "مبلغ از محدودهٔ مجاز بیشتر است.")
     .min(0, "بهای تمام‌شده نمی‌تواند منفی باشد."),
+  quantity: z
+    .string()
+    .trim()
+    .max(50)
+    .refine(
+      (value) => value === "" || /^(0|[1-9]\d*)(?:\.\d{1,18})?$/.test(value),
+      "مقدار را با حداکثر ۱۸ رقم اعشار وارد کنید.",
+    ),
+  unit: z.string().trim().max(40),
   date: z.string().refine(isIsoDate, "تاریخ را انتخاب کنید."),
 });
 export type AssetFormValues = z.infer<typeof assetSchema>;
@@ -76,6 +85,8 @@ export function AssetCreateDialog({
       category: "investment",
       amount: undefined,
       costBasis: 0,
+      quantity: "",
+      unit: "",
       date: today,
     },
   });
@@ -85,6 +96,8 @@ export function AssetCreateDialog({
       category: values.category,
       amountMinor: String(values.amount),
       costBasisMinor: String(values.costBasis),
+      quantity: values.quantity || undefined,
+      unit: values.unit || undefined,
       valuedOn: values.date,
     };
     startTransition(async () => {
@@ -103,6 +116,8 @@ export function AssetCreateDialog({
         category: "investment",
         amount: undefined,
         costBasis: 0,
+        quantity: "",
+        unit: "",
         date: today,
       });
       setOpen(false);
@@ -213,6 +228,33 @@ export function AssetCreateDialog({
                 />
               )}
             />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="asset-quantity">
+                مقدار (برای محاسبهٔ ارزش بازار)
+              </Label>
+              <Input
+                id="asset-quantity"
+                inputMode="decimal"
+                placeholder="مثلاً 2.5"
+                {...form.register("quantity")}
+              />
+              {errors.quantity && (
+                <p role="alert" className="text-danger text-caption">
+                  {errors.quantity.message}
+                </p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="asset-unit">واحد</Label>
+              <Input
+                id="asset-unit"
+                maxLength={40}
+                placeholder="مثلاً گرم یا عدد"
+                {...form.register("unit")}
+              />
+            </div>
           </div>
           <DialogFooter>
             <Button type="submit" disabled={pending || isMockData}>

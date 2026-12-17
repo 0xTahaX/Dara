@@ -4,6 +4,7 @@ import {
   getPortfolioSummary,
   portfolioDistribution,
   tradeNotional,
+  tradeCurrentValue,
   tradeProfitLoss,
   PORTFOLIO_QUANTITY_ROUNDING,
   type Trade,
@@ -58,6 +59,23 @@ describe("portfolio domain", () => {
       if (repeat.ok)
         expect(hugeNotional.value.amount).toBe(repeat.value.amount);
     }
+  });
+
+  it("uses a user-confirmed mark for open-position value while keeping entry cost basis unchanged", () => {
+    const open = trade({
+      status: "open",
+      exitPricePerUnit: undefined,
+      quantity: "1.5",
+      pricePerUnit: m(100n),
+      markPricePerUnit: m(200n),
+    });
+    expect(tradeNotional(open)).toEqual({ ok: true, value: m(150n) });
+    expect(tradeCurrentValue(open)).toEqual({ ok: true, value: m(300n) });
+    const summary = getPortfolioSummary([open], "all", "2026-12-07");
+    expect(summary).toMatchObject({
+      ok: true,
+      value: { openPositionsValue: m(300n), portfolioValue: m(300n) },
+    });
   });
 
   it("includes fees in realized P&L, excludes breakeven from wins, and returns null with no closed trades", () => {

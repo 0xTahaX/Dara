@@ -8,6 +8,8 @@ import type {
   PortfolioRepository,
   CreatePortfolioTradeInput,
   SaveJournalInput,
+  PortfolioMarketData,
+  SetTradeMarkInput,
 } from "./repository";
 
 const uuid = z.string().uuid();
@@ -28,6 +30,15 @@ const journalSchema = z.object({
   notes: z.string().nullable(),
   created_at: z.string(),
   updated_at: z.string(),
+});
+const portfolioMarketRowSchema = z.object({
+  trade_id: uuid,
+  market_symbol: z.string().nullable(),
+  trade_status: z.enum(["open", "closed"]),
+  mark_price_per_unit_minor: minor.nullable(),
+  mark_price_on: isoDate.nullable(),
+  mark_price_source: z.string().nullable(),
+  mark_price_fetched_at: z.string().nullable(),
 });
 export const portfolioRowSchema = z.object({
   trade_id: uuid,
@@ -108,6 +119,58 @@ export class SupabasePortfolioRepository implements PortfolioRepository {
       .array(portfolioRowSchema)
       .parse(data ?? [])
       .map(mapPortfolioRow);
+  }
+  async marketData(): Promise<PortfolioMarketData> {
+    const supabase = await ownerClient();
+    const { data, error } = await supabase.rpc("get_portfolio_market_data");
+    if (error) {
+      if ((error as { code?: string }).code === "PGRST202")
+        return { available: false, byTradeId: {} };
+      throw error;
+    }
+    const rows = z.array(portfolioMarketRowSchema).parse(data ?? []);
+    return {
+      available: true,
+      byTradeId: Object.fromEntries(
+        rows.map((row) => [
+          row.trade_id,
+          {
+            marketSymbol: row.market_symbol,
+            markPricePerUnitMinor: row.mark_price_per_unit_minor,
+            markPriceOn: row.mark_price_on,
+            markPriceSource: row.mark_price_source,
+            markPriceFetchedAt: row.mark_price_fetched_at,
+          },
+        ]),
+      ),
+    };
+  }
+  async setMarketSymbol(tradeId: string, marketSymbol: string | null) {
+    const supabase = await ownerClient();
+    const { data, error } = await supabase.rpc(
+      "set_portfolio_trade_market_symbol",
+      {
+        p_trade_id: tradeId,
+        p_market_symbol: marketSymbol,
+      },
+    );
+    if (error) throw error;
+    return uuid.parse(data);
+  }
+  async setMarkPrice(input: SetTradeMarkInput) {
+    const supabase = await ownerClient();
+    const { data, error } = await supabase.rpc(
+      "set_portfolio_trade_mark_price",
+      {
+        p_trade_id: input.tradeId,
+        p_mark_price_per_unit_minor: input.markPriceMinor,
+        p_mark_price_on: input.markPriceOn,
+        p_mark_price_source: input.source,
+        p_mark_price_fetched_at: input.fetchedAt,
+      },
+    );
+    if (error) throw error;
+    return uuid.parse(data);
   }
   async create(input: CreatePortfolioTradeInput) {
     const supabase = await ownerClient();

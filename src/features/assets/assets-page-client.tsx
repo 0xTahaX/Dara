@@ -28,6 +28,11 @@ import { formatNumberFa } from "@/lib/format/numbers";
 import { ArrowUpRight, Coins, Gem, Landmark, WalletCards } from "lucide-react";
 import { AssetCreateDialog } from "./asset-create-dialog";
 import { getAssetSummary, getAssetValueHistory } from "./selectors";
+import { AssetMarketControls } from "@/features/market-data/asset-market-controls";
+import type {
+  MarketQuote,
+  ProviderMarketSnapshot,
+} from "@/lib/market-data/types";
 import type {
   Asset,
   AssetCategory,
@@ -89,10 +94,16 @@ export function AssetsPageClient({
   assets,
   today,
   isMockData,
+  marketLinksAvailable,
+  marketQuotes,
+  marketProvider,
 }: {
   assets: Asset[];
   today: string;
   isMockData: boolean;
+  marketLinksAvailable: boolean;
+  marketQuotes: MarketQuote[];
+  marketProvider?: ProviderMarketSnapshot;
 }) {
   const [period, setPeriod] = useState<AssetPeriod>("1m");
   const summary = useMemo(() => getAssetSummary(assets), [assets]);
@@ -373,6 +384,18 @@ export function AssetsPageClient({
                         style={{ width: `${width}%` }}
                       />
                     </div>
+                    {asset.category !== "cash" && (
+                      <AssetMarketControls
+                        assetId={asset.id}
+                        marketSymbol={asset.marketSymbol}
+                        quantity={asset.quantityDecimal}
+                        unit={asset.unit}
+                        quotes={marketQuotes}
+                        provider={marketProvider}
+                        linksAvailable={marketLinksAvailable && !isMockData}
+                        today={today}
+                      />
+                    )}
                   </li>
                 );
               })}
