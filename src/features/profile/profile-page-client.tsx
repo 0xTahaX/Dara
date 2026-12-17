@@ -9,7 +9,6 @@ import {
   Moon,
   Sun,
   UserRound,
-  type LucideIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,6 +24,10 @@ import {
 } from "@/components/ui/select";
 import { PageHeader } from "@/components/dara";
 import { changePasswordAction, updateProfileAction } from "@/app/actions/auth";
+import {
+  DeleteAccountDialog,
+  SignOutOtherSessionsForm,
+} from "@/features/profile/profile-security-controls";
 import type {
   AuthActionState,
   AuthServerAction,
@@ -119,6 +122,21 @@ function ChangePasswordForm({
   const [state, formAction, pending] = useActionState(action, undefined);
   return (
     <form action={formAction} noValidate className="space-y-4">
+      <div className="space-y-2">
+        <Label htmlFor="profile-current-password">رمز عبور فعلی</Label>
+        <Input
+          id="profile-current-password"
+          name="currentPassword"
+          type="password"
+          autoComplete="current-password"
+          aria-invalid={Boolean(state?.fieldErrors?.currentPassword)}
+        />
+        {state?.fieldErrors?.currentPassword?.[0] ? (
+          <p role="alert" className="text-danger text-caption">
+            {state.fieldErrors.currentPassword[0]}
+          </p>
+        ) : null}
+      </div>
       <div className="space-y-2">
         <Label htmlFor="profile-new-password">رمز عبور جدید</Label>
         <Input
@@ -225,33 +243,6 @@ function ThemePreferences() {
   );
 }
 
-function DisabledFeature({
-  icon: Icon,
-  title,
-  note,
-}: {
-  icon: LucideIcon;
-  title: string;
-  note: string;
-}) {
-  return (
-    <div className="border-border flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
-      <div className="flex min-w-0 items-center gap-3">
-        <span className="bg-muted text-muted-foreground grid size-10 shrink-0 place-items-center rounded-xl">
-          <Icon className="size-5" aria-hidden="true" />
-        </span>
-        <div>
-          <p className="font-medium">{title}</p>
-          <p className="text-caption text-muted-foreground">{note}</p>
-        </div>
-      </div>
-      <Button type="button" variant="outline" disabled>
-        بعداً
-      </Button>
-    </div>
-  );
-}
-
 export function ProfilePageClient({ profile }: { profile: Profile }) {
   return (
     <main className="mx-auto w-full max-w-[1200px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
@@ -299,11 +290,7 @@ export function ProfilePageClient({ profile }: { profile: Profile }) {
             </p>
           </div>
           <ChangePasswordForm />
-          <DisabledFeature
-            icon={Monitor}
-            title="نشست‌های فعال"
-            note="مدیریت نشست‌ها در فاز بعدی اضافه می‌شود."
-          />
+          <SignOutOtherSessionsForm />
         </Card>
         <Card className="border-danger/30 min-w-0 space-y-4 p-5">
           <div>
@@ -312,14 +299,10 @@ export function ProfilePageClient({ profile }: { profile: Profile }) {
               ناحیهٔ پرخطر
             </h2>
             <p className="text-caption text-muted-foreground mt-2">
-              حذف حساب در این فاز در دسترس نیست.
+              حذف حساب همیشگی است و همهٔ داده‌های وابسته را پاک می‌کند.
             </p>
           </div>
-          <DisabledFeature
-            icon={AlertTriangle}
-            title="حذف حساب"
-            note="سیاست حذف و نگه‌داری داده باید پیش از فعال‌سازی تعریف شود."
-          />
+          <DeleteAccountDialog email={profile.email} />
         </Card>
       </section>
     </main>

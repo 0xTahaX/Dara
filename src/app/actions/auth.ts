@@ -5,6 +5,8 @@ import { getSafeRedirectPath } from "@/lib/auth/redirect";
 import { mapSupabaseAuthError } from "@/lib/auth/errors";
 import type { AuthActionState } from "@/lib/auth/action-state";
 import {
+  changePasswordSchema,
+  deleteAccountSchema,
   forgotPasswordSchema,
   loginSchema,
   profileNameSchema,
@@ -249,14 +251,14 @@ export async function updateProfileAction(
   return { kind: "success", message: "نام پروفایل ذخیره شد." };
 }
 
-// Re-authentication for sensitive profile changes is a future hardening step.
 export async function changePasswordAction(
   _previous: AuthActionState | undefined,
   formData: FormData,
 ): Promise<AuthActionState> {
   const user = await getVerifiedAuthUser();
   if (!user) redirect("/login");
-  const parsed = resetPasswordSchema.safeParse({
+  const parsed = changePasswordSchema.safeParse({
+    currentPassword: formData.get("currentPassword"),
     password: formData.get("password"),
     passwordConfirmation: formData.get("passwordConfirmation"),
     email: user.email ?? "",
@@ -265,6 +267,19 @@ export async function changePasswordAction(
 
   const supabase = await createSupabaseServerClient();
   if (!supabase) return { kind: "message", message: notConfiguredMessage() };
+  const { data: verified, error: verificationError } =
+    await supabase.auth.signInWithPassword({
+      email: user.email ?? parsed.data.email,
+      password: parsed.data.currentPassword,
+    });
+  if (verificationError || verified.user?.id !== user.id) {
+    if (verificationError)
+      logAuthActionError("change-password", verificationError);
+    return {
+      kind: "auth-error",
+      message: "رمز عبور فعلی نادرست است.",
+    };
+  }
   const { error } = await supabase.auth.updateUser({
     password: parsed.data.password,
   });
@@ -276,6 +291,63 @@ export async function changePasswordAction(
     };
   }
   return { kind: "success", message: "رمز عبور تغییر کرد." };
+}
+
+export async function signOutOtherSessionsAction(
+  _previous: AuthActionState | undefined,
+  _formData: FormData,
+): Promise<AuthActionState> {
+  void _previous;
+  void _formData;
+  const user = await getVerifiedAuthUser();
+  if (!user) redirect("/login");
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { kind: "message", message: notConfiguredMessage() };
+  const { error } = await supabase.auth.signOut({ scope: "others" });
+  if (error) {
+    logAuthActionError("sign-out", error);
+    return {
+      kind: "auth-error",
+      message: "خروج از نشست‌های دیگر انجام نشد. دوباره تلاش کنید.",
+    };
+  }
+  return { kind: "success", message: "از نشست‌های دیگر خارج شدید." };
+}
+
+export async function deleteAccountAction(
+  _previous: AuthActionState | undefined,
+  formData: FormData,
+): Promise<AuthActionState> {
+  const parsed = deleteAccountSchema.safeParse({
+    confirmationEmail: formData.get("confirmationEmail"),
+  });
+  if (!parsed.success) return invalidState(parsed.error);
+  const user = await getVerifiedAuthUser();
+  if (!user) redirect("/login");
+  if (
+    parsed.data.confirmationEmail !== (user.email ?? "").trim().toLowerCase()
+  ) {
+    return {
+      kind: "validation",
+      message: "ایمیل واردشده با ایمیل حساب یکسان نیست.",
+      fieldErrors: { confirmationEmail: ["ایمیل حساب را دقیق وارد کنید."] },
+    };
+  }
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { kind: "message", message: notConfiguredMessage() };
+  const { error } = await supabase.rpc("delete_my_account");
+  if (error) {
+    logAuthActionError("delete-account", error);
+    return {
+      kind: "auth-error",
+      message: "حذف حساب انجام نشد. دوباره تلاش کنید.",
+    };
+  }
+  const { error: signOutError } = await supabase.auth.signOut({
+    scope: "local",
+  });
+  if (signOutError) logAuthActionError("sign-out", signOutError);
+  redirect("/login?accountDeleted=1");
 }
 
 export async function signOutAction() {

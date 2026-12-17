@@ -45,6 +45,10 @@ import type {
   ReportPeriodTotalsRow,
   ReportAccountBalanceRow,
   ReportTransactionBatch,
+  ReportMonthRange,
+  ReportMonthlyTotalsRow,
+  ReportCategoryTotalsRow,
+  ReportActivityFlags,
 } from "@/features/reports/repository";
 import type { LedgerTransaction } from "@/lib/ledger";
 import { isIsoDate } from "@/lib/format/jalali-date";
@@ -111,6 +115,8 @@ const transactionRowSchema = z
     void_reason: z.string().nullable(),
     created_at: z.string(),
     updated_at: z.string(),
+    replaces_transaction_id: uuid.nullable().optional(),
+    replaced_by_transaction_id: uuid.nullable().optional(),
   })
   .superRefine((row, context) => {
     const validShape =
@@ -150,6 +156,45 @@ const periodTotalsSchema = z.array(
     net_minor: z.string().regex(/^-?(0|[1-9][0-9]*)$/),
   }),
 );
+const reportMonthlyTotalsSchema = z.array(
+  z.object({
+    month_key: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+    from_date: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .refine(isIsoDate),
+    to_date: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .refine(isIsoDate),
+    income_minor: moneyText,
+    expense_minor: moneyText,
+    net_minor: z.string().regex(/^-?(0|[1-9][0-9]*)$/),
+  }),
+);
+const reportCategoryTotalsSchema = z.array(
+  z.object({
+    category_id: uuid.nullable(),
+    category_name: z.string().nullable(),
+    color_token: z
+      .enum([
+        "--chart-1",
+        "--chart-2",
+        "--chart-3",
+        "--chart-4",
+        "--chart-5",
+        "--chart-6",
+      ])
+      .nullable(),
+    expense_minor: moneyText,
+  }),
+);
+const reportActivityFlagsSchema = z.array(
+  z.object({
+    has_active_irt_transactions: z.boolean(),
+    has_non_irt_transactions: z.boolean(),
+  }),
+);
 
 function exactAmount(text: string): number {
   const value = BigInt(text);
@@ -185,6 +230,12 @@ export function mapTransactionRow(
     date: row.transaction_date,
     amount: { amount: exactAmount(row.amount_minor), currency: "IRT" as const },
     status: row.status,
+    ...(row.replaces_transaction_id
+      ? { replacesTransactionId: row.replaces_transaction_id }
+      : {}),
+    ...(row.replaced_by_transaction_id
+      ? { replacedByTransactionId: row.replaced_by_transaction_id }
+      : {}),
   };
   if (row.type === "transfer") {
     if (!row.from_account_id || !row.to_account_id)
@@ -342,6 +393,8 @@ class SupabaseTransactionsRepository implements TransactionsRepository {
     );
     const query = filters.query?.trim().toLocaleLowerCase("fa-IR");
     return rows.filter((tx) => {
+      if (filters.transactionId && tx.id !== filters.transactionId)
+        return false;
       if (filters.fromDate && tx.date < filters.fromDate) return false;
       if (filters.toDate && tx.date > filters.toDate) return false;
       if (filters.type && tx.type !== filters.type) return false;
@@ -433,6 +486,51 @@ class SupabaseTransactionsRepository implements TransactionsRepository {
     return uuid.parse(data);
   }
 
+  async amend(input: {
+    transactionId: string;
+    type: Transaction["type"];
+    date: string;
+    amountMinor: string;
+    accountId: string | null;
+    categoryId: string | null;
+    fromAccountId: string | null;
+    toAccountId: string | null;
+    description: string | null;
+    voidReason: string;
+    idempotencyKey: string;
+  }) {
+    const supabase = await ownerClient();
+    const { data, error } = await supabase.rpc("amend_transaction", {
+      p_transaction_id: input.transactionId,
+      p_type: input.type,
+      p_transaction_date: input.date,
+      p_amount_minor: input.amountMinor,
+      p_currency_code: "IRT",
+      p_account_id: input.accountId,
+      p_category_id: input.categoryId,
+      p_from_account_id: input.fromAccountId,
+      p_to_account_id: input.toAccountId,
+      p_description: input.description,
+      p_void_reason: input.voidReason,
+      p_idempotency_key: input.idempotencyKey,
+    });
+    if (error) throw error;
+    const result = z
+      .array(
+        z.object({
+          original_transaction_id: uuid,
+          replacement_transaction_id: uuid,
+        }),
+      )
+      .parse(data);
+    if (
+      result.length !== 1 ||
+      result[0]?.original_transaction_id !== input.transactionId
+    )
+      throw new Error("پاسخ ویرایش تراکنش نامعتبر است.");
+    return result[0].replacement_transaction_id;
+  }
+
   async void(transactionId: string, reason = "ابطال به درخواست کاربر") {
     const supabase = await ownerClient();
     const { data, error } = await supabase.rpc("void_transaction", {
@@ -473,6 +571,66 @@ class SupabaseReportsRepository implements ReportsRepository {
     const { data, error } = await supabase.rpc("get_account_balances");
     if (error) throw new Error("خواندن موجودی گزارش انجام نشد.");
     return accountBalanceSchema.parse(data);
+  }
+
+  async monthlyTotals(
+    ranges: ReportMonthRange[],
+  ): Promise<ReportMonthlyTotalsRow[]> {
+    const supabase = await ownerClient();
+    const { data, error } = await supabase.rpc("get_report_monthly_totals", {
+      p_month_ranges: ranges,
+    });
+    if (error) throw new Error("خواندن روند ماهانه انجام نشد.");
+    const rows = reportMonthlyTotalsSchema.parse(data);
+    if (
+      rows.length !== ranges.length ||
+      rows.some((row, index) => {
+        const range = ranges[index];
+        return (
+          !range ||
+          row.month_key !== range.month ||
+          row.from_date !== range.from ||
+          row.to_date !== range.to ||
+          BigInt(row.income_minor) - BigInt(row.expense_minor) !==
+            BigInt(row.net_minor)
+        );
+      })
+    )
+      throw new Error("پاسخ روند ماهانه با بازه‌های درخواستی سازگار نیست.");
+    return rows.map((row) => ({
+      month: row.month_key,
+      from: row.from_date,
+      to: row.to_date,
+      income_minor: row.income_minor,
+      expense_minor: row.expense_minor,
+      net_minor: row.net_minor,
+    }));
+  }
+
+  async categoryTotals(
+    from: string,
+    to: string,
+  ): Promise<ReportCategoryTotalsRow[]> {
+    const supabase = await ownerClient();
+    const { data, error } = await supabase.rpc("get_report_category_totals", {
+      p_from_date: from,
+      p_to_date: to,
+    });
+    if (error) throw new Error("خواندن جمع دسته‌بندی گزارش انجام نشد.");
+    return reportCategoryTotalsSchema.parse(data);
+  }
+
+  async activityFlags(from: string, to: string): Promise<ReportActivityFlags> {
+    const supabase = await ownerClient();
+    const { data, error } = await supabase.rpc("get_report_activity_flags", {
+      p_from_date: from,
+      p_to_date: to,
+    });
+    if (error) throw new Error("خواندن وضعیت تراکنش‌های گزارش انجام نشد.");
+    const rows = reportActivityFlagsSchema.parse(data);
+    if (rows.length !== 1)
+      throw new Error("پاسخ وضعیت تراکنش‌های گزارش نامعتبر است.");
+    return rows[0]!;
   }
 
   async transactions(

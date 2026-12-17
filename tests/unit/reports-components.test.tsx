@@ -18,11 +18,21 @@ afterEach(() => {
 });
 
 const liveGoal: Goal = {
-  id: "goal-live", title: "هدف واقعی", targetAmount: { amount: 10_000_000, currency: "IRT" },
-  currentAmount: { amount: 2_500_000, currency: "IRT" }, remainingAmount: { amount: 7_500_000, currency: "IRT" },
-  savedThisMonth: { amount: 2_500_000, currency: "IRT" }, progressBp: 2500, completed: false,
-  startDate: "2026-12-01T12:00:00", dueDate: "2027-06-01T12:00:00", priority: "high", status: "in_progress",
-  icon: "car", gradient: "green", contributions: [],
+  id: "goal-live",
+  title: "هدف واقعی",
+  targetAmount: { amount: 10_000_000, currency: "IRT" },
+  currentAmount: { amount: 2_500_000, currency: "IRT" },
+  remainingAmount: { amount: 7_500_000, currency: "IRT" },
+  savedThisMonth: { amount: 2_500_000, currency: "IRT" },
+  progressBp: 2500,
+  completed: false,
+  startDate: "2026-12-01T12:00:00",
+  dueDate: "2027-06-01T12:00:00",
+  priority: "high",
+  status: "in_progress",
+  icon: "car",
+  gradient: "green",
+  contributions: [],
 };
 
 const data: ReportPageData = {
@@ -44,7 +54,6 @@ const data: ReportPageData = {
   bestMonth: null,
   hasTransactions: false,
   hasOtherCurrencies: false,
-  transactionCapHit: false,
   goals: [],
 };
 
@@ -76,13 +85,9 @@ describe("reports page states and URL controls", () => {
     expect(screen.queryByText("نمونه")).not.toBeInTheDocument();
   });
 
-  it("shows a clear notice when the report-analysis cap is reached", () => {
-    render(
-      <ReportsPageClient
-        data={{ ...data, hasTransactions: true, transactionCapHit: true }}
-      />,
-    );
-    expect(screen.getByText(/۵٬۰۰۰ تراکنش/)).toBeInTheDocument();
+  it("does not show a transaction-cap notice for aggregate-backed reports", () => {
+    render(<ReportsPageClient data={{ ...data, hasTransactions: true }} />);
+    expect(screen.queryByText(/۵٬۰۰۰ تراکنش/)).not.toBeInTheDocument();
   });
 
   it("updates the shareable report period in the URL", async () => {

@@ -4,7 +4,8 @@ export type AuthLogAction =
   | "forgot-password"
   | "reset-password"
   | "change-password"
-  | "sign-out";
+  | "sign-out"
+  | "delete-account";
 
 type SafeAuthLog = Readonly<{
   action: AuthLogAction;

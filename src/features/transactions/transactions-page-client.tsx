@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
 import { voidTransactionAction } from "@/app/actions/ledger";
+import { AmendTransactionDialog } from "@/features/transactions/amend-transaction-dialog";
 import { ArrowLeftRight, Ellipsis, FilterX, Search } from "lucide-react";
 import {
   Cell,
@@ -113,64 +114,88 @@ function typeBadge(type: TransactionType) {
 export function TransactionActions({
   transaction,
   isMockData,
+  accounts,
+  categories,
 }: {
   transaction: Transaction;
   isMockData: boolean;
+  accounts: Account[];
+  categories: Category[];
 }) {
+  const [amendOpen, setAmendOpen] = useState(false);
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label={`گزینه‌های ${transaction.description}`}
-          className="size-8"
-        >
-          <Ellipsis className="size-4" aria-hidden="true" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
-        {!isMockData && transaction.status === "active" && (
-          <DropdownMenuItem
-            onSelect={async (event) => {
-              event.preventDefault();
-              const result = await voidTransactionAction({
-                transactionId: transaction.id,
-              });
-              if (result.ok) toast.success("تراکنش باطل شد.");
-              else if (
-                result.code === "INSTALLMENT_PAYMENT_REQUIRES_DEDICATED_VOID"
-              )
-                toast.error(result.message, {
-                  description: (
-                    <Link
-                      href="/installments"
-                      className="text-primary underline underline-offset-4"
-                    >
-                      رفتن به صفحهٔ اقساط
-                    </Link>
-                  ),
-                });
-              else if (result.code === "DEBT_PAYMENT_REQUIRES_DEDICATED_VOID")
-                toast.error(result.message, {
-                  description: (
-                    <Link
-                      href="/debts"
-                      className="text-primary underline underline-offset-4"
-                    >
-                      رفتن به صفحهٔ بدهی‌ها
-                    </Link>
-                  ),
-                });
-              else toast.error(result.message);
-            }}
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={`گزینه‌های ${transaction.description}`}
+            className="size-8"
           >
-            ابطال تراکنش
-          </DropdownMenuItem>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+            <Ellipsis className="size-4" aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          {!isMockData && transaction.status === "active" && (
+            <DropdownMenuItem
+              onSelect={(event) => {
+                event.preventDefault();
+                setAmendOpen(true);
+              }}
+            >
+              ویرایش تراکنش
+            </DropdownMenuItem>
+          )}
+          {!isMockData && transaction.status === "active" && (
+            <DropdownMenuItem
+              onSelect={async (event) => {
+                event.preventDefault();
+                const result = await voidTransactionAction({
+                  transactionId: transaction.id,
+                });
+                if (result.ok) toast.success("تراکنش باطل شد.");
+                else if (
+                  result.code === "INSTALLMENT_PAYMENT_REQUIRES_DEDICATED_VOID"
+                )
+                  toast.error(result.message, {
+                    description: (
+                      <Link
+                        href="/installments"
+                        className="text-primary underline underline-offset-4"
+                      >
+                        رفتن به صفحهٔ اقساط
+                      </Link>
+                    ),
+                  });
+                else if (result.code === "DEBT_PAYMENT_REQUIRES_DEDICATED_VOID")
+                  toast.error(result.message, {
+                    description: (
+                      <Link
+                        href="/debts"
+                        className="text-primary underline underline-offset-4"
+                      >
+                        رفتن به صفحهٔ بدهی‌ها
+                      </Link>
+                    ),
+                  });
+                else toast.error(result.message);
+              }}
+            >
+              ابطال تراکنش
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <AmendTransactionDialog
+        transaction={transaction}
+        accounts={accounts}
+        categories={categories}
+        open={amendOpen}
+        onOpenChange={setAmendOpen}
+      />
+    </>
   );
 }
 
@@ -459,14 +484,27 @@ export function TransactionsPageClient({
                         categories,
                       );
                       return (
-                        <TableRow key={transaction.id}>
+                        <TableRow
+                          key={transaction.id}
+                          id={`transaction-${transaction.id}`}
+                        >
                           <TableCell className="min-w-36 font-medium">
-                            <div className="flex items-center gap-2">
-                              <span className="truncate">
-                                {transaction.description}
-                              </span>
-                              {transaction.status === "void" && (
-                                <Badge variant="neutral">باطل</Badge>
+                            <div className="flex flex-col items-start gap-1">
+                              <div className="flex items-center gap-2">
+                                <span className="truncate">
+                                  {transaction.description}
+                                </span>
+                                {transaction.status === "void" && (
+                                  <Badge variant="neutral">باطل</Badge>
+                                )}
+                              </div>
+                              {transaction.replacedByTransactionId && (
+                                <Link
+                                  href={`/transactions?focus=${transaction.replacedByTransactionId}#transaction-${transaction.replacedByTransactionId}`}
+                                  className="text-caption text-primary underline underline-offset-2"
+                                >
+                                  دیدن تراکنش جایگزین
+                                </Link>
                               )}
                             </div>
                           </TableCell>
@@ -522,6 +560,8 @@ export function TransactionsPageClient({
                             <TransactionActions
                               transaction={transaction}
                               isMockData={isMockData}
+                              accounts={accounts}
+                              categories={categories}
                             />
                           </TableCell>
                         </TableRow>
@@ -536,6 +576,7 @@ export function TransactionsPageClient({
                   return (
                     <li
                       key={transaction.id}
+                      id={`transaction-${transaction.id}`}
                       className="flex min-w-0 items-center gap-3 py-3"
                     >
                       {category ? (
@@ -564,6 +605,14 @@ export function TransactionsPageClient({
                               : "بدون دسته‌بندی")}{" "}
                           · {formatJalaliDate(transaction.date, "short")}
                         </p>
+                        {transaction.replacedByTransactionId && (
+                          <Link
+                            href={`/transactions?focus=${transaction.replacedByTransactionId}#transaction-${transaction.replacedByTransactionId}`}
+                            className="text-caption text-primary mt-1 inline-block underline underline-offset-2"
+                          >
+                            دیدن تراکنش جایگزین
+                          </Link>
+                        )}
                       </div>
                       <div className="shrink-0 text-end">
                         <p

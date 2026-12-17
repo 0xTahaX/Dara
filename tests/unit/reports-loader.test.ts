@@ -105,9 +105,98 @@ let transactionRows: RpcTransaction[];
 let periodTotalsRows: ReportPeriodTotalsRow[];
 
 function installSupabaseClient() {
-  rpc = vi.fn(async (name: string, args: Record<string, string | null>) => {
+  rpc = vi.fn(async (name: string, args: Record<string, unknown>) => {
     if (name === "get_period_totals")
       return { data: periodTotalsRows, error: null };
+    if (name === "get_report_monthly_totals") {
+      const ranges = args.p_month_ranges as Array<{
+        month: string;
+        from: string;
+        to: string;
+      }>;
+      return {
+        data: ranges.map((range) => {
+          const matching = transactionRows.filter(
+            (transaction) =>
+              transaction.transaction_date >= range.from &&
+              transaction.transaction_date <= range.to &&
+              transaction.currency_code === "IRT" &&
+              transaction.status === "active" &&
+              transaction.type !== "transfer",
+          );
+          const income = matching
+            .filter((transaction) => transaction.type === "income")
+            .reduce(
+              (sum, transaction) => sum + BigInt(transaction.amount_minor),
+              0n,
+            );
+          const expense = matching
+            .filter((transaction) => transaction.type === "expense")
+            .reduce(
+              (sum, transaction) => sum + BigInt(transaction.amount_minor),
+              0n,
+            );
+          return {
+            month_key: range.month,
+            from_date: range.from,
+            to_date: range.to,
+            income_minor: income.toString(),
+            expense_minor: expense.toString(),
+            net_minor: (income - expense).toString(),
+          };
+        }),
+        error: null,
+      };
+    }
+    if (name === "get_report_category_totals") {
+      const groups = new Map<string, { id: string | null; amount: bigint }>();
+      for (const transaction of transactionRows) {
+        if (
+          transaction.type !== "expense" ||
+          transaction.status !== "active" ||
+          transaction.currency_code !== "IRT" ||
+          transaction.transaction_date < String(args.p_from_date) ||
+          transaction.transaction_date > String(args.p_to_date)
+        )
+          continue;
+        const id = transaction.category_id;
+        const key = id ?? "none";
+        const group = groups.get(key) ?? { id, amount: 0n };
+        group.amount += BigInt(transaction.amount_minor);
+        groups.set(key, group);
+      }
+      return {
+        data: [...groups.values()].map((group) => ({
+          category_id: group.id,
+          category_name: group.id === expenseCategoryId ? "خوراک" : null,
+          color_token: group.id === expenseCategoryId ? "--chart-2" : null,
+          expense_minor: group.amount.toString(),
+        })),
+        error: null,
+      };
+    }
+    if (name === "get_report_activity_flags") {
+      const matching = transactionRows.filter(
+        (transaction) =>
+          transaction.transaction_date >= String(args.p_from_date) &&
+          transaction.transaction_date <= String(args.p_to_date),
+      );
+      return {
+        data: [
+          {
+            has_active_irt_transactions: matching.some(
+              (transaction) =>
+                transaction.currency_code === "IRT" &&
+                transaction.status === "active",
+            ),
+            has_non_irt_transactions: matching.some(
+              (transaction) => transaction.currency_code !== "IRT",
+            ),
+          },
+        ],
+        error: null,
+      };
+    }
     if (name === "get_goals") return { data: [], error: null };
     if (name === "get_account_balances")
       return {
@@ -282,7 +371,7 @@ describe("report URL periods and Jalali boundaries", () => {
 });
 
 describe("real reports loader", () => {
-  it("calls the period, balances, and monthly transaction RPCs and reconciles IRT selectors", async () => {
+  it("calls aggregate RPCs for period, balances, monthly and category totals", async () => {
     const data = await loadReportsPage("3m", date);
     const bounds = getReportPeriodBounds("3m", date);
 
@@ -290,15 +379,20 @@ describe("real reports loader", () => {
       p_from_date: bounds.from,
       p_to_date: bounds.to,
     });
-    const transactionCalls = rpc.mock.calls.filter(
-      ([name]) => name === "get_transactions",
-    );
-    expect(transactionCalls).toHaveLength(3);
-    expect(
-      transactionCalls.map(([, args]) => [args.p_from_date, args.p_to_date]),
-    ).toEqual(
-      [...bounds.months].reverse().map((month) => [month.from, month.to]),
-    );
+    expect(rpc).toHaveBeenCalledWith("get_report_monthly_totals", {
+      p_month_ranges: expect.arrayContaining(
+        bounds.months.map((month) => ({
+          month: month.month,
+          from: month.from,
+          to: month.to,
+        })),
+      ),
+    });
+    expect(rpc).toHaveBeenCalledWith("get_report_category_totals", {
+      p_from_date: bounds.from,
+      p_to_date: bounds.to,
+    });
+    expect(rpc).not.toHaveBeenCalledWith("get_transactions", expect.anything());
     expect(data.totals).toEqual({
       incomeMinor: "1000",
       expenseMinor: "250",
@@ -331,7 +425,6 @@ describe("real reports loader", () => {
     expect(data.netBalanceMinor).toBe("1700");
     expect(data.bestMonth).toEqual({ month: "1403-12", netMinor: "750" });
     expect(data.hasOtherCurrencies).toBe(true);
-    expect(data.transactionCapHit).toBe(false);
 
     const irtRows = normalRows
       .filter((item) => item.currency_code === "IRT")
@@ -431,7 +524,7 @@ describe("real reports loader", () => {
     expect(negative.savingsRateBp).toBe("-10000");
 
     transactionRows = [transactionRows[0]!, transactionRows[0]!];
-    await expect(loadReportsPage("1m", date)).rejects.toThrow("شناسهٔ تکراری");
+    await expect(loadReportsPage("1m", date)).rejects.toThrow("جمع ماهانه");
   });
 
   it("chooses the earliest Jalali month when net results tie", async () => {
@@ -455,7 +548,7 @@ describe("real reports loader", () => {
     expect(data.bestMonth).toEqual({ month: "1403-11", netMinor: "100" });
   });
 
-  it("caps transaction aggregation at 5,000 but preserves database totals", async () => {
+  it("uses SQL monthly aggregates for histories beyond the former 5,000-row cap", async () => {
     transactionRows = Array.from({ length: 5_001 }, (_, index) =>
       row(
         `90000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
@@ -472,9 +565,9 @@ describe("real reports loader", () => {
       },
     ];
     const data = await loadReportsPage("1m", date);
-    expect(data.transactionCapHit).toBe(true);
     expect(data.totals.incomeMinor).toBe("5001");
-    expect(data.trend[0]?.incomeMinor).toBe("5000");
+    expect(data.trend[0]?.incomeMinor).toBe("5001");
+    expect(rpc).not.toHaveBeenCalledWith("get_transactions", expect.anything());
   });
 
   it("rejects malformed RPC money and corrupt transaction rows with Zod", async () => {

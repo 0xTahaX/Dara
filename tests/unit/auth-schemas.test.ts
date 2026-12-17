@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  changePasswordSchema,
+  deleteAccountSchema,
   forgotPasswordSchema,
   loginSchema,
   profileNameSchema,
@@ -61,6 +63,36 @@ describe("server auth schemas", () => {
         passwordConfirmation: "StrongPass8",
       }).success,
     ).toBe(true);
+  });
+
+  it("requires current-password confirmation and email-distinct replacement passwords", () => {
+    const base = {
+      currentPassword: "current-secret",
+      password: "StrongPass8",
+      passwordConfirmation: "StrongPass8",
+      email: "person@example.test",
+    };
+    expect(changePasswordSchema.safeParse(base).success).toBe(true);
+    expect(
+      changePasswordSchema.safeParse({ ...base, currentPassword: "" }).success,
+    ).toBe(false);
+    expect(
+      changePasswordSchema.safeParse({
+        ...base,
+        password: "person@example.test",
+        passwordConfirmation: "person@example.test",
+      }).success,
+    ).toBe(false);
+    expect(
+      changePasswordSchema.safeParse({
+        ...base,
+        passwordConfirmation: "different",
+      }).success,
+    ).toBe(false);
+    expect(
+      deleteAccountSchema.parse({ confirmationEmail: " PERSON@EXAMPLE.TEST " })
+        .confirmationEmail,
+    ).toBe("person@example.test");
   });
 
   it("validates only profile columns that the authenticated grant allows", () => {

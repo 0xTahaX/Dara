@@ -9,6 +9,9 @@ import type { Transaction } from "@/features/transactions/types";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
 vi.mock("@/app/actions/ledger", () => ({
   voidTransactionAction: vi.fn().mockResolvedValue({ ok: true, id: "txn" }),
+  amendTransactionAction: vi
+    .fn()
+    .mockResolvedValue({ ok: true, id: "txn-new" }),
 }));
 
 afterEach(() => {
@@ -30,14 +33,24 @@ const transaction: Transaction = {
 describe("transaction row actions", () => {
   it("offers void only for a real active transaction", async () => {
     const user = userEvent.setup();
-    render(<TransactionActions transaction={transaction} isMockData={false} />);
+    render(
+      <TransactionActions
+        transaction={transaction}
+        isMockData={false}
+        accounts={[]}
+        categories={[]}
+      />,
+    );
     await user.click(
       screen.getByRole("button", { name: "گزینه‌های خرید نمونه" }),
     );
     expect(
       screen.getByRole("menuitem", { name: "ابطال تراکنش" }),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/ویرایش|حذف/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitem", { name: "ویرایش تراکنش" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/حذف/)).not.toBeInTheDocument();
     await user.click(screen.getByRole("menuitem", { name: "ابطال تراکنش" }));
     expect(vi.mocked(voidTransactionAction)).toHaveBeenCalledWith({
       transactionId: transaction.id,
@@ -47,7 +60,12 @@ describe("transaction row actions", () => {
   it("does not expose a mutation for sample or already-void records", async () => {
     const user = userEvent.setup();
     const { rerender } = render(
-      <TransactionActions transaction={transaction} isMockData />,
+      <TransactionActions
+        transaction={transaction}
+        isMockData
+        accounts={[]}
+        categories={[]}
+      />,
     );
     await user.click(
       screen.getByRole("button", { name: "گزینه‌های خرید نمونه" }),
@@ -58,6 +76,8 @@ describe("transaction row actions", () => {
       <TransactionActions
         transaction={{ ...transaction, status: "void" }}
         isMockData={false}
+        accounts={[]}
+        categories={[]}
       />,
     );
     await user.click(
