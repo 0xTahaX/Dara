@@ -274,7 +274,7 @@ Phase 16-A database changes are applied on Dara Development (`ubukhwyfqomoniicmr
 
 ## Phase 16-B security hardening (Development validated; Production untouched)
 
-The repository migration [`20261220170000_phase16b_security_integrity.sql`](migrations/20261220170000_phase16b_security_integrity.sql) has been applied to **Dara Development only** (migration history version `20261217172345`). It revokes direct table/column DML, adds owner-scoped `update_my_profile_name(text)`, normalizes sensitive helper/trigger functions to empty search paths, and adds the read-only caller-scoped `verify_ledger_integrity()` RPC. Production was not accessed or changed.
+The repository migration [`20261220170000_phase16b_security_integrity.sql`](migrations/20261220170000_phase16b_security_integrity.sql) has been applied to **Dara Development only** (migration history version `20261217172345`). It revokes direct table/column DML, adds owner-scoped `update_my_profile_name(text)`, normalizes sensitive helper/trigger functions to empty search paths, and adds the read-only caller-scoped `verify_ledger_integrity()` RPC. Production was not changed.
 
 Rollback-only SQL validation on Dara Development:
 

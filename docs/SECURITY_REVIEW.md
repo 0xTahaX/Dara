@@ -6,7 +6,7 @@
 
 The read-only inspection targeted Dara Development (`ubukhwyfqomoniicmrht`, `eu-central-1`) after confirming the project identity. It found 19 public application tables, all with RLS enabled and forced; all 19 direct `auth.users` foreign keys use `ON DELETE CASCADE`. Before Phase 16-B, 62 authenticated-executable public RPC names were present. A catalog check found no public function executable by `PUBLIC`, `anon`, or `service_role`, and all 62 authenticated RPCs had `SECURITY DEFINER`, `search_path = ''`, and an `auth.uid()` reference. The existing `rls_auto_enable()` event trigger was the one SECURITY DEFINER exception: its configured path was `pg_catalog`; this migration replaces it with the required empty path.
 
-Read-only grant checks found direct `DELETE` on `accounts` and `categories` for `authenticated`, plus column-level `UPDATE` grants on `accounts`, `categories`, and `profiles`. The approved Development migration revokes table-level writes and the identified column-level grants; application profile-name writes use `update_my_profile_name`. The post-migration catalog audit passed. The inventory query found no direct table grants to `PUBLIC`, `anon`, or `service_role` in the inspected project. Production was not queried or changed.
+Read-only grant checks found direct `DELETE` on `accounts` and `categories` for `authenticated`, plus column-level `UPDATE` grants on `accounts`, `categories`, and `profiles`. The approved Development migration revokes table-level writes and the identified column-level grants; application profile-name writes use `update_my_profile_name`. The post-migration catalog audit passed. The inventory query found no direct table grants to `PUBLIC`, `anon`, or `service_role` in the inspected project. Production was not changed.
 
 ## Findings and disposition
 
@@ -96,7 +96,7 @@ Existing rollback contracts cover representative ownership/read/write cases in `
 
 ## Required verification before merge
 
-1. **Done:** the owner-approved migration was applied only to Dara Development; migration history records `phase16b_security_integrity` at `20261217172345`. Production was not queried or changed.
+1. **Done:** the owner-approved migration was applied only to Dara Development; migration history records `phase16b_security_integrity` at `20261217172345`. Production was not changed.
 2. **Done:** SQL audit 29 passed against Development (19-table / 64-RPC manifest); SQL integrity contract 30 passed all nine assertions in a `BEGIN`/`ROLLBACK` transaction. The synthetic user and ledger rows were rolled back.
 3. Complete and run per-RPC cross-owner coverage or explicitly defer the acceptance criterion with owner approval.
 4. **Done:** local unit tests, lint, typecheck, production build, and hosted Playwright CI (including axe and cookie/header checks) pass; dependency audit reports no known vulnerabilities. No local Chromium run was possible.
