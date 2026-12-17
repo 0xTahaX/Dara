@@ -56,10 +56,12 @@ describe("CI-only auth bypass guard", () => {
     expect(isE2eAuthBypassEnabled()).toBe(false);
   });
 
-  it("is ignored whenever VERCEL is set", () => {
+  it("fails closed whenever the bypass is set on Vercel", () => {
     vi.stubEnv("E2E_AUTH_BYPASS", "true");
     vi.stubEnv("VERCEL", "1");
-    expect(isE2eAuthBypassEnabled()).toBe(false);
+    expect(() => isE2eAuthBypassEnabled()).toThrow(
+      "E2E_AUTH_BYPASS must never be configured on Vercel.",
+    );
   });
 });
 

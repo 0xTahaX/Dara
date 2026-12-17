@@ -3,6 +3,7 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { getSupabasePublicConfig } from "./config";
+import { getSupabaseCookieOptions } from "./cookie-options";
 
 // Creates a request-scoped SSR client whose auth cookies use @supabase/ssr.
 export async function createSupabaseServerClient() {
@@ -18,7 +19,10 @@ export async function createSupabaseServerClient() {
       setAll(cookiesToSet) {
         try {
           cookiesToSet.forEach(({ name, value, options }) => {
-            cookieStore.set(name, value, options);
+            cookieStore.set(name, value, {
+              ...options,
+              ...getSupabaseCookieOptions(),
+            });
           });
         } catch {
           // Server Components cannot write response cookies; the proxy handles refreshes.

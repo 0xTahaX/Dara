@@ -17,14 +17,14 @@ Current browser status: calendar modal/touch coverage is verified in GitHub Acti
 | UI controls: Jalali single/range pickers and integer Toman input                           | Implemented & tested                                               |
 | Modal date-picker interaction, responsive breakpoints, Persian digits                      | Implemented & browser-verified                                     |
 | Playwright calendar screenshots and independent CI e2e job                                 | Verified in CI (10/10)                                             |
-| Phase 16 reminder: remove or protect `/design-system` before production                    | Known issue                                                        |
+| Phase 16 reminder: remove or protect `/design-system` before production                    | Removed in Phase 16-B branch; pending verification                 |
 | Phase 12-A: assets tables, valuation history, RLS, RPCs, and rollback SQL tests            | Implemented; live verification in progress                         |
 | Phase 12-B: connect `/assets` to authenticated Supabase RPCs                               | Implemented & tested; PR #30 merged; live owner browser pending    |
 | Phase 13-A: portfolio and trading journal schema/RPCs                                      | Implemented & DB-verified                                          |
 | Phase 13-B: authenticated `/portfolio` repository, actions, and journal UI                 | Implemented; local checks pass; owner browser verification pending |
 | Phase 14: notes, in-app notifications, and installment/debt due reminders                  | Implemented & DB-verified; owner browser verification pending      |
-| Phase 15: market data                                                                      | Implemented & DB-verified; owner browser check pending            |
-| Phase 16: FINAL HARDENING                                                                  | Not started                                                        |
+| Phase 15: market data                                                                      | Implemented & DB-verified; owner browser check pending             |
+| Phase 16: FINAL HARDENING                                                                  | Phase 16-B implementation in progress; DB migration unapplied      |
 | Phase 2: app route group, shell layout, and product routes                                 | Implemented & tested                                               |
 | Phase 2: single-source RTL navigation and active route state                               | Implemented & tested                                               |
 | Phase 2: responsive mobile navigation drawer and topbar                                    | Implemented but not fully tested                                   |
@@ -85,7 +85,7 @@ Current browser status: calendar modal/touch coverage is verified in GitHub Acti
 | Phase 11-A: debt schema, forced RLS/grants, RPCs and rollback SQL tests                    | Applied to Dara; database-verified                                 |
 | Phase 11-B: authenticated `/debts` RPC repository, actions, UI and ledger reconciliation   | Implemented; local/CI and owner checklist below                    |
 | Market data providers, freshness, and error handling                                       | Implemented; Phase 15 DB links applied on development              |
-| Security, accessibility, and full final E2E hardening                                      | Not started                                                        |
+| Security, accessibility, and full final E2E hardening                                      | Phase 16-B work in progress; validation pending                    |
 
 ## Phase 7 authentication (2026-12-07)
 
@@ -94,17 +94,17 @@ Current browser status: calendar modal/touch coverage is verified in GitHub Acti
 - Uses only `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (with legacy public anon-key fallback), and optional canonical `NEXT_PUBLIC_SITE_URL`. Missing Supabase configuration does not prevent builds; auth pages explain the missing setup and app routes treat visitors as signed out. No schema changes, migrations, financial table access, or secrets were added.
 - Login, signup in confirmation-on/off modes, forgot/reset password, PKCE callback exchange, safe redirects, server-side route protection, profile display-name update, password change, and real logout are implemented. Profile email is read-only; own `profiles` row only. Assets and portfolio use authenticated data outside the guarded CI mock bypass; debts use authenticated data. Session listing/revocation and deletion stay disabled.
 - E2E identity bypass requires exact `E2E_AUTH_BYPASS=true` and absent `VERCEL`, is not in `.env.example`, and is configured only for the CI authenticated-app E2E server. A distinct no-bypass E2E configuration covers signed-out protection, missing config/auth pages and mobile/theme cases.
-- Owner follow-up: set canonical site URL and Auth callback allow-list, configure verified SMTP/domain and templates, choose confirmation policy, then manually test signup, login, email confirmation, recovery/reset, expiry/replay and logout on the intended domain. Future Phase 16 final-hardening review: re-authentication, sessions, account deletion/retention, admin recovery, SMTP/domain checks, and protect/remove `/design-system`. Phases 8–12 connect accounts, transactions, reports, installments, goals, debts, and assets to owner-scoped data; portfolio integration remains Phase 13-B.
+- Owner follow-up: set canonical site URL and Auth callback allow-list, configure verified SMTP/domain and templates, choose confirmation policy, then manually test signup, login, email confirmation, recovery/reset, expiry/replay and logout on the intended domain. Future Phase 16 final-hardening review: re-authentication, sessions, account deletion/retention, admin recovery, and SMTP/domain checks. The internal `/design-system` route is removed in the Phase 16-B branch. Phases 8–12 connect accounts, transactions, reports, installments, goals, debts, and assets to owner-scoped data; portfolio integration remains Phase 13-B.
 
 ## Phase 2 notes
 
 - Historical Phase 2 checkpoint, superseded by Phase 7: `/` now sends signed-in users to `/dashboard` and signed-out users to `/login`; the app route group uses server-validated auth. Mock current-user identity was removed; logout controls invoke the sign-out action.
 - Global search remains a UI-only placeholder. Notes and in-app due notifications are integrated under Phase 14; `/assets` and `/portfolio` use authenticated repositories while goals, installments, debts, and ledger modules use their established authenticated paths.
-- The Playwright interaction tests are written but could not be run because Chromium was unavailable and its browser CDN download failed. Server-rendered checks verified all 11 routes, their active links, the root redirect, `/design-system`, and the 404 fallback.
+- The Playwright interaction tests are written but could not be run because Chromium was unavailable and its browser CDN download failed. The earlier server-rendered checks verified all 11 app routes, their active links, the root redirect, the then-existing `/design-system` route, and the 404 fallback. Phase 16-B removes `/design-system` and adds a 404 E2E assertion.
 
 ## Date and money input notes
 
-- Reusable `JalaliDatePicker`, `JalaliDateRangePicker`, and `MoneyInput` controls are showcased at `/design-system` and used in goals, installment/quick-pay, transaction creation and filters, and account transfer forms. These remain UI-only and do not introduce persistence.
+- Reusable `JalaliDatePicker`, `JalaliDateRangePicker`, and `MoneyInput` controls are used in goals, installment/quick-pay, transaction creation and filters, and account transfer forms. They remain UI-only and do not introduce persistence; the internal showcase route was removed in Phase 16-B.
 - Date values remain ISO Gregorian date-only (`YYYY-MM-DD`) in forms; Jalali conversion is display/selection-only. Pure helpers validate bounds and calculate Jalali month lengths and inclusive range presets. Date-only parsing uses local calendar fields to avoid UTC shifts.
 - The calendar uses a custom accessible grid with Saturday-first weekdays, keyboard navigation, month/year selection, min/max, optional clearing, a desktop viewport-positioned popover, and a bottom Sheet on narrow screens. `date-fns-jalali` was already installed; no dependency was added.
 - Money values are integer toman with Persian/Arabic/Latin digit parsing, grouping, stable caret adjustments, and empty values represented as `undefined`; formatted helper output preserves the complete underlying amount. Follow-up component-level tests now exercise picker and real-form interactions in jsdom; they do not replace browser verification.
@@ -344,3 +344,12 @@ Current browser status: calendar modal/touch coverage is verified in GitHub Acti
 - **Rollback verification:** `supabase/tests/28-phase16a-database-contract.sql` passed **7/7** reported groups. It verified atomic amendment, link and readback, retry idempotency, exact account balance and period totals, already-void/linked-payment refusal, overdraft rollback, exact awkward-number aggregates, void/transfer/non-IRT exclusions, invalid duplicate month-range rejection, Auth cascade inventory, and caller-only deletion preserving another user. The synthetic rows were rolled back.
 - **Catalog verification:** both new transaction constraints are present; the four new RPCs are SECURITY DEFINER with `search_path=''`, EXECUTE for `authenticated` only, and no `anon`/`service_role` execution. The replacement link is returned by `get_transactions` and has only a safe authenticated column grant. A read-only inventory found 19/19 public `user_id` tables cascade to `auth.users`; no synthetic user, account, or transaction residue remained after test rollback.
 - **Not claimed:** no application integration, real owner/browser login, full historical database suite, or Production check. No PR merge is authorized; wait for explicit approval before merge or any Production deployment.
+
+## Phase 16-B security hardening (in progress; 2026-12-07)
+
+- Applied `20261220170000_phase16b_security_integrity.sql` to Dara Development only; migration history version is `20261217172345`. Production remains untouched.
+- Development verification passed: `29-phase16b-security-audit.sql` confirms 19 tables / 64 authenticated RPCs and grant/RLS/cascade/function-security contracts. `30-phase16b-integrity-contract.sql` passed all nine ledger-integrity assertions in a rollback-only transaction; synthetic user and ledger fixture rows were rolled back.
+- The migration revokes authenticated direct table/column DML, replaces the RLS event-trigger function with an empty search path, and adds caller-scoped profile-name and integrity RPCs. Post-migration catalog inspection confirmed both new RPCs are SECURITY DEFINER with empty `search_path` and authenticated execution.
+- Application changes: profile-name writes routed through the new RPC; secure Supabase cookie flags, response security headers, generic error-boundary logs, Vercel fail-closed E2E bypass guard, removed `/design-system`, axe route/theme tests, dependency audit, Gitleaks, Dependabot, and new unit/E2E assertions.
+- Local checks pass: **Vitest 72 files / 355 tests, ESLint, TypeScript, production build, dependency audit (no known vulnerabilities), and `git diff --check`**. Hosted `secret-scan`, `verify`, `e2e` (including axe on all routes/themes), and Vercel preview checks passed on commit `75e060c`. Local Chromium is unavailable.
+- The full per-RPC cross-user matrix remains outstanding; this is not complete until that criterion is dispositioned with the owner. PR #39 remains draft. Merge and Production deployment still require owner approval.

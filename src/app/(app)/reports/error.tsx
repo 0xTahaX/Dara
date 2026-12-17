@@ -12,7 +12,7 @@ export default function ReportsError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error("Reports page failed to load.", error);
+    console.error("Reports page failed to load.");
   }, [error]);
 
   return (

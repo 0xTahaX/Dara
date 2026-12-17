@@ -247,11 +247,10 @@ Phase 14 is applied on Dara. Notes support create/update, soft archive, pinning,
 
 `25-notes-notifications-anon-permissions.sql` passed 23/23 anonymous-denial assertions. A rollback-only remote contract probe passed 22/22 assertions for note idempotency and owner links, reminders/window/idempotency, preferences, notifications and ownership isolation; `26-notes-notifications-contract.sql` is the corresponding maintained repository test. Synthetic users/rows were rolled back. Catalog checks confirmed forced RLS, no direct SELECT/DML for `anon` or `authenticated`, and all 11 public RPCs use `SECURITY DEFINER`, empty search path, authenticated EXECUTE and no anon EXECUTE.
 
-
 ## Phase 15 market links (applied on Dara development)
 
-| Repository migration | Remote version | Purpose |
-| --- | ---: | --- |
+| Repository migration                      |   Remote version | Purpose                                                                                                                                    |
+| ----------------------------------------- | ---------------: | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `20261217150000_phase15_market_links.sql` | `20261217154626` | IRT-only asset/trade market symbols, confirmed trade marks, exact instrument mapping, owner-scoped RPCs and trade mutation-guard extension |
 
 `27-phase15-market-links.sql` passed **36/36** rollback-only assertions on the development project after application. It validates anonymous denials, owner isolation, archived-asset refusal, USD/IRR rejection, BTC/ETH/USDT symbol matching, mark rules, no direct DML and no ledger effects. The final read-only check found zero synthetic Auth users. The full historical SQL suite was not rerun as part of this focused Phase 15 check. The registered remote version is later than the filename prefix because Supabase assigns the applied migration timestamp; use the exact mapping above.
@@ -260,10 +259,10 @@ Phase 14 is applied on Dara. Notes support create/update, soft archive, pinning,
 
 Phase 16-A database changes are applied on Dara Development (`ubukhwyfqomoniicmrht`, `eu-central-1`) only. Application integration remains pending; no Production deployment was performed.
 
-| Repository migration | Remote version | Purpose |
-| --- | ---: | --- |
-| `20261219160000_phase16a_database_work.sql` | `20261217160839` | Transaction amendment linkage/RPC, monthly and category aggregate RPCs, authenticated-user account deletion |
-| `20261219161000_phase16a_transaction_link_readback.sql` | `20261217161055` | Expose `replaces_transaction_id` via the existing transactions read RPC |
+| Repository migration                                    |   Remote version | Purpose                                                                                                     |
+| ------------------------------------------------------- | ---------------: | ----------------------------------------------------------------------------------------------------------- |
+| `20261219160000_phase16a_database_work.sql`             | `20261217160839` | Transaction amendment linkage/RPC, monthly and category aggregate RPCs, authenticated-user account deletion |
+| `20261219161000_phase16a_transaction_link_readback.sql` | `20261217161055` | Expose `replaces_transaction_id` via the existing transactions read RPC                                     |
 
 `amend_transaction(...)` atomically voids an active original and inserts an immutable replacement with a same-owner `replaces_transaction_id` link. It is idempotent, validates exact money, category/account ownership and overdraft, and rejects payment transactions that must use installment/debt-specific void/payment flows. Accounts are locked in stable ID order. `get_transactions(date,date)` returns the link as a safe additional field.
 
@@ -272,3 +271,14 @@ Phase 16-A database changes are applied on Dara Development (`ubukhwyfqomoniicmr
 `delete_my_account()` has no user-ID argument and deletes only `auth.uid()` from `auth.users`; the existing cascade graph removes that caller's records. It does not use the service role. The rollback-only test asserts every public table with a `user_id` column has a direct Auth cascade, that the caller's data is gone after the RPC, and another synthetic user's data remains. All new RPCs are SECURITY DEFINER with empty search path and authenticated-only EXECUTE.
 
 `28-phase16a-database-contract.sql` passed 7/7 reported groups on Development and ended with `ROLLBACK`; it covers amendment/idempotency/balance and period totals, failed overdraft atomicity, linked debt refusal, awkward-number aggregate results, malformed duplicate month ranges, cascade inventory, and caller-only deletion. Read-only catalog checks confirmed the new constraints, grants, definer/search-path settings, and zero remaining synthetic test rows. See [`docs/PHASE16A_DATABASE.md`](../docs/PHASE16A_DATABASE.md) for complete evidence and outstanding app work. No full historical suite or browser login is claimed for this focused phase.
+
+## Phase 16-B security hardening (Development validated; Production untouched)
+
+The repository migration [`20261220170000_phase16b_security_integrity.sql`](migrations/20261220170000_phase16b_security_integrity.sql) has been applied to **Dara Development only** (migration history version `20261217172345`). It revokes direct table/column DML, adds owner-scoped `update_my_profile_name(text)`, normalizes sensitive helper/trigger functions to empty search paths, and adds the read-only caller-scoped `verify_ledger_integrity()` RPC. Production was not changed.
+
+Rollback-only SQL validation on Dara Development:
+
+- [`29-phase16b-security-audit.sql`](tests/29-phase16b-security-audit.sql): passed; 19 public tables and 64 authenticated RPC names matched the manifest, and RLS/grant/cascade/function privilege assertions passed. The test now identifies the existing RLS DDL event trigger by function and event rather than relying on a trigger name.
+- [`30-phase16b-integrity-contract.sql`](tests/30-phase16b-integrity-contract.sql): passed all nine verifier assertions. Synthetic Auth and ledger fixtures were inserted and rolled back. The immutable transaction trigger is disabled only inside the rollback-only test to model otherwise unreachable corruption states, then re-enabled before rollback.
+
+Development now has the expected authenticated RPC-only write boundary; the independent per-RPC cross-owner runtime matrix remains outstanding, so these catalog and integrity contracts are not a substitute for the full matrix. Production, PR merge, and Production deployment remain subject to separate approval. See [`docs/SECURITY_REVIEW.md`](../docs/SECURITY_REVIEW.md) for findings, verification evidence, and residual risks.

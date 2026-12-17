@@ -6,10 +6,15 @@ export const E2E_FAKE_USER = {
   role: "حساب آزمایشی",
 } as const;
 
-// This fake identity is limited to the CI e2e server and never applies on Vercel.
+import { assertAuthBypassEnvironment } from "./e2e-bypass-guard";
+
+export { assertAuthBypassEnvironment } from "./e2e-bypass-guard";
+
+// This check runs both when Next loads its config/builds and at runtime.
+assertAuthBypassEnvironment(process.env.VERCEL, process.env.E2E_AUTH_BYPASS);
+
+// The fake identity is confined to non-Vercel CI browser-test servers.
 export function isE2eAuthBypassEnabled() {
-  return (
-    process.env.E2E_AUTH_BYPASS === "true" &&
-    typeof process.env.VERCEL === "undefined"
-  );
+  assertAuthBypassEnvironment(process.env.VERCEL, process.env.E2E_AUTH_BYPASS);
+  return process.env.E2E_AUTH_BYPASS === "true";
 }

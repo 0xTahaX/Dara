@@ -24,26 +24,11 @@ describe("central data repository resolver", () => {
     expect(repos.portfolio.constructor.name).toBe("MockPortfolioRepository");
   });
 
-  it("never leaks ledger mocks into the production resolver", async () => {
+  it("fails closed instead of selecting the production resolver with a bypass flag", async () => {
     vi.stubEnv("E2E_AUTH_BYPASS", "true");
     vi.stubEnv("VERCEL", "1");
-    const repos = await getRepositories();
-    expect(repos.isMockData).toBe(false);
-    expect(repos.accounts.constructor.name).toBe("SupabaseAccountsRepository");
-    expect(repos.categories.constructor.name).toBe(
-      "SupabaseCategoriesRepository",
-    );
-    expect(repos.transactions.constructor.name).toBe(
-      "SupabaseTransactionsRepository",
-    );
-    expect(repos.goals.constructor.name).toBe("SupabaseGoalsRepository");
-    expect(repos.assets.constructor.name).toBe("SupabaseAssetsRepository");
-    expect(repos.installments.constructor.name).toBe(
-      "SupabaseInstallmentsRepository",
-    );
-    expect(repos.debts.constructor.name).toBe("SupabaseDebtsRepository");
-    expect(repos.portfolio.constructor.name).toBe(
-      "SupabasePortfolioRepository",
+    await expect(getRepositories()).rejects.toThrow(
+      "E2E_AUTH_BYPASS must never be configured on Vercel.",
     );
   });
 });

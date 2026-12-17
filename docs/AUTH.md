@@ -6,7 +6,7 @@ Dara authenticates with Supabase Auth email/password using `@supabase/ssr` 0.12.
 
 Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; `NEXT_PUBLIC_SUPABASE_ANON_KEY` is a legacy public-key fallback. `NEXT_PUBLIC_SITE_URL` should be the canonical HTTPS origin in deployed environments so email links use a predictable callback origin. Local development falls back to `http://localhost:3000`. Empty configuration is tolerated: the user is treated as signed out, auth pages show a Persian not-configured explanation, and protected app pages redirect to login.
 
-No service-role/secret key is used. Do not put auth tokens in localStorage or token-bearing URLs. Supabase SSR cookie methods are the only session-cookie mechanism. `src/proxy.ts` refreshes cookies and calls `auth.getUser()`; the `(app)` layout also validates the user server-side before rendering. `/design-system` intentionally remains public with a Phase 16 FINAL HARDENING remove-or-protect reminder.
+No service-role/secret key is used. Do not put auth tokens in localStorage or token-bearing URLs. Supabase SSR cookie methods are the only session-cookie mechanism; server refreshes set HttpOnly, SameSite=Lax cookies and Secure on production/Vercel deployments. `src/proxy.ts` refreshes cookies and calls `auth.getUser()`; the `(app)` layout also validates the user server-side before rendering. The internal `/design-system` showcase route has been removed.
 
 ## Flows
 
@@ -77,7 +77,7 @@ The profile route reads the user's own profile row and falls back to the email l
 - [ ] Run owner-controlled confirmation-on and confirmation-off signup checks; test recovery email end to end.
 - [ ] Review re-authentication requirements for password/profile-sensitive changes.
 - [ ] Connect the Development-only `delete_my_account()` RPC to typed-email confirmation and sign-out; review data-retention policy, sessions/revocation, and admin recovery workflows.
-- [ ] Protect or remove `/design-system` before production; verify auth pages and callback on the real production domain.
+- [ ] Verify auth pages and callback on the intended production domain after the owner configures the canonical site URL, callback allow-list, verified SMTP/domain, and confirmation policy.
 - [ ] Complete remaining module integrations only in their assigned phases: assets (12-B), portfolio/trading journal (13), notes/notifications/reminders (14), and market data (15), with owner-approved access and RLS verification.
 
 ## Phase 8-A configuration and logging hardening

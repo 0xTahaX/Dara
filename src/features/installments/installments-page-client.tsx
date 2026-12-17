@@ -402,7 +402,7 @@ function AddPlanDialog({
                       value={field.value ?? undefined}
                       onValueChange={field.onChange}
                     >
-                      <SelectTrigger>
+                      <SelectTrigger aria-label="حساب پرداخت پیش‌پرداخت">
                         <SelectValue placeholder="انتخاب حساب تومانی" />
                       </SelectTrigger>
                       <SelectContent>
@@ -1064,7 +1064,12 @@ export function InstallmentsPageClient({
                           </p>
                         </div>
                       </div>
-                      <div className="overflow-x-auto">
+                      <div
+                        role="region"
+                        aria-label="جدول اقساط طرح"
+                        tabIndex={0}
+                        className="focus-visible:ring-ring overflow-x-auto focus-visible:ring-2 focus-visible:outline-none"
+                      >
                         <table className="w-full min-w-[36rem] text-sm">
                           <thead>
                             <tr className="text-muted-foreground border-b text-start">
@@ -1313,7 +1318,7 @@ export function InstallmentsPageClient({
                     })
                   }
                 >
-                  <SelectTrigger>
+                  <SelectTrigger aria-label="انتخاب قسط برای پرداخت">
                     <SelectValue placeholder="انتخاب قسط" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1350,7 +1355,7 @@ export function InstallmentsPageClient({
                       value={field.value || undefined}
                       onValueChange={field.onChange}
                     >
-                      <SelectTrigger>
+                      <SelectTrigger aria-label="حساب برداشت برای پرداخت قسط">
                         <SelectValue placeholder="انتخاب حساب تومانی" />
                       </SelectTrigger>
                       <SelectContent>

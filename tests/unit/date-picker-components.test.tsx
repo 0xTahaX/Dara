@@ -31,6 +31,7 @@ import { MOCK_CATEGORIES } from "@/features/categories/mock-data";
 import { AccountsPageClient } from "@/features/accounts/accounts-page-client";
 import { getAccountOverview } from "@/features/accounts/selectors";
 import AppError from "@/app/(app)/error";
+import ReportsError from "@/app/(app)/reports/error";
 
 vi.mock("@/components/ui/chart", () => {
   const passthrough = ({ children }: { children?: React.ReactNode }) => (
@@ -74,7 +75,7 @@ describe.each(dateValues)(
         />,
       );
 
-      await user.click(screen.getByRole("button", { name: "تاریخ آزمایشی" }));
+      await user.click(screen.getByRole("button", { name: /تاریخ آزمایشی/ }));
       expect(await screen.findByRole("grid")).toBeInTheDocument();
     });
   },
@@ -90,7 +91,7 @@ describe("Jalali calendar behavior", () => {
         label="تقویم مربع"
       />,
     );
-    await user.click(screen.getByRole("button", { name: "تقویم مربع" }));
+    await user.click(screen.getByRole("button", { name: /تقویم مربع/ }));
     const grid = await screen.findByRole("grid");
     const cells = within(grid).getAllByRole("gridcell");
     expect(cells.length % 7).toBe(0);
@@ -117,8 +118,8 @@ describe("Jalali calendar behavior", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "تاریخ انتخابی" }));
-    const dialog = await screen.findByRole("dialog", { name: "تاریخ انتخابی" });
+    await user.click(screen.getByRole("button", { name: /تاریخ انتخابی/ }));
+    const dialog = await screen.findByRole("dialog", { name: /تاریخ انتخابی/ });
     expect(dialog).toHaveClass(
       "bg-popover",
       "border-border",
@@ -150,7 +151,7 @@ describe("Jalali calendar behavior", () => {
         label="ناوبری ماه"
       />,
     );
-    await user.click(screen.getByRole("button", { name: "ناوبری ماه" }));
+    await user.click(screen.getByRole("button", { name: /ناوبری ماه/ }));
     await screen.findByRole("grid");
     const title = screen.getByRole("button", { name: "انتخاب ماه یا سال" });
     expect(title).toHaveTextContent("فروردین ۱۴۰۴");
@@ -174,12 +175,12 @@ describe("Jalali calendar behavior", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "تاریخ صفحه‌کلید" }));
+    await user.click(screen.getByRole("button", { name: /تاریخ صفحه‌کلید/ }));
     await screen.findByRole("grid");
     await user.keyboard("{ArrowRight}{Enter}");
     expect(onChange).toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: "تاریخ صفحه‌کلید" }));
+    await user.click(screen.getByRole("button", { name: /تاریخ صفحه‌کلید/ }));
     await screen.findByRole("grid");
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("grid")).not.toBeInTheDocument();
@@ -197,8 +198,8 @@ describe("Jalali calendar behavior", () => {
           label="مرز md"
         />,
       );
-      await user.click(screen.getByRole("button", { name: "مرز md" }));
-      const dialog = await screen.findByRole("dialog", { name: "مرز md" });
+      await user.click(screen.getByRole("button", { name: /مرز md/ }));
+      const dialog = await screen.findByRole("dialog", { name: /مرز md/ });
       if (width === 767) {
         expect(dialog).toHaveAttribute("data-slot", "sheet-content");
       } else {
@@ -220,7 +221,7 @@ describe("Jalali calendar behavior", () => {
       />,
     );
     await user.click(
-      screen.getByRole("button", { name: "تاریخ با مرز نامعتبر" }),
+      screen.getByRole("button", { name: /تاریخ با مرز نامعتبر/ }),
     );
     expect(await screen.findByRole("grid")).toBeInTheDocument();
   });
@@ -237,7 +238,7 @@ describe("Jalali calendar behavior", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "تاریخ محدود" }));
+    await user.click(screen.getByRole("button", { name: /تاریخ محدود/ }));
     const grid = await screen.findByRole("grid");
     expect(
       within(grid).getByRole("gridcell", {
@@ -274,7 +275,7 @@ describe("JalaliDateRangePicker", () => {
         label="بازهٔ آزمایشی"
       />,
     );
-    await user.click(screen.getByRole("button", { name: "بازهٔ آزمایشی" }));
+    await user.click(screen.getByRole("button", { name: /بازهٔ آزمایشی/ }));
     expect(await screen.findByRole("grid")).toBeInTheDocument();
     expect(
       screen.getByRole("columnheader", { name: "شنبه" }),
@@ -291,8 +292,8 @@ describe("JalaliDateRangePicker", () => {
         label="فیلتر تاریخ"
       />,
     );
-    await user.click(screen.getByRole("button", { name: "فیلتر تاریخ" }));
-    const dialog = await screen.findByRole("dialog", { name: "فیلتر تاریخ" });
+    await user.click(screen.getByRole("button", { name: /فیلتر تاریخ/ }));
+    const dialog = await screen.findByRole("dialog", { name: /فیلتر تاریخ/ });
     expect(dialog).toHaveAttribute("dir", "rtl");
     expect(dialog).toHaveClass("w-[min(44rem,calc(100vw-2rem))]");
     const grid = await screen.findByRole("grid");
@@ -310,7 +311,7 @@ describe("JalaliDateRangePicker", () => {
     expect(yearButton).toHaveTextContent(/^۱۴۰۳$/);
     await user.click(within(presets).getByRole("button", { name: "امروز" }));
     expect(onChange).toHaveBeenCalledWith(getJalaliRangePreset("today"));
-    const trigger = screen.getByRole("button", { name: "فیلتر تاریخ" });
+    const trigger = screen.getByRole("button", { name: /فیلتر تاریخ/ });
     expect(trigger).toHaveTextContent(/[۰-۹]/);
     expect(trigger).not.toHaveTextContent(/[0-9]/);
   });
@@ -325,7 +326,7 @@ describe("JalaliDateRangePicker", () => {
         label="بازه دلخواه"
       />,
     );
-    await user.click(screen.getByRole("button", { name: "بازه دلخواه" }));
+    await user.click(screen.getByRole("button", { name: /بازه دلخواه/ }));
     const grid = await screen.findByRole("grid");
     const dayButtons = within(grid)
       .getAllByRole("gridcell")
@@ -351,8 +352,8 @@ describe("JalaliDateRangePicker", () => {
           label="بازه گوشی"
         />,
       );
-      await user.click(screen.getByRole("button", { name: "بازه گوشی" }));
-      const dialog = await screen.findByRole("dialog", { name: "بازه گوشی" });
+      await user.click(screen.getByRole("button", { name: /بازه گوشی/ }));
+      const dialog = await screen.findByRole("dialog", { name: /بازه گوشی/ });
       expect(dialog).toHaveAttribute("data-slot", "sheet-content");
       expect(await screen.findByRole("grid")).toBeInTheDocument();
       const presets = screen.getByRole("complementary", {
@@ -418,15 +419,17 @@ describe("real form picker entry points", () => {
   it("selects ISO start and valid later end dates in the goal dialog", async () => {
     const user = userEvent.setup();
     render(<GoalsPageClient goals={[]} today={getTodayIsoDate()} />);
-    await user.click(screen.getAllByRole("button", { name: "ایجاد هدف جدید" })[0]);
+    await user.click(
+      screen.getAllByRole("button", { name: "ایجاد هدف جدید" })[0],
+    );
 
-    const start = screen.getByRole("button", { name: "تاریخ شروع هدف" });
+    const start = screen.getByRole("button", { name: /تاریخ شروع هدف/ });
     await user.click(start);
     await user.click(await screen.findByRole("button", { name: "امروز" }));
     const today = getTodayIsoDate();
     expect(start).toHaveTextContent(formatIsoDateJalali(today));
 
-    const end = screen.getByRole("button", { name: "تاریخ پایان هدف" });
+    const end = screen.getByRole("button", { name: /تاریخ پایان هدف/ });
     await user.click(end);
     const todayButton = await screen.findByRole("button", { name: "امروز" });
     expect(todayButton).toBeDisabled();
@@ -462,7 +465,7 @@ describe("real form picker entry points", () => {
     await user.keyboard("{ArrowDown}{Enter}");
     expect(account).toHaveTextContent("حساب بانکی ملی");
 
-    const trigger = screen.getByRole("button", { name: "تاریخ تراکنش" });
+    const trigger = screen.getByRole("button", { name: /تاریخ تراکنش/ });
     await user.click(trigger);
     const grid = await screen.findByRole("grid");
     const activeDay = grid.querySelector<HTMLButtonElement>(
@@ -489,7 +492,7 @@ describe("real form picker entry points", () => {
       />,
     );
     await user.click(screen.getByRole("button", { name: "ثبت تراکنش جدید" }));
-    await user.click(screen.getByRole("button", { name: "تاریخ تراکنش" }));
+    await user.click(screen.getByRole("button", { name: /تاریخ تراکنش/ }));
     expect(await screen.findByRole("grid")).toBeInTheDocument();
   });
 
@@ -505,7 +508,7 @@ describe("real form picker entry points", () => {
     );
     await user.click(screen.getByRole("button", { name: "افزودن خرید قسطی" }));
     const dateTrigger = screen.getByRole("button", {
-      name: "تاریخ شروع طرح اقساط",
+      name: /تاریخ شروع طرح اقساط/,
     });
     await user.click(dateTrigger);
     expect(await screen.findByRole("grid")).toBeInTheDocument();
@@ -526,7 +529,7 @@ describe("real form picker entry points", () => {
       />,
     );
     const paymentDate = screen.getByRole("button", {
-      name: "تاریخ پرداخت",
+      name: /تاریخ پرداخت/,
     });
     await user.click(paymentDate);
     expect(await screen.findByRole("grid")).toBeInTheDocument();
@@ -555,7 +558,7 @@ describe("real form picker entry points", () => {
       />,
     );
     await user.click(
-      screen.getByRole("button", { name: "بازهٔ تاریخ تراکنش‌ها" }),
+      screen.getByRole("button", { name: /بازهٔ تاریخ تراکنش‌ها/ }),
     );
     expect(await screen.findByRole("grid")).toBeInTheDocument();
     expect(
@@ -585,18 +588,30 @@ describe("real form picker entry points", () => {
   });
 });
 
-describe("app error boundary", () => {
-  it("logs the original error and only exposes its message in development", () => {
+describe("app error boundaries", () => {
+  it("never logs or renders the app error details", () => {
     const error = new Error("internal test detail");
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     vi.stubEnv("NODE_ENV", "development");
     render(<AppError error={error} retry={vi.fn()} />);
-    expect(log).toHaveBeenCalledWith(error);
-    expect(screen.getByText("internal test detail")).toBeInTheDocument();
+    expect(log).toHaveBeenCalledWith("App route rendering failed.");
+    expect(log).not.toHaveBeenCalledWith(error);
+    expect(screen.queryByText("internal test detail")).not.toBeInTheDocument();
 
     cleanup();
     vi.stubEnv("NODE_ENV", "production");
     render(<AppError error={error} retry={vi.fn()} />);
     expect(screen.queryByText("internal test detail")).not.toBeInTheDocument();
+  });
+
+  it("never logs or renders report error details", () => {
+    const error = new Error("database secret detail");
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    render(<ReportsError error={error} reset={vi.fn()} />);
+    expect(log).toHaveBeenCalledWith("Reports page failed to load.");
+    expect(log).not.toHaveBeenCalledWith("Reports page failed to load.", error);
+    expect(
+      screen.queryByText("database secret detail"),
+    ).not.toBeInTheDocument();
   });
 });

@@ -6,7 +6,10 @@ export function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
     <div
       data-slot="table-container"
-      className="relative w-full overflow-x-auto"
+      role="region"
+      aria-label="جدول قابل پیمایش"
+      tabIndex={0}
+      className="focus-visible:ring-ring relative w-full overflow-x-auto focus-visible:ring-2 focus-visible:outline-none"
     >
       <table
         data-slot="table"

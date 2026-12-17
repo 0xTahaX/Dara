@@ -118,10 +118,13 @@ export async function signupAction(
   }
 
   if (data.session && data.user) {
-    await supabase
-      .from("profiles")
-      .update({ display_name: parsed.data.fullName })
-      .eq("user_id", data.user.id);
+    const { error: profileError } = await supabase.rpc(
+      "update_my_profile_name",
+      {
+        p_display_name: parsed.data.fullName,
+      },
+    );
+    if (profileError) logAuthActionError("signup", profileError);
     redirect("/dashboard");
   }
 
@@ -239,10 +242,9 @@ export async function updateProfileAction(
   const supabase = await createSupabaseServerClient();
   if (!supabase) return { kind: "message", message: notConfiguredMessage() };
 
-  const { error } = await supabase
-    .from("profiles")
-    .update({ display_name: parsed.data.fullName })
-    .eq("user_id", user.id);
+  const { error } = await supabase.rpc("update_my_profile_name", {
+    p_display_name: parsed.data.fullName,
+  });
   if (error)
     return {
       kind: "auth-error",

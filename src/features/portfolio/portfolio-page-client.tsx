@@ -418,7 +418,12 @@ export function PortfolioPageClient({
 
         <SectionCard title="معاملات اخیر" icon={Activity}>
           {summary.recentTrades.length ? (
-            <div className="overflow-x-auto">
+            <div
+              role="region"
+              aria-label="جدول معاملات"
+              tabIndex={0}
+              className="focus-visible:ring-ring overflow-x-auto focus-visible:ring-2 focus-visible:outline-none"
+            >
               <table className="w-full min-w-[44rem] text-sm">
                 <thead>
                   <tr className="border-border text-muted-foreground border-b">
