@@ -6,17 +6,31 @@ import { Topbar } from "@/components/layout/topbar";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import type { AppUser } from "@/lib/auth/server-user";
 
-// Keeps the desktop sidebar fixed while the page content scrolls independently.
+const SIDEBAR_PREFERENCE_COOKIE = "dara-sidebar-collapsed";
+const SIDEBAR_PREFERENCE_MAX_AGE = 60 * 60 * 24 * 365;
+
 export function AppShell({
   children,
   user,
   unreadNotificationCount,
+  initialSidebarCollapsed,
 }: {
   children: ReactNode;
   user: AppUser;
   unreadNotificationCount: number;
+  initialSidebarCollapsed: boolean;
 }) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(
+    initialSidebarCollapsed,
+  );
+
+  function toggleSidebar() {
+    const nextCollapsed = !isSidebarCollapsed;
+    setIsSidebarCollapsed(nextCollapsed);
+    const secure = window.location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `${SIDEBAR_PREFERENCE_COOKIE}=${nextCollapsed}; Path=/; Max-Age=${SIDEBAR_PREFERENCE_MAX_AGE}; SameSite=Lax${secure}`;
+  }
 
   return (
     <div className="min-h-dvh overflow-x-clip">
@@ -29,21 +43,27 @@ export function AppShell({
 
       <aside
         aria-label="ناوبری برنامه"
-        className="border-border bg-card fixed inset-y-0 start-0 z-40 hidden w-72 border-e lg:flex"
+        className={`border-border bg-card fixed inset-y-0 start-0 z-40 hidden border-e transition-[width] duration-200 lg:flex ${isSidebarCollapsed ? "w-20" : "w-72"}`}
       >
-        <AppSidebar />
+        <AppSidebar
+          user={user}
+          collapsed={isSidebarCollapsed}
+          collapsible
+          onToggleCollapse={toggleSidebar}
+        />
       </aside>
 
-      <div className="min-h-dvh lg:ps-72">
+      <div
+        className={`min-h-dvh transition-[padding] duration-200 ${isSidebarCollapsed ? "lg:ps-20" : "lg:ps-72"}`}
+      >
         <Topbar
           onMenuClick={() => setIsMobileMenuOpen(true)}
-          user={user}
           unreadNotificationCount={unreadNotificationCount}
         />
         <main
           id="main-content"
           tabIndex={-1}
-          className="min-h-[calc(100dvh-4rem)] min-w-0 outline-none"
+          className="min-h-[calc(100dvh-3.5rem)] min-w-0 outline-none"
         >
           {children}
         </main>
@@ -55,7 +75,11 @@ export function AppShell({
           className="w-[min(18rem,88vw)] gap-0 p-0 lg:hidden"
         >
           <SheetTitle className="sr-only">منوی اصلی</SheetTitle>
-          <AppSidebar onNavigate={() => setIsMobileMenuOpen(false)} />
+          <AppSidebar
+            user={user}
+            navigationId="mobile-navigation"
+            onNavigate={() => setIsMobileMenuOpen(false)}
+          />
         </SheetContent>
       </Sheet>
     </div>

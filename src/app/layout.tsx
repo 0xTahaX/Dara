@@ -5,7 +5,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Dara",
-  description: "مدیریت مالی شخصی، به‌زودی",
+  description: "مدیریت مالی شخصی دارا",
 };
 
 export default function RootLayout({

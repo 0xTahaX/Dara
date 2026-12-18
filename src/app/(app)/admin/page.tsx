@@ -1,5 +1,5 @@
-import { PlaceholderPage } from "@/components/layout/placeholder-page";
+import { notFound } from "next/navigation";
 
-export default function AdminPage() {
-  return <PlaceholderPage itemId="admin" />;
+export default function AdminPage(): never {
+  notFound();
 }
