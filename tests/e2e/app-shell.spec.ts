@@ -37,7 +37,7 @@ test("sidebar user menu works by keyboard and contains profile, theme and sign o
   page,
 }) => {
   await page.goto("/dashboard");
-  const trigger = page.getByRole("button", { name: /منوی کاربر:/ });
+  const trigger = page.getByRole("button", { name: /منوی کاربر/ });
   await trigger.focus();
   await page.keyboard.press("Enter");
 

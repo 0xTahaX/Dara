@@ -33,7 +33,7 @@ export function SidebarUserMenu({
         <Button
           type="button"
           variant="ghost"
-          aria-label={`منوی کاربر: ${user.name}`}
+          aria-label={`منوی کاربر ${user.initials} ${user.name}`}
           title={collapsed ? user.name : undefined}
           className={
             collapsed
@@ -48,9 +48,6 @@ export function SidebarUserMenu({
             <span className="min-w-0 flex-1 text-start">
               <span className="block truncate text-sm font-semibold">
                 {user.name}
-              </span>
-              <span className="text-caption text-muted-foreground block truncate">
-                {user.email}
               </span>
             </span>
           )}

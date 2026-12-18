@@ -42,7 +42,7 @@ export function BrandLogo({
   return (
     <Link
       href="/dashboard"
-      aria-label="رفتن به داشبورد"
+      aria-label="DARA — رفتن به داشبورد"
       className={cn(
         "focus-visible:ring-ring inline-flex min-h-10 min-w-10 items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
         className,
