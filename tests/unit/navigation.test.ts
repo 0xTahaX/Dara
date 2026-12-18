@@ -12,8 +12,6 @@ const expectedItems = [
   ["پورتفولیو معاملاتی", "/portfolio"],
   ["بدهی‌ها", "/debts"],
   ["یادداشت‌ها و اعلان‌ها", "/notes"],
-  ["پروفایل کاربر", "/profile"],
-  ["پنل مدیریت", "/admin"],
 ];
 
 describe("app navigation", () => {

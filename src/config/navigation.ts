@@ -7,10 +7,8 @@ import {
   HandCoins,
   LayoutDashboard,
   NotebookPen,
-  ShieldCheck,
   Target,
   TrendingUp,
-  UserRound,
   WalletCards,
 } from "lucide-react";
 
@@ -25,9 +23,7 @@ export type NavigationItem = {
     | "assets"
     | "portfolio"
     | "debts"
-    | "notes"
-    | "profile"
-    | "admin";
+    | "notes";
   label: string;
   href: `/${string}`;
   icon: LucideIcon;
@@ -94,18 +90,6 @@ export const NAVIGATION_ITEMS = [
     label: "یادداشت‌ها و اعلان‌ها",
     href: "/notes",
     icon: NotebookPen,
-  },
-  {
-    id: "profile",
-    label: "پروفایل کاربر",
-    href: "/profile",
-    icon: UserRound,
-  },
-  {
-    id: "admin",
-    label: "پنل مدیریت",
-    href: "/admin",
-    icon: ShieldCheck,
   },
 ] as const satisfies readonly NavigationItem[];
 
