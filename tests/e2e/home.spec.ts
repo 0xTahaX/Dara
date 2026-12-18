@@ -10,10 +10,8 @@ const appPages = [
   ["دارایی‌ها", "/assets"],
   ["پورتفولیو معاملاتی", "/portfolio"],
   ["بدهی‌ها", "/debts"],
-  ["پروفایل کاربر", "/profile"],
-  ["پنل مدیریت", "/admin"],
+  ["یادداشت‌ها و اعلان‌ها", "/notes"],
 ] as const;
-const placeholderPaths = new Set(["/admin"]);
 
 test("root redirects and app routes highlight their sidebar links", async ({
   page,
@@ -31,21 +29,23 @@ test("root redirects and app routes highlight their sidebar links", async ({
         .getByRole("navigation", { name: "ناوبری اصلی" })
         .getByRole("link", { name: label }),
     ).toHaveAttribute("aria-current", "page");
-    if (placeholderPaths.has(href)) {
-      await expect(page.getByText("این صفحه در حال ساخت است")).toBeVisible();
-    }
   }
 });
 
 test("mobile navigation opens as a sheet and closes after navigation", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/dashboard");
 
   await page.getByRole("button", { name: "باز کردن منوی اصلی" }).click();
   const drawer = page.getByRole("dialog");
   await expect(drawer).toBeVisible();
+  await expect(
+    drawer.getByRole("button", {
+      name: /جمع کردن نوار کناری|باز کردن نوار کناری/,
+    }),
+  ).toHaveCount(0);
   await drawer.getByRole("link", { name: "حساب‌ها" }).click();
 
   await expect(page).toHaveURL(/\/accounts$/);
@@ -53,4 +53,19 @@ test("mobile navigation opens as a sheet and closes after navigation", async ({
     page.getByRole("heading", { name: "حساب‌ها", level: 1 }),
   ).toBeVisible();
   await expect(drawer).toBeHidden();
+});
+
+test("admin stays hidden and its reserved route returns 404", async ({
+  page,
+}) => {
+  await page.goto("/dashboard");
+  await expect(
+    page.getByRole("navigation", { name: "ناوبری اصلی" }).getByRole("link", {
+      name: "پنل مدیریت",
+    }),
+  ).toHaveCount(0);
+
+  const response = await page.goto("/admin");
+  expect(response?.status()).toBe(404);
+  await expect(page.getByText("این صفحه در حال ساخت است")).toHaveCount(0);
 });
