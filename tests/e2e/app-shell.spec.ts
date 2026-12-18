@@ -53,13 +53,14 @@ test("sidebar user menu works by keyboard and contains profile, theme and sign o
     .locator("html")
     .evaluate((element) => element.classList.contains("dark"));
   await menu.getByRole("menuitem", { name: /پوسته/ }).click();
-  await expect(page.locator("html")).toHaveClass(
-    startsDark ? /light/ : /dark/,
-  );
+  await expect(page.locator("html")).toHaveClass(startsDark ? /light/ : /dark/);
 
   await trigger.focus();
   await page.keyboard.press("Enter");
-  await page.getByRole("menu").getByRole("menuitem", { name: "پروفایل" }).click();
+  await page
+    .getByRole("menu")
+    .getByRole("menuitem", { name: "پروفایل" })
+    .click();
   await expect(page).toHaveURL(/\/profile$/);
   await expect(
     page.getByRole("heading", { name: "پروفایل کاربر", level: 1 }),

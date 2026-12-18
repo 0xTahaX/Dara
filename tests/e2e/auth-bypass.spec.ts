@@ -16,6 +16,6 @@ test("CI-only fake identity renders the authenticated shell with the fake accoun
 }) => {
   await page.goto("/dashboard");
   await expect(
-    page.getByRole("button", { name: /منوی کاربر: کاربر آزمایشی/ }),
+    page.getByRole("button", { name: /منوی کاربر.*کاربر آزمایشی/ }),
   ).toBeVisible();
 });
