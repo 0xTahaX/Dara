@@ -36,9 +36,12 @@ const inputSchema = z.object({
     .optional()
     .refine(
       (text) =>
-        text === undefined || /^(0|[1-9]\d*)(?:\.\d{1,18})?$/.test(text),
+        text === undefined ||
+        (/^(0|[1-9]\d*)(?:\.\d{1,18})?$/.test(text) &&
+          BigInt(text.replace(".", "")) > 0n),
     ),
   unit: z.string().trim().max(40).optional(),
+  note: z.string().max(2000).optional(),
   valuedOn: z.string().refine(isIsoDate),
   idempotencyKey: z.string().trim().min(1).max(180),
 });
@@ -60,7 +63,12 @@ function messageFor(error: unknown) {
     INVALID_NAME: "نام دارایی را بررسی کنید.",
     INVALID_CATEGORY: "دسته‌بندی انتخاب‌شده معتبر نیست.",
     INVALID_AMOUNT: "مبلغ باید یک عدد صحیح مثبت باشد.",
+    INVALID_QUANTITY: "مقدار دارایی را بررسی کنید.",
+    INVALID_UNIT: "واحد دارایی را بررسی کنید.",
+    INVALID_NOTE: "یادداشت از حد مجاز طولانی‌تر است.",
     INVALID_VALUATION_DATE: "تاریخ ارزش‌گذاری معتبر نیست.",
+    INVALID_OPENED_DATE: "تاریخ شروع دارایی معتبر نیست.",
+    INVALID_ARCHIVE_REASON: "دلیل بایگانی معتبر نیست.",
     IDEMPOTENCY_KEY_REUSED:
       "درخواست تکراری با اطلاعات متفاوت بود؛ دوباره تلاش کنید.",
     UNAUTHORIZED: "برای ثبت دارایی وارد حساب شوید.",
@@ -173,6 +181,83 @@ export async function createAssetAction(value: unknown) {
     for (const route of ["/assets", "/dashboard", "/reports"])
       revalidatePath(route);
     return { ok: true as const, id };
+  } catch (error) {
+    return { ok: false as const, message: messageFor(error) };
+  }
+}
+
+const updateAssetSchema = z.object({
+  assetId: z.string().uuid(),
+  name: z.string().trim().min(1).max(120),
+  category: z.enum(["crypto", "investment", "gold_fx", "other"]),
+  quantity: z
+    .string()
+    .max(50)
+    .optional()
+    .refine(
+      (text) =>
+        text === undefined ||
+        (/^(0|[1-9]\d*)(?:\.\d{1,18})?$/.test(text) &&
+          BigInt(text.replace(".", "")) > 0n),
+    ),
+  unit: z.string().trim().max(40).optional(),
+  costBasisMinor: z
+    .string()
+    .max(16)
+    .regex(/^(0|[1-9][0-9]*)$/)
+    .refine(
+      (text) =>
+        /^(0|[1-9][0-9]*)$/.test(text) &&
+        BigInt(text) <= BigInt(Number.MAX_SAFE_INTEGER),
+    ),
+  openedOn: z
+    .string()
+    .nullable()
+    .optional()
+    .refine((date) => date === undefined || date === null || isIsoDate(date)),
+  note: z.string().max(2000).nullable().optional(),
+});
+
+export async function updateAssetDetailsAction(value: unknown) {
+  const parsed = updateAssetSchema.safeParse(value);
+  if (!parsed.success)
+    return { ok: false as const, message: "اطلاعات دارایی را بررسی کنید." };
+  try {
+    if (!isE2eAuthBypassEnabled() && !(await getVerifiedAuthUser()))
+      throw new Error("UNAUTHORIZED");
+    const repositories = await getRepositories();
+    const id = await repositories.assets.updateDetails(parsed.data);
+    for (const route of ["/assets", "/dashboard", "/reports"])
+      revalidatePath(route);
+    return { ok: true as const, id };
+  } catch (error) {
+    return { ok: false as const, message: messageFor(error) };
+  }
+}
+
+export async function archiveAssetAction(value: unknown) {
+  const parsed = z
+    .object({
+      assetId: z.string().uuid(),
+      reason: z.string().trim().min(1).max(500),
+    })
+    .safeParse(value);
+  if (!parsed.success)
+    return {
+      ok: false as const,
+      message: "درخواست بایگانی دارایی معتبر نیست.",
+    };
+  try {
+    if (!isE2eAuthBypassEnabled() && !(await getVerifiedAuthUser()))
+      throw new Error("UNAUTHORIZED");
+    const repositories = await getRepositories();
+    const archivedAt = await repositories.assets.archive(
+      parsed.data.assetId,
+      parsed.data.reason,
+    );
+    for (const route of ["/assets", "/dashboard", "/reports"])
+      revalidatePath(route);
+    return { ok: true as const, archivedAt };
   } catch (error) {
     return { ok: false as const, message: messageFor(error) };
   }

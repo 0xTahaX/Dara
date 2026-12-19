@@ -13,6 +13,17 @@ export type CreateAssetInput = {
   idempotencyKey: string;
   quantity?: string;
   unit?: string;
+  note?: string;
+};
+export type UpdateAssetDetailsInput = {
+  assetId: string;
+  name: string;
+  category: Exclude<Asset["category"], "cash">;
+  quantity?: string;
+  unit?: string;
+  costBasisMinor: string;
+  openedOn?: string | null;
+  note?: string | null;
 };
 export type AssetMarketLinks = {
   available: boolean;
@@ -36,6 +47,8 @@ export interface AssetsRepository {
   ): Promise<string>;
   addValuation(input: AddAssetValuationInput): Promise<string>;
   create(input: CreateAssetInput): Promise<string>;
+  updateDetails(input: UpdateAssetDetailsInput): Promise<string>;
+  archive(assetId: string, reason: string): Promise<string>;
 }
 
 // Reconciles the cash asset from the account ledger, the single source of truth.
@@ -84,6 +97,17 @@ export class MockAssetsRepository implements AssetsRepository {
   async create(input: CreateAssetInput): Promise<string> {
     void input;
     throw new Error("ذخیرهٔ دارایی فقط با اتصال Supabase فعال است.");
+  }
+
+  async updateDetails(input: UpdateAssetDetailsInput): Promise<string> {
+    void input;
+    throw new Error("ویرایش دارایی فقط با اتصال Supabase فعال است.");
+  }
+
+  async archive(assetId: string, reason: string): Promise<string> {
+    void assetId;
+    void reason;
+    throw new Error("بایگانی دارایی فقط با اتصال Supabase فعال است.");
   }
 }
 

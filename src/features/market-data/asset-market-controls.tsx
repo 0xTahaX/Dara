@@ -21,6 +21,7 @@ import type {
   MarketQuote,
   ProviderMarketSnapshot,
 } from "@/lib/market-data/types";
+import { isFreshNerkhsanjQuote } from "@/features/assets/usd-equivalent";
 
 export function AssetMarketControls({
   assetId,
@@ -32,6 +33,8 @@ export function AssetMarketControls({
   provider,
   linksAvailable,
   today,
+  now,
+  autoOpenValuation = false,
 }: {
   assetId: string;
   currencyCode: string;
@@ -42,11 +45,13 @@ export function AssetMarketControls({
   provider: ProviderMarketSnapshot | undefined;
   linksAvailable: boolean;
   today: string;
+  now?: string;
+  autoOpenValuation?: boolean;
 }) {
   const router = useRouter();
   const [selection, setSelection] = useState(marketSymbol ?? "");
-  const [showValuation, setShowValuation] = useState(false);
-  const [amount, setAmount] = useState("");
+  const [showValuation, setShowValuation] = useState(autoOpenValuation);
+  const [amount, setAmount] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -57,8 +62,10 @@ export function AssetMarketControls({
     : undefined;
   const valuationMinor =
     quote && quantity ? multiplyDecimalToMinor(quote.price, quantity) : null;
-  const quoteIsFresh = Boolean(
-    quote && !quote.stale && provider?.status === "ok",
+  const quoteIsFresh = isFreshNerkhsanjQuote(
+    quote,
+    provider,
+    now ?? quote?.fetchedAt ?? "",
   );
   const note = quote
     ? `منبع: ${quote.source}؛ نماد: ${quote.symbol}؛ زمان دریافت: ${formatMarketFetchedAt(quote.fetchedAt)} به وقت تهران.`
@@ -68,6 +75,8 @@ export function AssetMarketControls({
     if (!quote || !quantity) return "";
     return multiplyDecimalToMinor(quote.price, quantity) ?? "";
   }, [quote, quantity]);
+
+  const amountValue = amount ?? (autoOpenValuation ? computedValue : "");
 
   function submitSymbol(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -91,11 +100,11 @@ export function AssetMarketControls({
 
   function submitValuation(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!quote || !quoteIsFresh || !amount || !note) return;
+    if (!quote || !quoteIsFresh || !amountValue || !note) return;
     const payload = {
       assetId,
       currencyCode,
-      amountMinor: amount,
+      amountMinor: amountValue,
       valuedOn: today,
       note,
     };
@@ -228,7 +237,7 @@ export function AssetMarketControls({
                     <Input
                       id={`asset-market-value-${assetId}`}
                       inputMode="numeric"
-                      value={amount}
+                      value={amountValue}
                       onChange={(event) => setAmount(event.target.value)}
                       pattern="[1-9][0-9]*"
                       required
@@ -239,7 +248,7 @@ export function AssetMarketControls({
                     </p>
                   </div>
                   <div className="flex gap-2">
-                    <Button type="submit" disabled={pending || !amount}>
+                    <Button type="submit" disabled={pending || !amountValue}>
                       تأیید و ثبت
                     </Button>
                     <Button

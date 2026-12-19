@@ -1,17 +1,24 @@
 import { AssetsPageClient } from "@/features/assets/assets-page-client";
 import { MarketQuoteBoard } from "@/features/market-data/market-quote-board";
 import { getRepositories } from "@/features/shared/data-repositories";
-import { getTodayIso } from "@/lib/format/today";
+import {
+  getCurrentIsoTimestamp,
+  getTodayIso,
+} from "@/lib/format/today";
 import { getMarketDataSnapshot } from "@/lib/market-data/server";
+import { cookies } from "next/headers";
 
 export const dynamic = "force-dynamic";
 
 export default async function AssetsPage() {
   const today = getTodayIso();
-  const [repositories, marketSnapshot] = await Promise.all([
+  const [repositories, marketSnapshot, cookieStore] = await Promise.all([
     getRepositories(),
     getMarketDataSnapshot(),
+    cookies(),
   ]);
+  const usdDisplayDefault =
+    cookieStore.get("show_usd_equivalents")?.value !== "0";
   const [assets, marketLinks] = await Promise.all([
     repositories.assets.list(today),
     repositories.assets.marketLinks(),
@@ -33,6 +40,8 @@ export default async function AssetsPage() {
         marketLinksAvailable={marketLinks.available}
         marketQuotes={marketProvider?.quotes ?? []}
         marketProvider={marketProvider}
+        marketNow={getCurrentIsoTimestamp()}
+        usdDisplayDefault={usdDisplayDefault}
       />
     </>
   );

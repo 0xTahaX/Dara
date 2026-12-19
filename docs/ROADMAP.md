@@ -23,7 +23,7 @@
 - **Delivery flow:** sync the branch with the latest `main` -> work -> small Conventional Commits -> push -> open a NEW PR into `main`. The owner merges PRs and then checks the live site. The owner is a beginner: he cannot debug code, he reports what he sees in screenshots.
 - **Already done (real data through Supabase):** auth; accounts; categories; transactions (ledger, transfers, void); reports; installments; goals; debts. Plans/DB for these are documented in the docs above.
 - **Still mock:** assets, portfolio. Notes, notifications, market data, trading journal do not exist yet.
-- **Phase numbering (authoritative; fix any older document that disagrees):** 12 assets (A database, B connection); 13 portfolio and trading journal (A, B); 14 notes and reminders (A, B); 15 market data; 16 deferred items, hardening and production release (A, B, C).
+- **Phase numbering (authoritative; fix any older document that disagrees):** 12 assets (A database, B connection); 13 portfolio and trading journal (A, B); 14 notes and reminders (A, B); 15 market data; 16 deferred items, hardening and production release (A, B, C); 17 assets UX and USD equivalents (app-only; any database extension requires explicit owner approval).
 
 ---
 
@@ -136,7 +136,7 @@ Numbered list, in Persian:
 
 ## 4. Phases
 
-Execution order: 12-A, 12-B, 13-A, 13-B, 14-A, 14-B, 15, 16-A, 16-B, 16-C.
+Execution order: 12-A, 12-B, 13-A, 13-B, 14-A, 14-B, 15, 16-A, 16-B, 16-C, 17.
 
 ---
 
@@ -316,6 +316,38 @@ Phase 15 is implemented and applied on Dara development. Server-side provider qu
 8. Legal pages (privacy policy, terms) are an owner/legal matter: list them as a launch checklist item; do not write legal text as if it were legal advice.
 
 **Agent deliverables:** `docs/RELEASE.md` (launch checklist, smoke-test script in Persian for the owner, rollback plan, how to rotate keys, how to apply future migrations safely: staging first, then production), the consolidated migration script and verification queries, final `PROJECT_STATUS.md`, and a last full-suite report.
+
+---
+
+### PHASE 17 — Assets UX and USD equivalents (app only; database changes gated)
+
+**PR title:** "Phase 17: Assets UX and USD equivalents". **Prerequisite:** Phase 12-B and Phase 15 merged. Start from the latest `main`. This phase may change application UI/domain/presentation code and tests only; it must not alter existing assets or any stored amount.
+
+**Non-negotiable money/provider boundary**
+
+1. IRT/Toman remains the stored and primary value. USD is derived only for display, never saved. Use exactly one exchange quote for every row, card, subtotal and total: `nerkhsanj:dollar`, Toman per USD. Reject missing, malformed, zero, negative, stale, or failed quotes. Use Phase 15's 120-second Nerkhsanj freshness threshold and preserve its source/fetch timestamps; do not substitute another quote or a fabricated fallback.
+2. Use bigint/exact decimal and `Money`; convert Toman to USD cents with `half_up` rounding. No `number`, floating point, `parseFloat`, or `toFixed` in calculations. Only positive values get an approximate USD line. Show which dollar quote and time were used. Hide USD and clearly report unavailability when the quote is stale or errored.
+3. Never change existing assets, including the sample asset named "دلار". Do not alter database/schema/RPCs, run SQL, or use database connectors in this phase. Crypto market-symbol persistence is disabled until explicit owner approval for a separate additive migration; crypto can be created only as a manual asset with category `crypto`, and the UI must say that no live rate is connected.
+
+**Tasks**
+
+- Redesign the "افزودن دارایی جدید" dialog as a searchable combobox sourced from the already-supported `ASSET_MARKET_SYMBOLS`/provider quote catalog: currencies; gold and coins; silver; and BTC, ETH, USDT. Search matches Persian names and English symbols, normalizes ی/ي, ک/ك, Persian/Arabic/Latin digits, whitespace and half-spaces. Include a permanent manual/no-rate option for property, vehicles, stocks and other unsupported instruments; only manual assets ask the user for name/category/unit. For linked Nerkhsanj choices, fill name/category and conventional unit automatically. Keep crypto choices in the picker as manually priced `crypto` entries and explicitly state they are not live-linked while the migration is gated.
+- On an available fresh quote, multiply exact quantity by price with `mulDecimal`, prefill the editable IRT initial value, and always require the user to confirm the value/date before saving. Require quantity when selecting a rate. If the quote is unavailable/stale, show why and allow manual value entry. Fields: quantity, current value, optional cost basis (label "مبلغ خرید"), Tehran-today valuation date, note; unit is editable only for manual entries. Preserve the existing idempotency-key lifecycle per R6.6.
+- Use existing `create_asset` to atomically create the asset and initial valuation; then call `set_asset_market_symbol` for supported Nerkhsanj symbols. If symbol linking fails, keep the successfully created asset and explain it can be linked later from its menu. Do not send crypto symbols to the current Nerkhsanj-only RPC. The dialog has a fixed submit footer, contained scrolling, a suitable desktop width and mobile bottom-sheet behavior; loading/error/pending states are explicit.
+- Add a cookie-backed, default-on "نمایش معادل دلاری" toggle. Show exact approximate USD beneath primary Toman values in the asset rows and applicable summary cards/form; display a consistent conversion note. Keep the historical trend chart in Toman. The display toggle changes no stored data.
+- Rework the asset list: clean rows with name/category, quantity/unit, prominent registered IRT value, derived USD, share bar, and gain/loss against purchase amount (show "—" at zero cost, with an accessible explanation). Put register-value, edit, market-link/change, and archive actions in each asset's opaque overflow menu. For linked assets, separate saved value from live market value, show quote/time and require explicit confirmation to record a market-based value.
+- Separate account cash from the non-cash asset list as a fixed "وجه نقد (از حساب‌ها)" card linking to `/accounts`; it has no growth bar/ranking. Best performance considers only non-cash assets with positive purchase cost; otherwise show the specified empty explanation. Remove the static follow-assets CTA; move the no-live-price/no-advice disclaimer to the page footer. In the reference board, show announcement and receipt times once in the header, not repeated per row, and keep the نرخ‌سنج credit.
+- Respect RTL/logical utilities, both themes, Persian digits, 375px without horizontal overflow, >=40px touch targets, opaque popovers/dialogs, and Loading/Empty/Error states. Do not truncate money. Keep `/assets` within its current authenticated/data boundaries.
+
+**Database follow-up is not part of this phase.** Once the owner explicitly authorizes it, prepare additive SQL and rollback for the three Nobitex asset symbols (`nobitex:btc-rls`, `nobitex:eth-rls`, `nobitex:usdt-rls`) and consider whether `create_asset` needs an optional market-symbol parameter to make creation/linking atomic. Before applying any migration, show the complete SQL and rollback, confirm the Dara Development target, and run only the explicitly approved rollback-only verification suite. Until then, do not create, dry-run, or apply database SQL.
+
+**Tests**
+
+- Exact quantity × quote and USD conversion, half-up boundaries, very large bigint amounts, invalid/nonpositive/stale/error dollar quotes, consistent dollar rate across rows/cards/totals, no float use, and a cookie test for the default-on visibility toggle.
+- Search normalization and matching by Persian name/English ticker; correct auto-filled category/unit/provider; manual and crypto-manual behavior; missing/stale quote handling; explicit confirm; create-success/link-failure preservation; create dialog idempotency, loading/error and mobile footer behavior.
+- Asset row menu and market-value confirmation; cash separation and `/accounts` link; best-performance excludes cash/zero cost; grouped reference-board timestamps; E2E and axe in both themes. Run lint, typecheck, build and the complete unit suite once at the end.
+
+**Manual checklist (expected values):** enter quantity `2.5` for linked USD at a fresh `287500` Toman/USD quote: the editable initial value must be `718750` Toman and its derived display `≈ 2.50 USD`; no asset is saved until submit. Change the value to `800000`: Toman remains primary and USD shows `≈ 2.78` after half-up cent rounding. At a zero/stale/error dollar quote, the USD line is hidden and "نرخ دلار در دسترس نیست" appears without a fallback. Toggle USD display, refresh and confirm the choice persists. Create a manual car/property and a manual BTC asset; neither claims a live link. Verify cash is a separate `/accounts` card and does not appear in best performance; inspect overflow actions and mobile 375px in both themes.
 
 ---
 
