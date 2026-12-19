@@ -16,6 +16,8 @@ export type Asset = {
   quantityLabel?: string;
   quantityDecimal?: string;
   unit?: string;
+  note?: string | null;
+  openedOn?: string | null;
   marketSymbol?: string | null;
   value: Money;
   costBasis: Money;

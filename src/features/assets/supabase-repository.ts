@@ -10,6 +10,7 @@ import type {
   AssetMarketLinks,
   AssetsRepository,
   CreateAssetInput,
+  UpdateAssetDetailsInput,
 } from "./repository";
 
 const uuid = z.string().uuid();
@@ -83,6 +84,8 @@ export function mapAssetRpcRow(row: z.infer<typeof assetRowSchema>): Asset {
         }
       : {}),
     ...(row.unit ? { unit: row.unit } : {}),
+    note: row.note,
+    openedOn: row.opened_on,
     value: { amount: displayAmount(current), currency: "IRT" },
     costBasis: {
       amount: displayAmount(row.cost_basis_amount_minor),
@@ -202,12 +205,38 @@ export class SupabaseAssetsRepository implements AssetsRepository {
       p_unit: input.unit ?? null,
       p_cost_basis_minor: input.costBasisMinor,
       p_opened_on: null,
-      p_note: null,
+      p_note: input.note ?? null,
       p_initial_value_minor: input.amountMinor,
       p_valued_on: input.valuedOn,
       p_idempotency_key: input.idempotencyKey,
     });
     if (error) throw error;
     return uuidResult.parse(data);
+  }
+
+  async updateDetails(input: UpdateAssetDetailsInput) {
+    const supabase = await ownerClient();
+    const { data, error } = await supabase.rpc("update_asset_details", {
+      p_asset_id: input.assetId,
+      p_name: input.name,
+      p_category: input.category,
+      p_quantity: input.quantity ?? null,
+      p_unit: input.unit ?? null,
+      p_cost_basis_minor: input.costBasisMinor,
+      p_opened_on: input.openedOn ?? null,
+      p_note: input.note ?? null,
+    });
+    if (error) throw error;
+    return uuidResult.parse(data);
+  }
+
+  async archive(assetId: string, reason: string) {
+    const supabase = await ownerClient();
+    const { data, error } = await supabase.rpc("archive_asset", {
+      p_asset_id: assetId,
+      p_archive_reason: reason,
+    });
+    if (error) throw error;
+    return z.string().datetime().parse(data);
   }
 }

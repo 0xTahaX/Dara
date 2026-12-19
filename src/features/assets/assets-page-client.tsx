@@ -28,7 +28,10 @@ import { formatNumberFa } from "@/lib/format/numbers";
 import { ArrowUpRight, Coins, Gem, Landmark, WalletCards } from "lucide-react";
 import { AssetCreateDialog } from "./asset-create-dialog";
 import { getAssetSummary, getAssetValueHistory } from "./selectors";
-import { AssetMarketControls } from "@/features/market-data/asset-market-controls";
+import { AssetRowActions } from "./asset-row-actions";
+import { useUsdDisplay } from "./usd-display-setting";
+import { USD_IRT_SYMBOL } from "./usd-equivalent";
+import { UsdEquivalentLine } from "./usd-equivalent-display";
 import type {
   MarketQuote,
   ProviderMarketSnapshot,
@@ -97,6 +100,8 @@ export function AssetsPageClient({
   marketLinksAvailable,
   marketQuotes,
   marketProvider,
+  marketNow,
+  usdDisplayDefault,
 }: {
   assets: Asset[];
   today: string;
@@ -104,8 +109,11 @@ export function AssetsPageClient({
   marketLinksAvailable: boolean;
   marketQuotes: MarketQuote[];
   marketProvider?: ProviderMarketSnapshot;
+  marketNow: string;
+  usdDisplayDefault: boolean;
 }) {
   const [period, setPeriod] = useState<AssetPeriod>("1m");
+  const [usdDisplay, setUsdDisplay] = useUsdDisplay(usdDisplayDefault);
   const summary = useMemo(() => getAssetSummary(assets), [assets]);
   const history = useMemo(
     () => getAssetValueHistory(assets, period, today),
@@ -116,6 +124,9 @@ export function AssetsPageClient({
     ...item,
     label: groupLabels[item.category],
   }));
+  const dollarQuote = marketQuotes.find(
+    (quote) => quote.symbol === USD_IRT_SYMBOL,
+  );
 
   return (
     <main className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
@@ -123,7 +134,28 @@ export function AssetsPageClient({
         title="دارایی‌ها"
         subtitle="نمایش یکپارچهٔ دارایی‌های غیرنقدی و موجودی حساب‌ها"
         icon={Gem}
-        action={<AssetCreateDialog today={today} isMockData={isMockData} />}
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="border-border bg-card flex min-h-10 items-center gap-2 rounded-lg border px-3 text-sm">
+              <input
+                type="checkbox"
+                checked={usdDisplay}
+                onChange={(event) => setUsdDisplay(event.target.checked)}
+                className="accent-primary size-4"
+              />
+              نمایش معادل دلار
+            </label>
+            <AssetCreateDialog
+              today={today}
+              isMockData={isMockData}
+              marketLinksAvailable={marketLinksAvailable}
+              marketQuotes={marketQuotes}
+              marketProvider={marketProvider}
+              marketNow={marketNow}
+              usdDisplay={usdDisplay}
+            />
+          </div>
+        }
       />
       <div className="flex flex-wrap items-center justify-between gap-3">
         {isMockData ? (
@@ -140,26 +172,70 @@ export function AssetsPageClient({
       <section className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           title="ارزش کل دارایی‌ها"
-          value={<MoneyText value={summary.total} />}
+          value={
+            <div className="min-w-0">
+              <MoneyText value={summary.total} />
+              <UsdEquivalentLine
+                amount={summary.total.amount}
+                quote={dollarQuote}
+                provider={marketProvider}
+                now={marketNow}
+                enabled={usdDisplay}
+              />
+            </div>
+          }
           unit="جمع ارزش همهٔ گروه‌ها"
           icon={WalletCards}
           className="surface-glow"
         />
         <StatCard
           title={`وجه نقد · ${formatNumberFa(summary.categoryShares.cash)}٪`}
-          value={<MoneyText value={summary.categoryTotals.cash} />}
+          value={
+            <div className="min-w-0">
+              <MoneyText value={summary.categoryTotals.cash} />
+              <UsdEquivalentLine
+                amount={summary.categoryTotals.cash.amount}
+                quote={dollarQuote}
+                provider={marketProvider}
+                now={marketNow}
+                enabled={usdDisplay}
+              />
+            </div>
+          }
           unit="از ارزش کل"
           icon={WalletCards}
         />
         <StatCard
           title={`رمزارزها · ${formatNumberFa(summary.categoryShares.crypto)}٪`}
-          value={<MoneyText value={summary.categoryTotals.crypto} />}
+          value={
+            <div className="min-w-0">
+              <MoneyText value={summary.categoryTotals.crypto} />
+              <UsdEquivalentLine
+                amount={summary.categoryTotals.crypto.amount}
+                quote={dollarQuote}
+                provider={marketProvider}
+                now={marketNow}
+                enabled={usdDisplay}
+              />
+            </div>
+          }
           unit="از ارزش کل"
           icon={Coins}
         />
         <StatCard
           title={`سرمایه‌گذاری · ${formatNumberFa(summary.categoryShares.investment)}٪`}
-          value={<MoneyText value={summary.categoryTotals.investment} />}
+          value={
+            <div className="min-w-0">
+              <MoneyText value={summary.categoryTotals.investment} />
+              <UsdEquivalentLine
+                amount={summary.categoryTotals.investment.amount}
+                quote={dollarQuote}
+                provider={marketProvider}
+                now={marketNow}
+                enabled={usdDisplay}
+              />
+            </div>
+          }
           unit="از ارزش کل"
           icon={Landmark}
         />
@@ -384,16 +460,22 @@ export function AssetsPageClient({
                         style={{ width: `${width}%` }}
                       />
                     </div>
+                    <UsdEquivalentLine
+                      amount={asset.value.amount}
+                      quote={dollarQuote}
+                      provider={marketProvider}
+                      now={marketNow}
+                      enabled={usdDisplay}
+                    />
                     {asset.category !== "cash" && (
-                      <AssetMarketControls
-                        assetId={asset.id}
-                        currencyCode={asset.value.currency}
-                        marketSymbol={asset.marketSymbol}
-                        quantity={asset.quantityDecimal}
-                        unit={asset.unit}
-                        quotes={marketQuotes}
-                        provider={marketProvider}
-                        linksAvailable={marketLinksAvailable && !isMockData}
+                      <AssetRowActions
+                        asset={asset}
+                        marketLinksAvailable={
+                          marketLinksAvailable && !isMockData
+                        }
+                        marketQuotes={marketQuotes}
+                        marketProvider={marketProvider}
+                        marketNow={marketNow}
                         today={today}
                       />
                     )}
@@ -402,7 +484,20 @@ export function AssetsPageClient({
               })}
             </ul>
           ) : (
-            <EmptyState title="دارایی‌ای ثبت نشده است" />
+            <EmptyState
+              title="دارایی‌ای ثبت نشده است"
+              action={
+                <AssetCreateDialog
+                  today={today}
+                  isMockData={isMockData}
+                  marketLinksAvailable={marketLinksAvailable}
+                  marketQuotes={marketQuotes}
+                  marketProvider={marketProvider}
+                  marketNow={marketNow}
+                  usdDisplay={usdDisplay}
+                />
+              }
+            />
           )}
         </SectionCard>
 
