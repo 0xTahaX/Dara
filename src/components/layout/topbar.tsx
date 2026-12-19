@@ -4,32 +4,63 @@ import Link from "next/link";
 import { Bell, Menu, Search } from "lucide-react";
 import { BrandLogo } from "@/components/dara";
 import { Button } from "@/components/ui/button";
+import type { AppUser } from "@/lib/auth/server-user";
+import { UserMenu } from "./user-menu";
 
 export function Topbar({
-  onMenuClick,
+  user,
   unreadNotificationCount,
+  mobileMenuOpen,
+  sidebarCollapsed,
+  onMobileMenuClick,
+  onDesktopSidebarClick,
 }: {
-  onMenuClick: () => void;
+  user: AppUser;
   unreadNotificationCount: number;
+  mobileMenuOpen: boolean;
+  sidebarCollapsed: boolean;
+  onMobileMenuClick: () => void;
+  onDesktopSidebarClick: () => void;
 }) {
   return (
-    <header className="border-border bg-background/95 sticky top-0 z-30 flex h-14 items-center gap-2 border-b px-3 backdrop-blur sm:gap-3 sm:px-6">
-      <Button
-        type="button"
-        variant="outline"
-        size="icon"
-        aria-label="باز کردن منوی اصلی"
-        className="size-10 shrink-0 lg:hidden"
-        onClick={onMenuClick}
-      >
-        <Menu className="size-[18px]" aria-hidden="true" />
-      </Button>
-      <BrandLogo className="lg:hidden" />
-
-      <div className="ms-auto flex shrink-0 items-center gap-2">
+    <header className="border-border bg-background/95 sticky top-0 z-40 flex h-14 w-full items-center justify-between gap-2 border-b px-3 backdrop-blur sm:px-5">
+      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
+          size="icon"
+          aria-label={mobileMenuOpen ? "بستن منوی اصلی" : "باز کردن منوی اصلی"}
+          aria-expanded={mobileMenuOpen}
+          aria-controls="primary-navigation"
+          className="size-10 shrink-0 focus-visible:ring-2 focus-visible:ring-offset-2 lg:hidden"
+          onClick={onMobileMenuClick}
+          data-mobile-menu-trigger
+        >
+          <Menu className="size-[19px]" aria-hidden="true" />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={
+            sidebarCollapsed ? "باز کردن نوار کناری" : "جمع کردن نوار کناری"
+          }
+          aria-expanded={!sidebarCollapsed}
+          aria-controls="primary-navigation"
+          aria-keyshortcuts="Control+B Meta+B"
+          className="hidden size-10 shrink-0 focus-visible:ring-2 focus-visible:ring-offset-2 lg:inline-flex"
+          onClick={onDesktopSidebarClick}
+          data-desktop-menu-trigger
+        >
+          <Menu className="size-[19px]" aria-hidden="true" />
+        </Button>
+        <BrandLogo className="shrink-0" />
+      </div>
+
+      <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+        <Button
+          type="button"
+          variant="ghost"
           size="icon"
           aria-label="جستجوی سراسری، هنوز فعال نیست"
           title="جستجوی سراسری هنوز فعال نیست"
@@ -58,6 +89,7 @@ export function Topbar({
             </span>
           )}
         </Link>
+        <UserMenu user={user} />
       </div>
     </header>
   );
