@@ -83,6 +83,27 @@ describe("market-link math and confirmed-save UI", () => {
     expect(multiplyDecimalToMinor("1", "0")).toBeNull();
   });
 
+  it.each([
+    ["BTC/RLS · بیت‌کوین", "nobitex:btc-rls"],
+    ["ETH/RLS · اتریوم", "nobitex:eth-rls"],
+    ["USDT/RLS · تتر", "nobitex:usdt-rls"],
+  ])("offers the live %s link for assets", (label, symbol) => {
+    render(
+      <AssetMarketControls
+        assetId="00000000-0000-4000-8000-000000000002"
+        currencyCode="IRT"
+        quotes={[]}
+        provider={goodProvider}
+        linksAvailable
+        today="2026-12-17"
+      />,
+    );
+    expect(screen.getByRole("option", { name: label })).toHaveAttribute(
+      "value",
+      symbol,
+    );
+  });
+
   it("pre-fills an editable asset valuation but saves only after explicit confirmation", async () => {
     render(
       <AssetMarketControls

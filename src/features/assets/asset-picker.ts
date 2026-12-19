@@ -107,7 +107,7 @@ const cryptoOptions: ProviderAssetOption[] = TRADE_MARKET_SYMBOLS.map(
       unit: "واحد",
       group: "رمزارز",
       aliases: [ticker, label, name, "رمزارز"],
-      live: false,
+      live: true,
     };
   },
 );
