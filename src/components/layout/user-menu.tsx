@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronUp, LogOut, Moon, Sun, UserRound } from "lucide-react";
+import { LogOut, Moon, Sun, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useTheme } from "next-themes";
 import { signOutAction } from "@/app/actions/auth";
@@ -13,19 +13,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { APP_VERSION } from "@/config/app";
 import type { AppUser } from "@/lib/auth/server-user";
 
-export function SidebarUserMenu({
-  user,
-  collapsed,
-  onNavigate,
-}: {
-  user: AppUser;
-  collapsed: boolean;
-  onNavigate?: () => void;
-}) {
+export function UserMenu({ user }: { user: AppUser }) {
   const { resolvedTheme, setTheme } = useTheme();
-  const nextThemeLabel = resolvedTheme === "dark" ? "پوستهٔ روشن" : "پوستهٔ تیره";
+  const nextThemeLabel = resolvedTheme === "dark" ? "حالت روز" : "حالت شب";
 
   return (
     <DropdownMenu>
@@ -34,41 +27,21 @@ export function SidebarUserMenu({
           type="button"
           variant="ghost"
           aria-label={`منوی کاربر ${user.initials} ${user.name}`}
-          title={collapsed ? user.name : undefined}
-          className={
-            collapsed
-              ? "min-h-11 w-full justify-center rounded-xl p-1"
-              : "min-h-11 w-full justify-start gap-2 rounded-xl px-2"
-          }
+          title={`منوی کاربر ${user.initials}`}
+          className="size-10 shrink-0 rounded-full p-0 focus-visible:ring-2 focus-visible:ring-offset-2"
         >
-          <span className="bg-primary/10 text-primary grid size-9 shrink-0 place-items-center rounded-full text-sm font-bold">
+          <span className="bg-primary/10 text-primary grid size-9 place-items-center rounded-full text-sm font-bold">
             {user.initials}
           </span>
-          {!collapsed && (
-            <span className="min-w-0 flex-1 text-start">
-              <span className="block truncate text-sm font-semibold">
-                {user.name}
-              </span>
-            </span>
-          )}
-          {!collapsed && (
-            <ChevronUp
-              className="text-muted-foreground size-4 shrink-0"
-              aria-hidden="true"
-            />
-          )}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="start" className="min-w-56">
-        <DropdownMenuLabel className="text-foreground max-w-64 truncate px-3 pt-2 text-sm">
+      <DropdownMenuContent align="end" className="min-w-56">
+        <DropdownMenuLabel className="max-w-64 truncate px-3 pt-2 text-sm">
           {user.name}
         </DropdownMenuLabel>
-        <p className="text-caption text-muted-foreground truncate px-3 pb-2">
-          {user.email}
-        </p>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild className="min-h-10">
-          <Link href="/profile" onClick={onNavigate}>
+          <Link href="/profile">
             <UserRound aria-hidden="true" />
             پروفایل
           </Link>
@@ -84,12 +57,14 @@ export function SidebarUserMenu({
           )}
           {nextThemeLabel}
         </DropdownMenuItem>
+        <DropdownMenuLabel className="text-muted-foreground px-3 py-1 text-xs font-normal">
+          نسخه {APP_VERSION}
+        </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <form action={signOutAction}>
           <DropdownMenuItem asChild className="min-h-10">
             <button
               type="submit"
-              onClick={onNavigate}
               className="flex w-full items-center gap-2 text-start"
             >
               <LogOut aria-hidden="true" />

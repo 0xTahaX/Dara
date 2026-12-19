@@ -11,7 +11,8 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
-// Highlights the current route; collapsed labels remain available to AT and tooltips.
+const NAVIGATION_GROUPS = ["روزمره", "برنامه‌ریزی", "سرمایه", "ابزار"] as const;
+
 export function SidebarNavigation({
   onNavigate,
   collapsed = false,
@@ -29,45 +30,74 @@ export function SidebarNavigation({
         id={navigationId}
         aria-label="ناوبری اصلی"
         className={cn(
-          "min-h-0 flex-1 scrollbar-thin overflow-y-auto py-3",
+          "min-h-0 flex-1 overflow-y-auto py-3",
           collapsed ? "px-2" : "px-3",
         )}
       >
-        <ul className="space-y-1">
-          {NAVIGATION_ITEMS.map(({ id, label, href, icon: Icon }) => {
-            const isActive =
-              pathname === href || pathname.startsWith(`${href}/`);
-            const link = (
-              <Link
-                href={href}
-                aria-label={label}
-                aria-current={isActive ? "page" : undefined}
-                onClick={onNavigate}
-                className={cn(
-                  "focus-visible:ring-ring focus-visible:ring-offset-card flex min-h-10 items-center gap-3 rounded-xl px-3 py-1.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none",
-                  collapsed && "justify-center px-0",
-                  isActive
-                    ? "bg-primary text-primary-foreground shadow-sm"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                )}
-              >
-                <Icon className="size-[18px] shrink-0" aria-hidden="true" />
-                {!collapsed && (
-                  <span className="min-w-0 truncate">{label}</span>
-                )}
-              </Link>
+        <ul className="space-y-2">
+          {NAVIGATION_GROUPS.map((group, groupIndex) => {
+            const items = NAVIGATION_ITEMS.filter(
+              (item) => item.group === group,
             );
+            if (!items.length) return null;
 
             return (
-              <li key={id}>
+              <li key={group}>
                 {collapsed ? (
-                  <Tooltip>
-                    <TooltipTrigger asChild>{link}</TooltipTrigger>
-                    <TooltipContent side="left">{label}</TooltipContent>
-                  </Tooltip>
+                  groupIndex > 0 && (
+                    <div
+                      role="separator"
+                      aria-orientation="horizontal"
+                      className="border-border mx-2 mb-2 border-t"
+                    />
+                  )
                 ) : (
-                  link
+                  <h2 className="text-muted-foreground px-3 pt-2 pb-1 text-[11px] font-semibold tracking-wide">
+                    {group}
+                  </h2>
                 )}
+                <ul className="space-y-1">
+                  {items.map(({ id, label, href, icon: Icon }) => {
+                    const isActive =
+                      pathname === href || pathname.startsWith(`${href}/`);
+                    const link = (
+                      <Link
+                        href={href}
+                        aria-label={label}
+                        aria-current={isActive ? "page" : undefined}
+                        onClick={onNavigate}
+                        className={cn(
+                          "focus-visible:ring-ring relative flex min-h-10 items-center gap-3 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-offset-2 motion-reduce:transition-none",
+                          collapsed && "justify-center px-0",
+                          isActive
+                            ? "bg-primary/10 text-primary before:bg-primary font-semibold before:absolute before:inset-y-2 before:start-0 before:w-0.5 before:rounded-full"
+                            : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                        )}
+                      >
+                        <Icon
+                          className="size-[18px] shrink-0"
+                          aria-hidden="true"
+                        />
+                        {!collapsed && (
+                          <span className="min-w-0 truncate">{label}</span>
+                        )}
+                      </Link>
+                    );
+
+                    return (
+                      <li key={id}>
+                        {collapsed ? (
+                          <Tooltip>
+                            <TooltipTrigger asChild>{link}</TooltipTrigger>
+                            <TooltipContent side="left">{label}</TooltipContent>
+                          </Tooltip>
+                        ) : (
+                          link
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
               </li>
             );
           })}

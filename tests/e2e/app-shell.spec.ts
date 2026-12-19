@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("desktop sidebar collapse is accessible and persists after reload", async ({
+test("desktop hamburger collapses and restores sidebar accessibly, with cookie persistence and Ctrl+B", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -31,9 +31,43 @@ test("desktop sidebar collapse is accessible and persists after reload", async (
   expect(await page.evaluate(() => document.cookie)).toContain(
     "dara-sidebar-collapsed=true",
   );
+
+  await page.keyboard.press("Control+b");
+  await expect(
+    page.getByRole("button", { name: "جمع کردن نوار کناری" }),
+  ).toHaveAttribute("aria-expanded", "true");
 });
 
-test("sidebar user menu works by keyboard and contains profile, theme and sign out", async ({
+test("mobile hamburger opens a drawer that closes with Escape and outside click", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/dashboard");
+  const trigger = page.getByRole("button", { name: "باز کردن منوی اصلی" });
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await expect(trigger).toHaveAttribute("aria-controls", "primary-navigation");
+
+  await trigger.click();
+  await expect(
+    page.getByRole("navigation", { name: "ناوبری اصلی" }).last(),
+  ).toBeVisible();
+  await expect(page.locator("[data-mobile-menu-trigger]")).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("button", { name: "باز کردن منوی اصلی" }),
+  ).toHaveAttribute("aria-expanded", "false");
+
+  await page.getByRole("button", { name: "باز کردن منوی اصلی" }).click();
+  await page.locator("body").click({ position: { x: 8, y: 400 } });
+  await expect(
+    page.getByRole("button", { name: "باز کردن منوی اصلی" }),
+  ).toHaveAttribute("aria-expanded", "false");
+});
+
+test("avatar menu works by keyboard and contains profile, theme, version and sign out", async ({
   page,
 }) => {
   await page.goto("/dashboard");
@@ -44,7 +78,8 @@ test("sidebar user menu works by keyboard and contains profile, theme and sign o
   const menu = page.getByRole("menu");
   await expect(menu).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: "پروفایل" })).toBeVisible();
-  await expect(menu.getByRole("menuitem", { name: /پوسته/ })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: /حالت/ })).toBeVisible();
+  await expect(menu.getByText(/^نسخه /)).toBeVisible();
   await expect(
     menu.getByRole("menuitem", { name: "خروج از حساب" }),
   ).toBeVisible();
@@ -52,7 +87,7 @@ test("sidebar user menu works by keyboard and contains profile, theme and sign o
   const startsDark = await page
     .locator("html")
     .evaluate((element) => element.classList.contains("dark"));
-  await menu.getByRole("menuitem", { name: /پوسته/ }).click();
+  await menu.getByRole("menuitem", { name: /حالت/ }).click();
   await expect(page.locator("html")).toHaveClass(startsDark ? /light/ : /dark/);
 
   await trigger.focus();
@@ -67,12 +102,12 @@ test("sidebar user menu works by keyboard and contains profile, theme and sign o
   ).toBeVisible();
 });
 
-test("brand logo links to dashboard on desktop and mobile, search is clearly unavailable", async ({
+test("brand logo links to dashboard and search remains clearly unavailable at 375px", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/accounts");
-  await page.getByRole("link", { name: "رفتن به داشبورد" }).click();
+  await page.getByRole("link", { name: /رفتن به داشبورد/ }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 
   const search = page.getByRole("button", {
@@ -84,9 +119,9 @@ test("brand logo links to dashboard on desktop and mobile, search is clearly una
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/accounts");
   await expect(
-    page.getByRole("link", { name: "رفتن به داشبورد" }),
+    page.getByRole("link", { name: /رفتن به داشبورد/ }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "رفتن به داشبورد" }).click();
+  await page.getByRole("link", { name: /رفتن به داشبورد/ }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
