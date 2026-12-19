@@ -26,7 +26,7 @@ export function UserMenu({ user }: { user: AppUser }) {
         <Button
           type="button"
           variant="ghost"
-          aria-label={`منوی کاربر ${user.initials}`}
+          aria-label={`منوی کاربر ${user.initials} ${user.name}`}
           title={`منوی کاربر ${user.initials}`}
           className="size-10 shrink-0 rounded-full p-0 focus-visible:ring-2 focus-visible:ring-offset-2"
         >

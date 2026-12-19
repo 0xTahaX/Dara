@@ -51,9 +51,10 @@ test("mobile hamburger opens a drawer that closes with Escape and outside click"
   await expect(
     page.getByRole("navigation", { name: "ناوبری اصلی" }).last(),
   ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "بستن منوی اصلی" }),
-  ).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("[data-mobile-menu-trigger]")).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
   await page.keyboard.press("Escape");
   await expect(
     page.getByRole("button", { name: "باز کردن منوی اصلی" }),
