@@ -12,6 +12,7 @@ import {
 import { useIdempotencyKey } from "@/lib/idempotency/use-idempotency-key";
 import {
   ASSET_MARKET_SYMBOLS,
+  TRADE_MARKET_SYMBOLS,
   formatMarketFetchedAt,
   getMarketQuote,
   isIrtMarketCurrency,
@@ -148,6 +149,13 @@ export function AssetMarketControls({
                 {label}
               </option>
             ))}
+            <optgroup label="رمزارز · نوبیتکس">
+              {TRADE_MARKET_SYMBOLS.map(([symbol, label]) => (
+                <option key={symbol} value={symbol}>
+                  {label}
+                </option>
+              ))}
+            </optgroup>
           </select>
         </div>
         <Button

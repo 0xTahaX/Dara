@@ -47,9 +47,15 @@ BEGIN
   EXCEPTION WHEN SQLSTATE 'P0001' THEN v_error:=SQLERRM; END;
   IF v_error IS DISTINCT FROM 'UNSUPPORTED_MARKET_CURRENCY' THEN RAISE EXCEPTION 'IRR asset link accepted: %',v_error; END IF;
   v_checks:=v_checks+1;
-  v_error:=NULL; BEGIN PERFORM public.set_asset_market_symbol(v_asset,'nobitex:btc-rls','IRT');
+  PERFORM public.set_asset_market_symbol(v_asset,'nobitex:btc-rls','IRT');
+  PERFORM public.set_asset_market_symbol(v_asset,'nobitex:eth-rls','IRT');
+  PERFORM public.set_asset_market_symbol(v_asset,'nobitex:usdt-rls','IRT');
+  SELECT market_symbol INTO v_symbol FROM public.get_asset_market_symbols() WHERE asset_id=v_asset;
+  IF v_symbol IS DISTINCT FROM 'nobitex:usdt-rls' THEN RAISE EXCEPTION 'crypto asset allowlist result mismatch'; END IF;
+  v_checks:=v_checks+1;
+  v_error:=NULL; BEGIN PERFORM public.set_asset_market_symbol(v_asset,'nobitex:unknown-rls','IRT');
   EXCEPTION WHEN SQLSTATE 'P0001' THEN v_error:=SQLERRM; END;
-  IF v_error IS DISTINCT FROM 'INVALID_MARKET_SYMBOL' THEN RAISE EXCEPTION 'unsupported asset source accepted: %',v_error; END IF;
+  IF v_error IS DISTINCT FROM 'INVALID_MARKET_SYMBOL' THEN RAISE EXCEPTION 'unknown asset source accepted: %',v_error; END IF;
   v_checks:=v_checks+1;
   v_archived_asset:=public.create_asset('Archived gold test','gold_fx','1','gram','1000000',v_today-10,
     NULL,'1100000',v_today,'phase15-archived-asset-key');
@@ -190,8 +196,8 @@ BEGIN
   SELECT count(*) INTO v_tx_after FROM public.transactions WHERE user_id=v_user;
   IF v_tx_before<>v_tx_after THEN RAISE EXCEPTION 'market link/mark changed ledger rows'; END IF;
   v_checks:=v_checks+1;
-  IF v_checks<>31 THEN RAISE EXCEPTION 'expected 31 authenticated market-link assertions; got %',v_checks; END IF;
+  IF v_checks<>32 THEN RAISE EXCEPTION 'expected 32 authenticated market-link assertions; got %',v_checks; END IF;
 END $$;
 RESET ROLE;
-SELECT 36 AS checks,36 AS passed,0 AS failed;
+SELECT 37 AS checks,37 AS passed,0 AS failed;
 ROLLBACK;

@@ -37,7 +37,7 @@ describe("asset provider picker catalog", () => {
     expect(fractionalRate?.ok && fractionalRate.value.amount).toBe(93n);
   });
 
-  it("keeps crypto manual and separates the silver category", () => {
+  it("enables live crypto links and separates the silver category", () => {
     const btc = searchAssetOptions("BTC").find(
       (option) => option.id === "manual-crypto-btc",
     );
@@ -46,7 +46,7 @@ describe("asset provider picker catalog", () => {
     );
     expect(btc).toMatchObject({
       category: "crypto",
-      live: false,
+      live: true,
       unit: "واحد",
     });
     expect(silver).toMatchObject({ group: "نقره", live: true, unit: "گرم" });
