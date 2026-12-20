@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { Bell, Menu, Search } from "lucide-react";
+import { Bell, Menu } from "lucide-react";
 import { BrandLogo } from "@/components/dara";
 import { Button } from "@/components/ui/button";
 import type { AppUser } from "@/lib/auth/server-user";
 import { UserMenu } from "./user-menu";
+import { GlobalSearch } from "@/features/search/global-search";
 
 export function Topbar({
   user,
@@ -58,17 +59,7 @@ export function Topbar({
       </div>
 
       <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="جستجوی سراسری، هنوز فعال نیست"
-          title="جستجوی سراسری هنوز فعال نیست"
-          disabled
-          className="size-10"
-        >
-          <Search className="size-[18px]" aria-hidden="true" />
-        </Button>
+        <GlobalSearch />
         <Link
           href="/notes"
           aria-label={

@@ -4,6 +4,9 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
+  Bell,
+  CheckCircle2,
+  Circle,
   CalendarDays,
   ChartNoAxesCombined,
   Lightbulb,
@@ -48,7 +51,11 @@ import type {
 } from "@/features/transactions/selectors";
 import type { Transaction } from "@/features/transactions/types";
 import type { Goal } from "@/features/goals/types";
-import { getFeaturedGoal, getGoalDisplayMetrics } from "@/features/goals/selectors";
+import type { InAppNotification } from "@/features/notes/types";
+import {
+  getFeaturedGoal,
+  getGoalDisplayMetrics,
+} from "@/features/goals/selectors";
 import { formatNumberFa } from "@/lib/format/numbers";
 import { formatToman } from "@/lib/format/numbers";
 import { formatJalaliDate, formatJalaliYear } from "@/lib/format/dates";
@@ -137,10 +144,18 @@ export function DashboardClient({
   categories,
   goals,
   goalSavings,
+  reminders,
+  setupProgress,
 }: {
   userName: string;
   today: string;
   totalBalance: Money;
+  reminders: InAppNotification[];
+  setupProgress: {
+    hasAccount: boolean;
+    hasTransaction: boolean;
+    hasGoal: boolean;
+  };
   monthTotals: PeriodTotals;
   trend: MonthlyTrendPoint[];
   expenseBreakdown: ExpenseBreakdown;
@@ -160,7 +175,23 @@ export function DashboardClient({
     color: `var(${item.category.colorToken})`,
   }));
   const featuredGoal = getFeaturedGoal(goals);
-  const featuredMetrics = featuredGoal ? getGoalDisplayMetrics(featuredGoal) : null;
+  const featuredMetrics = featuredGoal
+    ? getGoalDisplayMetrics(featuredGoal)
+    : null;
+  const setupItems = [
+    {
+      done: setupProgress.hasAccount,
+      label: "ساخت اولین حساب",
+      href: "/accounts",
+    },
+    {
+      done: setupProgress.hasTransaction,
+      label: "ثبت اولین تراکنش",
+      href: "/transactions?quick=create",
+    },
+    { done: setupProgress.hasGoal, label: "تعریف اولین هدف", href: "/goals" },
+  ];
+  const setupDoneCount = setupItems.filter((item) => item.done).length;
 
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
@@ -174,6 +205,102 @@ export function DashboardClient({
         <CalendarDays className="text-primary size-4" aria-hidden="true" />
         <span>{today}</span>
       </div>
+
+      <SectionCard
+        title="کارهای امروز و روزهای نزدیک"
+        icon={Bell}
+        action={
+          <Link
+            href="/notes"
+            className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}
+          >
+            همهٔ یادآوری‌ها
+          </Link>
+        }
+      >
+        {reminders.length ? (
+          <ul className="divide-border divide-y">
+            {reminders.slice(0, 3).map((reminder) => (
+              <li
+                key={reminder.id}
+                className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0"
+              >
+                <Link
+                  href={
+                    reminder.type === "debt_due" ? "/debts" : "/installments"
+                  }
+                  className="focus-visible:ring-ring min-w-0 flex-1 rounded-md outline-none focus-visible:ring-2"
+                >
+                  <span className="block truncate text-sm font-medium">
+                    {reminder.title}
+                  </span>
+                  <span className="text-caption text-muted-foreground block truncate">
+                    {reminder.body}
+                  </span>
+                </Link>
+                <Badge variant="warning">
+                  سررسید {formatJalaliDate(reminder.dueDate, "short")}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-caption text-muted-foreground">
+              یادآوری باز و ثبت‌شده‌ای برای نمایش ندارید.
+            </p>
+            <Link
+              href="/installments"
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+            >
+              بررسی تعهدات
+            </Link>
+          </div>
+        )}
+      </SectionCard>
+
+      {setupDoneCount < setupItems.length && (
+        <SectionCard
+          title="شروع سریع"
+          icon={CheckCircle2}
+          action={
+            <Badge variant="neutral">
+              {formatNumberFa(setupDoneCount)} از{" "}
+              {formatNumberFa(setupItems.length)} کامل
+            </Badge>
+          }
+        >
+          <ul className="grid gap-2 sm:grid-cols-3">
+            {setupItems.map((item) => {
+              const Icon = item.done ? CheckCircle2 : Circle;
+              return (
+                <li key={item.label}>
+                  <Link
+                    href={item.href}
+                    className="hover:bg-accent focus-visible:ring-ring flex min-h-12 items-center gap-2 rounded-lg border px-3 text-sm outline-none focus-visible:ring-2"
+                  >
+                    <Icon
+                      className={cn(
+                        "size-4 shrink-0",
+                        item.done ? "text-success" : "text-muted-foreground",
+                      )}
+                      aria-hidden="true"
+                    />
+                    <span
+                      className={cn(
+                        "min-w-0 truncate",
+                        item.done && "text-muted-foreground line-through",
+                      )}
+                    >
+                      {item.label}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </SectionCard>
+      )}
 
       <section
         aria-label="خلاصه وضعیت مالی"
@@ -448,18 +575,44 @@ export function DashboardClient({
               </div>
               <div>
                 <div className="text-caption mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <span><MoneyText value={featuredMetrics!.current} /></span>
-                  <span className="text-muted-foreground">از <MoneyText value={featuredGoal.targetAmount} /></span>
+                  <span>
+                    <MoneyText value={featuredMetrics!.current} />
+                  </span>
+                  <span className="text-muted-foreground">
+                    از <MoneyText value={featuredGoal.targetAmount} />
+                  </span>
                 </div>
-                <Progress value={featuredMetrics!.progressPercent} aria-label={`پیشرفت هدف ${featuredGoal.title}: ${Math.round(featuredMetrics!.progressPercent)} درصد`} />
+                <Progress
+                  value={featuredMetrics!.progressPercent}
+                  aria-label={`پیشرفت هدف ${featuredGoal.title}: ${Math.round(featuredMetrics!.progressPercent)} درصد`}
+                />
                 <p className="text-caption text-muted-foreground mt-2">
                   باقی‌مانده: <MoneyText value={featuredMetrics!.remaining} />
                 </p>
               </div>
-              <Link href="/goals" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "self-start")}>مشاهده هدف‌ها</Link>
+              <Link
+                href="/goals"
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" }),
+                  "self-start",
+                )}
+              >
+                مشاهده هدف‌ها
+              </Link>
             </div>
           ) : (
-            <EmptyState title="هدف در مسیری ندارید" description="اولین هدف پس‌انداز خود را بسازید." action={<Link href="/goals" className={cn(buttonVariants({ size: "sm" }))}>ایجاد هدف</Link>} />
+            <EmptyState
+              title="هدف در مسیری ندارید"
+              description="اولین هدف پس‌انداز خود را بسازید."
+              action={
+                <Link
+                  href="/goals"
+                  className={cn(buttonVariants({ size: "sm" }))}
+                >
+                  ایجاد هدف
+                </Link>
+              }
+            />
           )}
         </SectionCard>
 

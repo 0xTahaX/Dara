@@ -102,7 +102,7 @@ test("avatar menu works by keyboard and contains profile, theme, version and sig
   ).toBeVisible();
 });
 
-test("brand logo links to dashboard and search remains clearly unavailable at 375px", async ({
+test("brand logo, global search, and quick transaction work at desktop and 375px", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -110,14 +110,35 @@ test("brand logo links to dashboard and search remains clearly unavailable at 37
   await page.getByRole("link", { name: /رفتن به داشبورد/ }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 
-  const search = page.getByRole("button", {
-    name: "جستجوی سراسری، هنوز فعال نیست",
-  });
-  await expect(search).toBeDisabled();
-  await expect(search).toHaveAttribute("title", "جستجوی سراسری هنوز فعال نیست");
+  const search = page.getByRole("button", { name: "جستجوی سراسری" });
+  await expect(search).toBeEnabled();
+  await search.click();
+  const query = page.getByRole("textbox", { name: "عبارت جستجو" });
+  await query.fill("حساب");
+  await expect(page.getByRole("link", { name: "حساب‌ها" })).toBeVisible();
+  await query.fill("خانه");
+  await page.getByRole("button", { name: "جستجو" }).click();
+  await expect(page.getByText("اجاره خانه")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await search.click();
+  await page.getByRole("button", { name: /ثبت تراکنش جدید/ }).click();
+  await expect(page).toHaveURL(/\/transactions\?quick=create$/);
+  await expect(
+    page.getByRole("dialog").getByRole("heading", { name: "ثبت تراکنش جدید" }),
+  ).toBeVisible();
 
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/accounts");
+  const mobileSearch = page.getByRole("button", { name: "جستجوی سراسری" });
+  await mobileSearch.click();
+  const searchDialog = page.getByRole("dialog");
+  await expect(searchDialog).toBeVisible();
+  const dialogBounds = await searchDialog.boundingBox();
+  expect(dialogBounds?.x).toBeGreaterThanOrEqual(0);
+  expect(
+    (dialogBounds?.x ?? 0) + (dialogBounds?.width ?? 0),
+  ).toBeLessThanOrEqual(375);
+  await page.keyboard.press("Escape");
   await expect(
     page.getByRole("link", { name: /رفتن به داشبورد/ }),
   ).toBeVisible();
