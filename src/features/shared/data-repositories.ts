@@ -362,6 +362,13 @@ class SupabaseTransactionsRepository implements TransactionsRepository {
     // Read only the dashboard's bounded activity window from the owner-scoped RPC.
     const supabase = await ownerClient();
     const { data, error } = await supabase.rpc("get_recent_transactions");
+    if (error?.code === "PGRST202") {
+      // Keep dashboards available while the additive RPC migration is rolling out.
+      const rows = await this.list();
+      return rows
+        .sort((left, right) => right.date.localeCompare(left.date))
+        .slice(0, 5);
+    }
     if (error) throw new Error("خواندن تراکنش‌های اخیر انجام نشد.");
     return z
       .array(transactionRowSchema)
