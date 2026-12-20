@@ -118,7 +118,12 @@ test("brand logo, global search, and quick transaction work at desktop and 375px
   await expect(page.getByRole("link", { name: "حساب‌ها" })).toBeVisible();
   await query.fill("خانه");
   await page.getByRole("button", { name: "جستجو" }).click();
-  await expect(page.getByText("اجاره خانه")).toBeVisible();
+  await expect(
+    page
+      .getByRole("dialog")
+      .getByRole("link", { name: /اجاره خانه/ })
+      .first(),
+  ).toBeVisible();
   await page.keyboard.press("Escape");
   await search.click();
   await page.getByRole("button", { name: /ثبت تراکنش جدید/ }).click();
