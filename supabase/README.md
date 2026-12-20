@@ -282,3 +282,9 @@ Rollback-only SQL validation on Dara Development:
 - [`30-phase16b-integrity-contract.sql`](tests/30-phase16b-integrity-contract.sql): passed all nine verifier assertions. Synthetic Auth and ledger fixtures were inserted and rolled back. The immutable transaction trigger is disabled only inside the rollback-only test to model otherwise unreachable corruption states, then re-enabled before rollback.
 
 Development now has the expected authenticated RPC-only write boundary; the independent per-RPC cross-owner runtime matrix remains outstanding, so these catalog and integrity contracts are not a substitute for the full matrix. Production, PR merge, and Production deployment remain subject to separate approval. See [`docs/SECURITY_REVIEW.md`](../docs/SECURITY_REVIEW.md) for findings, verification evidence, and residual risks.
+
+## Dashboard recent-transactions optimization (prepared; not applied)
+
+`20261220180000_bounded_dashboard_transactions.sql` adds the authenticated, caller-scoped `get_recent_transactions()` read RPC. It returns at most five IRT ledger rows in newest-first order, with the same result columns as `get_transactions`. `34-dashboard-recent-transactions.sql` checks the limit, ordering, currency filtering, owner isolation, and unauthenticated rejection inside a transaction ending in `ROLLBACK`.
+
+This migration has **not** been applied to Dara Development or Production, and its SQL contract has not been run against a database. Apply it only through the approved migration workflow, then record the actual remote version and test results here.
