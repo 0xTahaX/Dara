@@ -51,12 +51,23 @@ export function NewTransactionDialog({
   accounts,
   categories,
   isMockData = false,
+  openOnMount = false,
 }: {
   accounts: Account[];
   categories: Category[];
   isMockData?: boolean;
+  openOnMount?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(openOnMount);
+
+  function setDialogOpen(next: boolean) {
+    setOpen(next);
+    if (!next && openOnMount && typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("quick");
+      window.history.replaceState(null, "", url);
+    }
+  }
   const requestKey = useIdempotencyKey();
   const form = useForm<TransactionFormValues>({
     resolver: zodResolver(transactionFormSchema),
@@ -98,14 +109,14 @@ export function NewTransactionDialog({
       requestKey.reset();
       toast.success("تراکنش ثبت شد.");
       form.reset();
-      setOpen(false);
+      setDialogOpen(false);
     } catch {
       toast.error("نتیجه تراکنش مشخص نشد؛ با همان اطلاعات دوباره تلاش کنید.");
     }
   });
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={setDialogOpen}>
       <DialogTrigger asChild>
         <Button type="button">ثبت تراکنش جدید</Button>
       </DialogTrigger>

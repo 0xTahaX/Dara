@@ -67,6 +67,7 @@ export default async function TransactionsPage({
       accounts={accounts}
       categories={categories}
       period={period}
+      initialCreateOpen={params.quick === "create"}
     />
   );
 }

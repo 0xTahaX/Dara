@@ -79,20 +79,25 @@ export default async function DashboardPage() {
   const repositories = await getRepositories();
   const today = getTodayIso();
   const goalMonth = getGoalMonthWindow(today);
-  const [{ appUser }, [accounts, allTransactions, categories], goalRows] =
-    await Promise.all([
-      getAuthenticatedContext(),
-      Promise.all([
-        repositories.accounts.list(),
-        repositories.transactions.list(),
-        repositories.categories.list(),
-      ]),
-      repositories.goals.list({
-        today,
-        monthStart: goalMonth.from,
-        monthEnd: goalMonth.to,
-      }),
-    ]);
+  const [
+    { appUser },
+    [accounts, allTransactions, categories],
+    goalRows,
+    reminders,
+  ] = await Promise.all([
+    getAuthenticatedContext(),
+    Promise.all([
+      repositories.accounts.list(),
+      repositories.transactions.list(),
+      repositories.categories.list(),
+    ]),
+    repositories.goals.list({
+      today,
+      monthStart: goalMonth.from,
+      monthEnd: goalMonth.to,
+    }),
+    repositories.notes.listNotifications(true),
+  ]);
   const goals = goalRows.filter((goal) => !goal.archived);
   const goalSummary = getOverallGoalProgress(goals);
   const accountOverview = repositories.isMockData
@@ -178,6 +183,12 @@ export default async function DashboardPage() {
       userName={appUser?.name ?? "کاربر"}
       today={formatJalaliDate(today, "long")}
       totalBalance={totalBalance}
+      reminders={reminders}
+      setupProgress={{
+        hasAccount: accounts.length > 0,
+        hasTransaction: allTransactions.length > 0,
+        hasGoal: goals.length > 0,
+      }}
       monthTotals={monthTotals}
       trend={monthlyIncome}
       expenseBreakdown={expenseBreakdown}

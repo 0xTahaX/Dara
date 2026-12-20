@@ -4,6 +4,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { DashboardClient } from "@/features/dashboard/dashboard-client";
 import type { Transaction } from "@/features/transactions/types";
+import type { InAppNotification } from "@/features/notes/types";
 
 afterEach(() => cleanup());
 
@@ -18,11 +19,13 @@ const recent: Transaction = {
   amount: { amount: 125_000, currency: "IRT" },
 };
 
-function renderDashboard() {
+function renderDashboard(reminders: InAppNotification[] = []) {
   return render(
     <DashboardClient
       userName="کاربر آزمایشی"
       today="۱۶ آذر ۱۴۰۵"
+      reminders={reminders}
+      setupProgress={{ hasAccount: true, hasTransaction: true, hasGoal: false }}
       totalBalance={{ amount: 900_000, currency: "IRT" }}
       monthTotals={{
         income: { amount: 300_000, currency: "IRT" },
@@ -59,11 +62,37 @@ describe("dashboard aggregate-backed view", () => {
     expect(screen.getByText("موجودی حساب‌های تومانی")).toBeVisible();
     expect(screen.getByText("درآمد این ماه")).toBeVisible();
     expect(screen.getByText("هزینه این ماه")).toBeVisible();
+    expect(screen.getByRole("heading", { name: "شروع سریع" })).toBeVisible();
+    expect(screen.getByText("۲ از ۳ کامل")).toBeVisible();
     expect(screen.getByText("واریز آزمایشی")).toBeVisible();
     expect(screen.getByRole("link", { name: /مشاهده همه/ })).toHaveAttribute(
       "href",
       "/transactions",
     );
+  });
+
+  it("surfaces due reminders with links to their owning sections", () => {
+    renderDashboard([
+      {
+        id: "due-1",
+        type: "installment_due",
+        debtId: null,
+        installmentId: "installment-1",
+        dueDate: "2026-12-09",
+        title: "قسط نزدیک است",
+        body: "سررسید به‌زودی",
+        readAt: null,
+        createdAt: "2026-12-07T00:00:00Z",
+      },
+    ]);
+    expect(screen.getByText("قسط نزدیک است")).toBeVisible();
+    expect(screen.getByRole("link", { name: /قسط نزدیک است/ })).toHaveAttribute(
+      "href",
+      "/installments",
+    );
+    expect(
+      screen.getByRole("link", { name: "همهٔ یادآوری‌ها" }),
+    ).toHaveAttribute("href", "/notes");
   });
 
   it("supports selecting dashboard trend periods", async () => {

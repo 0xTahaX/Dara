@@ -6,7 +6,13 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { voidTransactionAction } from "@/app/actions/ledger";
 import { AmendTransactionDialog } from "@/features/transactions/amend-transaction-dialog";
-import { ArrowLeftRight, Ellipsis, FilterX, Search } from "lucide-react";
+import {
+  ArrowLeftRight,
+  Ellipsis,
+  FileDown,
+  FilterX,
+  Search,
+} from "lucide-react";
 import {
   Cell,
   ChartContainer,
@@ -63,6 +69,7 @@ import { formatJalaliDate } from "@/lib/format/dates";
 import type { IsoDateRange } from "@/lib/format/jalali-date";
 import { formatNumberFa } from "@/lib/format/numbers";
 import { cn } from "@/lib/utils";
+import { serializeTransactionsCsv } from "@/features/transactions/csv-export";
 
 type Filters = {
   dateRange: IsoDateRange;
@@ -215,6 +222,7 @@ export function TransactionsPageClient({
   accounts,
   categories,
   period,
+  initialCreateOpen = false,
 }: {
   transactions: Transaction[];
   aggregateTransactions: Transaction[];
@@ -224,6 +232,7 @@ export function TransactionsPageClient({
   accounts: Account[];
   categories: Category[];
   period: PeriodRange;
+  initialCreateOpen?: boolean;
 }) {
   const router = useRouter();
   const [filters, setFilters] = useState<Filters>(initialFilters);
@@ -306,6 +315,24 @@ export function TransactionsPageClient({
   const clearFilters = () => syncFilters(emptyFilters);
   const changePage = (page: number) => syncFilters(filters, page);
 
+  function downloadCurrentPage() {
+    const csv = serializeTransactionsCsv(
+      filteredTransactions,
+      accounts,
+      categories,
+    );
+    const url = URL.createObjectURL(
+      new Blob([csv], { type: "text/csv;charset=utf-8" }),
+    );
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "dara-transactions-page.csv";
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+  }
+
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
       <PageHeader
@@ -315,10 +342,21 @@ export function TransactionsPageClient({
         action={
           <div className="flex flex-wrap items-center gap-2">
             {isMockData && <Badge variant="info">داده نمایشی</Badge>}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={downloadCurrentPage}
+              disabled={filteredTransactions.length === 0}
+              title="فقط ردیف‌های همین صفحهٔ فعلی خروجی گرفته می‌شوند."
+            >
+              <FileDown className="me-2 size-4" aria-hidden="true" />
+              خروجی CSV این صفحه
+            </Button>
             <NewTransactionDialog
               accounts={accounts}
               categories={categories}
               isMockData={isMockData}
+              openOnMount={initialCreateOpen}
             />
           </div>
         }

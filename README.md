@@ -1,6 +1,6 @@
 # Dara
 
-Dara is a Persian-first, RTL personal finance web app. Accounts, categories, transactions, reports, installments, and goals use authenticated Supabase access through the signed-in SSR session. `/goals`, the dashboard goal cards, and the reports goal-status card share the Phase 10-A RPC data; goal contributions are standalone records and do not affect account balances or the ledger. Debts use the Phase 11-B authenticated workflow; `/assets` remains mock-backed despite the Phase 12-A database foundation, and portfolio remains mock-backed. The app also includes Supabase Auth and the bigint money/ledger core.
+Dara is a Persian-first, RTL personal finance web app. Accounts, categories, transactions, reports, installments, goals, debts, assets, portfolio, notes, and reminders use authenticated Supabase repositories through the signed-in SSR session, with deterministic mocks reserved for tests and the guarded CI bypass. Goal contributions and asset valuations remain standalone records and do not change account balances or the ledger. The app also includes Supabase Auth, server-fetched market quotes, global record search, and the bigint money/ledger core.
 
 ## Stack
 
@@ -29,7 +29,7 @@ Design tokens live in `src/app/globals.css` as Tailwind v4 theme variables and C
 
 ## App shell
 
-The app shell wraps product routes in the `(app)` route group. `/` routes authenticated users to `/dashboard` and signed-out users to `/login`; protected routes validate the Supabase user server-side. The mobile menu, active navigation state, topbar, and shared loading/error states are part of the shell. Accounts, categories, transactions, reports, installments, and goals use authenticated server repositories; dashboard ledger widgets and goal summaries derive from their respective live sources. Debts, assets, portfolio, notes, and notifications remain sample data.
+The app shell wraps product routes in the `(app)` route group. `/` routes authenticated users to `/dashboard` and signed-out users to `/login`; protected routes validate the Supabase user server-side. The mobile menu, active navigation state, global search/quick transaction action, topbar, and shared loading/error states are part of the shell. Dashboard ledger widgets, goal summaries, and due reminders derive from owner-scoped live sources.
 
 - `src/app/(app)/layout.tsx` — shared app shell layout and route-group boundary.
 - `src/components/layout` — sidebar, topbar, responsive shell, and shared placeholder page.
@@ -37,15 +37,15 @@ The app shell wraps product routes in the `(app)` route group. `/` routes authen
 - `src/lib/auth` and `src/lib/supabase` — server-validated identity, safe redirect rules, schemas, error mapping, and SSR cookie/session helpers.
 - `src/app/(app)/loading.tsx` and `error.tsx` — shell loading and recovery states; `src/app/not-found.tsx` — Persian 404.
 
-Search and notifications remain UI-only. Logout uses Supabase Auth. Account, transaction, transfer, installment, goal, and debt submissions use authenticated Server Actions; transaction rows are immutable and financial events use paired void RPCs where required. `/reports`, `/installments`, and `/debts` load owner-scoped IRT data, and goal summaries use the owner-scoped goals RPC. The CI-only auth bypass continues to use deterministic in-memory fixtures and does not verify real sign-in.
+Global search queries owner-scoped repository read models on explicit submit; the dashboard surfaces the next unread due reminders, while the notes page remains the full reminder center. Transaction CSV export is limited to the currently visible page and neutralizes spreadsheet-formula prefixes. Logout uses Supabase Auth. Account, transaction, transfer, installment, goal, debt, asset, portfolio, and note submissions use authenticated Server Actions; ledger-linked events use paired RPCs where required. The CI-only auth bypass continues to use deterministic in-memory fixtures and does not verify real sign-in.
 
 ### Mock data layer
 
-Domain repository interfaces preserve mock fixtures for tests and the CI-only auth bypass. In normal authenticated requests, the owner's SSR Supabase client backs accounts, categories, transactions, reports, installments, goals, and debts through their approved RPCs/column reads; assets and portfolio remain mocks. Selectors exclude void entries and keep transfers out of income/expense totals. See [`docs/DATA_ACCESS.md`](docs/DATA_ACCESS.md) for contracts, scale limits, and the owner checklist.
+Domain repository interfaces preserve mock fixtures for tests and the CI-only auth bypass. In normal authenticated requests, the owner's SSR Supabase client backs accounts, categories, transactions, reports, installments, goals, debts, assets, portfolio, notes, and reminders through their approved RPCs/column reads. Selectors exclude void entries and keep transfers out of income/expense totals. See [`docs/DATA_ACCESS.md`](docs/DATA_ACCESS.md) for contracts, scale limits, and the owner checklist.
 
 ### Phase 4-B mock data
 
-`/assets` and `/portfolio` use invented in-memory examples and remain mock-only; their values are not live market data. `/debts` now uses the signed-in user's Phase 11-A debt RPCs in normal requests and uses mocks only in tests/CI auth bypass. Debt creation and manual charges do not move account money; actual debt payments/receipts create linked expense/income transactions, and dedicated void reverses both records. `/profile` reads the authenticated user's own `profiles` row and allows updating only the granted display-name column; email is read-only and password changes use Supabase Auth. Theme choice uses the existing theme provider. Session management and account deletion remain disabled with explanatory notes.
+`/assets` and `/portfolio` use the signed-in user's owner-scoped repositories in normal requests; persisted asset valuations and trades are not automatically sourced from market prices. Live market quotes are transient reference data, and mock repositories are used only in tests/CI auth bypass. `/debts` also uses the signed-in user's owner-scoped RPCs. Debt creation and manual charges do not move account money; actual debt payments/receipts create linked expense/income transactions, and dedicated void reverses both records. `/profile` reads the authenticated user's own `profiles` row and allows updating only the granted display-name column; email is read-only and password changes use Supabase Auth. Theme choice uses the existing theme provider. Session management and account deletion remain disabled with explanatory notes.
 
 Debt rules are no longer provisional for this phase: IRT principal, `i_owe|owed_to_me` direction, optional due date, manually entered positive `interest|fee|adjustment` charges, remaining = principal + active charges − active payments, and paired account-linked payments/voids. Reminders are stored only; no automatic interest or reminder scheduler exists. See `docs/DATA_ACCESS.md` and `docs/MONEY.md` for current RPC, error, security, and owner-verification details.
 

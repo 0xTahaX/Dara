@@ -30,7 +30,10 @@ Current browser status: calendar modal/touch coverage is verified in GitHub Acti
 | Phase 2: responsive mobile navigation drawer and topbar                                    | Implemented but not fully tested                                   |
 | Phase 2: loading, error, and not-found page states                                         | Implemented & tested                                               |
 | Phase 2: authenticated identity and real logout controls (Phase 7)                         | Implemented; live Supabase test pending                            |
-| Phase 2: global search                                                                     | UI-only placeholder                                                |
+| Phase 2: global search across owner-scoped financial records and app routes                | Implemented; focused tests added                                   |
+| Quick actions: transaction-create command and Ctrl/⌘ K palette                             | Implemented; browser CI verification pending                       |
+| Dashboard: unread debt/installment reminders with due-date links                           | Implemented; focused component tests added                         |
+| Transactions: UTF-8 CSV export for the visible page, formula-injection safe                | Implemented & tested                                               |
 | Phase 3: mock repository layer for accounts, categories, and transactions                  | Implemented & tested                                               |
 | Phase 3: integer IRT balance, period, category, and monthly trend selectors                | Implemented & tested                                               |
 | Phase 3: dashboard, transactions, and accounts mock-data pages                             | Implemented but not fully tested                                   |
