@@ -54,4 +54,17 @@ describe("transaction query parsing and bounded paging", () => {
     expect(result.items.every((tx) => tx.type === "expense")).toBe(true);
     expect(result.total).toBeGreaterThanOrEqual(result.items.length);
   });
+
+  it("returns at most five recent mock transactions in date order", async () => {
+    const repo = new MockTransactionsRepository();
+    const allTransactions = await repo.list();
+    const recent = await repo.recent();
+
+    expect(recent).toHaveLength(Math.min(5, allTransactions.length));
+    expect(recent).toEqual(
+      [...allTransactions]
+        .sort((left, right) => right.date.localeCompare(left.date))
+        .slice(0, 5),
+    );
+  });
 });

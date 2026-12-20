@@ -23,6 +23,7 @@ export type TransactionPage = {
 
 export interface TransactionsRepository {
   list(filters?: TransactionListFilters): Promise<Transaction[]>;
+  recent(): Promise<Transaction[]>;
   page?(filters?: TransactionListFilters): Promise<TransactionPage>;
   create?(input: {
     type: "income" | "expense";
@@ -67,6 +68,14 @@ export class MockTransactionsRepository implements TransactionsRepository {
         (!filters.toDate || tx.date <= filters.toDate) &&
         (!filters.transactionId || tx.id === filters.transactionId),
     );
+  }
+
+  async recent() {
+    // Keep mock dashboard activity aligned with the bounded live query.
+    const rows = await this.list();
+    return rows
+      .sort((left, right) => right.date.localeCompare(left.date))
+      .slice(0, 5);
   }
 
   async page(filters: TransactionListFilters = {}): Promise<TransactionPage> {

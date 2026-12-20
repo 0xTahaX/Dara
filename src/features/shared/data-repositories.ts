@@ -358,6 +358,18 @@ class SupabaseCategoriesRepository implements CategoriesRepository {
 }
 
 class SupabaseTransactionsRepository implements TransactionsRepository {
+  async recent() {
+    // Read only the dashboard's bounded activity window from the owner-scoped RPC.
+    const supabase = await ownerClient();
+    const { data, error } = await supabase.rpc("get_recent_transactions");
+    if (error) throw new Error("خواندن تراکنش‌های اخیر انجام نشد.");
+    return z
+      .array(transactionRowSchema)
+      .parse(data)
+      .filter((row) => row.currency_code === "IRT")
+      .map(mapTransactionRow);
+  }
+
   async list(filters: TransactionListFilters = {}) {
     const supabase = await ownerClient();
     const { data, error } = await supabase.rpc("get_transactions", {

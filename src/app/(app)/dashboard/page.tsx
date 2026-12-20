@@ -79,16 +79,32 @@ export default async function DashboardPage() {
   const repositories = await getRepositories();
   const today = getTodayIso();
   const goalMonth = getGoalMonthWindow(today);
+  const { currentMonth: period, monthKeys } = getDashboardPeriods(today);
+  const currentRange = toLedgerRange(period);
+  const currentMonthKey = monthKeys.at(-1);
+  if (!currentMonthKey) throw new Error("ماه جاری پیدا نشد.");
+  const ranges = monthKeys.map((month) => {
+    const range = jalaliMonthRange(month);
+    return {
+      month,
+      from: range.from,
+      to: month === currentMonthKey ? today : range.to,
+    };
+  });
   const [
     { appUser },
-    [accounts, allTransactions, categories],
+    [accounts, transactionRows, categories],
     goalRows,
     reminders,
+    rpcBalances,
+    [monthlyRows, categoryRows],
   ] = await Promise.all([
     getAuthenticatedContext(),
     Promise.all([
       repositories.accounts.list(),
-      repositories.transactions.list(),
+      repositories.isMockData
+        ? repositories.transactions.list()
+        : repositories.transactions.recent(),
       repositories.categories.list(),
     ]),
     repositories.goals.list({
@@ -97,7 +113,13 @@ export default async function DashboardPage() {
       monthEnd: goalMonth.to,
     }),
     repositories.notes.listNotifications(true),
+    repositories.accounts.getBalances?.() ?? Promise.resolve(undefined),
+    Promise.all([
+      repositories.reports.monthlyTotals(ranges),
+      repositories.reports.categoryTotals(currentRange.from, currentRange.to),
+    ]),
   ]);
+  const allTransactions = repositories.isMockData ? transactionRows : [];
   const goals = goalRows.filter((goal) => !goal.archived);
   const goalSummary = getOverallGoalProgress(goals);
   const accountOverview = repositories.isMockData
@@ -106,7 +128,6 @@ export default async function DashboardPage() {
         allTransactions,
       )
     : null;
-  const rpcBalances = await repositories.accounts.getBalances?.();
   const irtBalances = rpcBalances?.filter((row) => row.currency === "IRT");
   const totalIrtMinor = irtBalances?.reduce(
     (sum, row) => sum + BigInt(row.balanceMinor),
@@ -122,22 +143,6 @@ export default async function DashboardPage() {
           currency: "IRT" as const,
         };
 
-  const { currentMonth: period, monthKeys } = getDashboardPeriods(today);
-  const currentRange = toLedgerRange(period);
-  const currentMonthKey = monthKeys.at(-1);
-  if (!currentMonthKey) throw new Error("ماه جاری پیدا نشد.");
-  const ranges = monthKeys.map((month) => {
-    const range = jalaliMonthRange(month);
-    return {
-      month,
-      from: range.from,
-      to: month === currentMonthKey ? today : range.to,
-    };
-  });
-  const [monthlyRows, categoryRows] = await Promise.all([
-    repositories.reports.monthlyTotals(ranges),
-    repositories.reports.categoryTotals(currentRange.from, currentRange.to),
-  ]);
   if (
     monthlyRows.length !== monthKeys.length ||
     monthlyRows.some((row, index) => row.month !== monthKeys[index])
@@ -174,9 +179,9 @@ export default async function DashboardPage() {
     BigInt(expenseBreakdown.total.amount) !== BigInt(monthTotals.expense.amount)
   )
     throw new Error("جمع هزینه‌های نمودار با جمع ماهانه هماهنگ نیست.");
-  const recentTransactions = [...allTransactions].sort((left, right) =>
-    right.date.localeCompare(left.date),
-  );
+  const recentTransactions = [...transactionRows]
+    .sort((left, right) => right.date.localeCompare(left.date))
+    .slice(0, 5);
 
   return (
     <DashboardClient
@@ -186,13 +191,13 @@ export default async function DashboardPage() {
       reminders={reminders}
       setupProgress={{
         hasAccount: accounts.length > 0,
-        hasTransaction: allTransactions.length > 0,
+        hasTransaction: transactionRows.length > 0,
         hasGoal: goals.length > 0,
       }}
       monthTotals={monthTotals}
       trend={monthlyIncome}
       expenseBreakdown={expenseBreakdown}
-      recentTransactions={recentTransactions.slice(0, 5)}
+      recentTransactions={recentTransactions}
       categories={categories}
       goals={goals}
       goalSavings={{ amount: goalSummary.saved.amount, currency: "IRT" }}
