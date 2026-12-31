@@ -4,7 +4,9 @@ Dara is a Persian-first, right-to-left personal finance web app for tracking acc
 
 It was built as a complete portfolio project around a real problem: most finance tools are not designed for Persian language, Jalali dates, Toman amounts, and RTL layouts.
 
-> **Status:** development is complete as a portfolio project. There is no public live demo linked yet, and running the full app requires your own Supabase project.
+**Live demo:** https://dara-swart.vercel.app
+
+> **Status:** development is complete as a portfolio project. The live demo opens at the sign-in page; running the full app locally requires your own Supabase project.
 
 ## Features
 
@@ -35,9 +37,9 @@ It was built as a complete portfolio project around a real problem: most finance
 
 ## Known limitations
 
-- No public demo or production deployment is linked from this repository yet.
+- The live demo requires an account; no shared demo login is provided.
 - A full local run needs a Supabase project, its migrations, and the public environment values described below.
-- Some final owner-browser and production checks are still recorded in [`PROJECT_STATUS.md`](PROJECT_STATUS.md); this README does not claim a production launch.
+- Some final owner-browser and production checks are still recorded in [`PROJECT_STATUS.md`](PROJECT_STATUS.md).
 - Report aggregation currently has a documented analysis cap for very large histories. See [`docs/DATA_ACCESS.md`](docs/DATA_ACCESS.md).
 
 ## Run locally
