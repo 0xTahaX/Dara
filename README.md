@@ -8,6 +8,17 @@ It was built as a complete portfolio project around a real problem: most finance
 
 > **Status:** development is complete as a portfolio project. The live demo opens at the sign-in page; running the full app locally requires your own Supabase project.
 
+## Screenshots
+
+Screenshots use the app's deterministic sample data, not real financial records.
+
+![Reports and financial analysis](docs/screenshots/reports.png)
+
+<p>
+  <img src="docs/screenshots/dashboard.png" alt="Dashboard" width="49%" />
+  <img src="docs/screenshots/installments.png" alt="Installment plans" width="49%" />
+</p>
+
 ## Features
 
 - Email/password authentication with Supabase Auth and protected routes
