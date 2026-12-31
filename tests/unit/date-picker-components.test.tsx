@@ -457,12 +457,16 @@ describe("real form picker entry points", () => {
     await user.type(screen.getByLabelText("مبلغ"), "150000");
 
     const category = screen.getByRole("combobox", { name: "دسته‌بندی" });
-    category.focus();
-    await user.keyboard("{ArrowDown}{Enter}");
+    await user.click(category);
+    await user.click(
+      await screen.findByRole("option", { name: "خرید روزانه" }),
+    );
     expect(category).toHaveTextContent("خرید روزانه");
     const account = screen.getByRole("combobox", { name: "حساب" });
-    account.focus();
-    await user.keyboard("{ArrowDown}{Enter}");
+    await user.click(account);
+    await user.click(
+      await screen.findByRole("option", { name: "حساب بانکی ملی" }),
+    );
     expect(account).toHaveTextContent("حساب بانکی ملی");
 
     const trigger = screen.getByRole("button", { name: /تاریخ تراکنش/ });
@@ -472,8 +476,7 @@ describe("real form picker entry points", () => {
       "button[tabindex='0']",
     );
     expect(activeDay).not.toBeNull();
-    activeDay?.focus();
-    await user.keyboard("{Enter}");
+    await user.click(activeDay!);
     expect(trigger).toHaveTextContent(formatIsoDateJalali(getTodayIsoDate()));
 
     await user.click(screen.getByRole("button", { name: "ثبت نمایشی" }));
