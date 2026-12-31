@@ -46,9 +46,9 @@ export function StatCard({
             <p className="text-caption text-muted-foreground">{title}</p>
             {badge && <Badge variant="neutral">{badge}</Badge>}
           </div>
-          <p className="text-foreground mt-2 max-w-full text-[clamp(1rem,2.2vw,1.75rem)] leading-tight font-bold break-words">
+          <div className="text-foreground mt-2 max-w-full text-[clamp(1rem,2.2vw,1.75rem)] leading-tight font-bold break-words">
             {value}
-          </p>
+          </div>
           {unit && (
             <p className="text-caption text-muted-foreground mt-1">{unit}</p>
           )}

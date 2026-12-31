@@ -1,5 +1,14 @@
 import "@testing-library/jest-dom/vitest";
-import { vi } from "vitest";
+import { afterEach, vi } from "vitest";
+
+// Radix modal layers lock the body with pointer-events: none. When a test
+// unmounts while a dialog is still open, that lock can leak into the next
+// test and make every later click fail, so reset it between tests.
+afterEach(() => {
+  if (typeof document !== "undefined") {
+    document.body.style.pointerEvents = "";
+  }
+});
 
 if (typeof window !== "undefined") {
   if (!HTMLElement.prototype.scrollIntoView) {
